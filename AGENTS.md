@@ -6,8 +6,8 @@ Use the Flow skill for development work in this repository.
 
 ## Workflow and staffing
 
-- **Models:** The active session implements. Reviews run on `gpt-6.2-sol` at `medium` reasoning effort from another model family through `codex exec` first, or `cursor-agent` when Codex has no usage left. If neither can reach `gpt-6.2-sol`, stop and say so rather than substituting another model.
-- **PR review bots:** Cursor Bugbot or GitHub Copilot, whichever completes a review. Bugbot reviews every push on its own; request Copilot only when Bugbot has not reviewed the current head. A PR merges once one of them has reviewed the head it merges and no review thread is open: fix or answer each finding first. Never trigger or count the Codex bot or any other review bot; `gpt-6.2-sol` reviews run locally through the CLIs.
+- **Models:** The active session implements. Reviews run on `gpt-6.2-sol` at `medium` reasoning effort from another model family through `codex exec`. If Codex cannot reach `gpt-6.2-sol`, stop and say so rather than substituting another model.
+- **PR review bots:** Cursor Bugbot or GitHub Copilot, whichever completes a review. Bugbot reviews every push on its own; request Copilot only when Bugbot has not reviewed the current head. A PR merges once one of them has reviewed the head it merges and no review thread is open: fix or answer each finding first. Never trigger or count the Codex bot or any other review bot; `gpt-6.2-sol` reviews run locally through `codex exec`.
 - **Specs:** Active specs live under `.flow/specs/open/`, parked specs under `.flow/specs/parked/`, and finished specs under `.flow/specs/`.
 
 ## Repository rules
