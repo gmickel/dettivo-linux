@@ -1,3 +1,9 @@
+---
+id: fn-36-qa-pack-meetings-end-to-end-the
+title: "QA pack: meetings end to end, the throughput report and the CPU-only path"
+after: [fn-32-diarization-the-sherpa-onnx-engine-the, fn-33-meeting-notes-analysis-search-export, fn-34-meetings-gui-the-list-the-live-meeting, fn-27-gpu-tiers-the-doctor-report-and-the]
+---
+
 # QA pack: meetings end to end on the rig and with mock fixtures, the NFR-4 and NFR-5 throughput report and the CPU-only benchmark path
 
 ## Conversation Evidence

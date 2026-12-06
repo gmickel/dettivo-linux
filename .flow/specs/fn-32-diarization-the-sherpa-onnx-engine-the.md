@@ -1,3 +1,9 @@
+---
+id: fn-32-diarization-the-sherpa-onnx-engine-the
+title: "Diarization: the sherpa-onnx engine, the post-meeting speaker pass and speaker names"
+after: [fn-28-meeting-transcription-the-live-windowed, fn-7-engine-protocol-supervisor-and-whisper]
+---
+
 # Diarization: the sherpa-onnx engine process, the post-meeting speaker pass and speaker names
 
 ## Conversation Evidence

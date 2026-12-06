@@ -1,3 +1,8 @@
+---
+id: fn-82-hold-to-talk-that-survives-lost
+title: "Hold-to-talk that survives lost releases, with a working portal identity"
+---
+
 # Hold-to-talk that survives lost releases, with a working portal identity
 
 ## Goal & Context

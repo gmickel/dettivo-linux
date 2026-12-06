@@ -1,3 +1,8 @@
+---
+id: fn-61-select-whisper-meeting-models
+title: Select Whisper meeting models independently of Parakeet dictation
+---
+
 Whisper meeting models are selectable while Parakeet remains the dictation provider. The selector previously filtered out every Whisper entry under Parakeet. Explicit meeting selections now resolve Whisper in selection validation, reporting and meeting start; the new-meeting picker preserves dictation selection.
 
 Verified focused Rust meeting and speech-model integration tests, including a new independent-provider meeting-start regression; all 80 Qt tests; dettivod clippy; formatting and diff checks. Visually verified the native settings screen with Parakeet dictation and Whisper Large v3 Turbo meeting selection. Live daemon subsequently reported recording_state=meeting during the user's dogfood test.

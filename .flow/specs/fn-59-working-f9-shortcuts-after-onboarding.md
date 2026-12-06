@@ -1,3 +1,8 @@
+---
+id: fn-59-working-f9-shortcuts-after-onboarding
+title: Working F9 shortcuts after onboarding
+---
+
 # Working F9 shortcuts after onboarding
 
 ## Conversation Evidence

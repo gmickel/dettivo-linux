@@ -1,3 +1,8 @@
+---
+id: fn-43-cleanup-data-loss-and-persistence-17
+title: "Cleanup: data loss and persistence (17 review findings)"
+---
+
 # Cleanup: data loss and persistence (17 review findings)
 
 ## Conversation Evidence

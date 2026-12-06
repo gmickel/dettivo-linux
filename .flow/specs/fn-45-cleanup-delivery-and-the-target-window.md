@@ -1,3 +1,8 @@
+---
+id: fn-45-cleanup-delivery-and-the-target-window
+title: "Cleanup: delivery and the target window (12 review findings)"
+---
+
 # Cleanup: delivery and the target window (12 review findings)
 
 ## Conversation Evidence

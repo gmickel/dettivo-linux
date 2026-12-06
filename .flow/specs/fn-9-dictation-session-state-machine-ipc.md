@@ -1,3 +1,9 @@
+---
+id: fn-9-dictation-session-state-machine-ipc
+title: "Dictation session: state machine, IPC methods and the event stream"
+after: [fn-6-pipewire-mic-capture-devices-default, fn-7-engine-protocol-supervisor-and-whisper]
+---
+
 # Dictation session: state machine, IPC methods and the event stream
 
 ## Conversation Evidence

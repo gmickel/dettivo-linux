@@ -1,3 +1,9 @@
+---
+id: fn-89-whisper-vocabulary-without-false
+title: Whisper vocabulary without false insertions
+after: [fn-84-vocabulary-on-parakeet]
+---
+
 # Whisper vocabulary without false insertions
 
 ## Goal & Context

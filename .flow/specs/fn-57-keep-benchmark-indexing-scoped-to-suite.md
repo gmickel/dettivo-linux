@@ -1,3 +1,8 @@
+---
+id: fn-57-keep-benchmark-indexing-scoped-to-suite
+title: Keep benchmark indexing scoped to suite reports
+---
+
 # Keep the benchmark index scoped to suite reports
 
 ## Source

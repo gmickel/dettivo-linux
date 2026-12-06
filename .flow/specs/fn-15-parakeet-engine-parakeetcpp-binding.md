@@ -1,3 +1,9 @@
+---
+id: fn-15-parakeet-engine-parakeetcpp-binding
+title: "Parakeet engine: parakeet.cpp binding, word timestamps and the meeting-capability decision"
+after: [fn-7-engine-protocol-supervisor-and-whisper, fn-8-speech-catalogue-providers-selection]
+---
+
 # Parakeet engine: parakeet.cpp binding, word timestamps and the meeting-capability decision
 
 ## Conversation Evidence

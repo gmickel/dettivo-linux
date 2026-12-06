@@ -1,3 +1,9 @@
+---
+id: fn-13-history-store-sqlite-with-fts5-the
+title: "History store: SQLite with FTS5, the transcripts API, re-run and export transfer"
+after: [fn-9-dictation-session-state-machine-ipc]
+---
+
 # History store: SQLite with FTS5, the transcripts API, re-run and export transfer
 
 ## Conversation Evidence

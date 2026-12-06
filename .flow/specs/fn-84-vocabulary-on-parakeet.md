@@ -1,3 +1,9 @@
+---
+id: fn-84-vocabulary-on-parakeet
+title: Vocabulary on Parakeet
+after: [fn-83-vocabulary-entries-with-spoken-aliases]
+---
+
 # Vocabulary on Parakeet
 
 ## Goal & Context

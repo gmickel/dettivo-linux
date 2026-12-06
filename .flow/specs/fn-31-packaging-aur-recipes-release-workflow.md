@@ -1,3 +1,9 @@
+---
+id: fn-31-packaging-aur-recipes-release-workflow
+title: "Packaging: AUR recipes, release workflow, install layout, systemd and desktop files"
+after: [fn-27-gpu-tiers-the-doctor-report-and-the, fn-29-omarchy-plugin-the-bar-widget-the-panel]
+---
+
 # Packaging: the AUR recipes, the release workflow, engine and QML install layout, systemd and desktop files
 
 ## Conversation Evidence

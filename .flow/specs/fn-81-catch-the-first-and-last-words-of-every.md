@@ -1,3 +1,8 @@
+---
+id: fn-81-catch-the-first-and-last-words-of-every
+title: Catch the first and last words of every take
+---
+
 # Catch the first and last words of every take
 
 ## Goal & Context

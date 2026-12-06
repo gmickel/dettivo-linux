@@ -1,3 +1,9 @@
+---
+id: fn-23-local-llm-engine-llamacpp-through-the
+title: "Local LLM engine: llama.cpp through the engine protocol, the GGUF catalogue and the local provider"
+after: [fn-7-engine-protocol-supervisor-and-whisper, fn-16-polish-deterministic-transforms-the]
+---
+
 # Local LLM engine: llama.cpp through the engine protocol, the GGUF catalogue and the local provider
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-44-cleanup-ownership-races-and-lifecycle
+title: "Cleanup: ownership, races and lifecycle (23 review findings)"
+---
+
 # Cleanup: ownership, races and lifecycle (23 review findings)
 
 ## Conversation Evidence

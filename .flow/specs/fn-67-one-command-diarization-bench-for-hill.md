@@ -1,3 +1,8 @@
+---
+id: fn-67-one-command-diarization-bench-for-hill
+title: One-command diarization bench for hill-climbing speaker accuracy
+---
+
 # One-command diarization bench for hill-climbing speaker accuracy
 
 ## Goal & Context

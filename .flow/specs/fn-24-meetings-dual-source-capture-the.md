@@ -1,3 +1,9 @@
+---
+id: fn-24-meetings-dual-source-capture-the
+title: "Meetings: dual-source capture, the session journal and recovery"
+after: [fn-6-pipewire-mic-capture-devices-default, fn-9-dictation-session-state-machine-ipc, fn-13-history-store-sqlite-with-fts5-the]
+---
+
 # Meetings: dual-source capture, the session journal and recovery
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-65-dictate-while-a-meeting-records
+title: Dictate while a meeting records
+---
+
 # Dictate while a meeting records
 
 ## Goal & Context

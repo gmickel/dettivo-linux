@@ -1,3 +1,9 @@
+---
+id: fn-5-design-system-theme-tokens-quick
+title: "Design system: theme tokens, Quick Controls style, type, motion and icons"
+after: [fn-1-repository-bootstrap-workspace-cmake]
+---
+
 # Design system: theme tokens, Quick Controls style, type, motion and icons
 
 ## Conversation Evidence

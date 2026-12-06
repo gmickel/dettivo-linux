@@ -1,3 +1,9 @@
+---
+id: fn-96-vocabulary-suggests-its-own-sound-alikes
+title: Vocabulary suggests its own sound-alikes
+after: [fn-95-import-a-vocabulary-from-a-file]
+---
+
 # Vocabulary suggests its own sound-alikes
 
 ## Goal & Context

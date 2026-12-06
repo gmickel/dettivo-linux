@@ -1,3 +1,9 @@
+---
+id: fn-98-enhanced-refines-while-you-talk
+title: Enhanced refines while you talk
+after: [fn-92-dictation-decodes-while-the-key-is-held]
+---
+
 # Enhanced refines while you talk
 
 ## Goal & Context

@@ -1,3 +1,8 @@
+---
+id: fn-40-reduce-ci-rebuilds-and-preserve-release
+title: Reduce CI rebuilds and preserve release evidence
+---
+
 # Reduce CI rebuilds and preserve release evidence
 
 ## Goal and context

@@ -1,3 +1,9 @@
+---
+id: fn-39-raw-layer-protected-tokens-survive
+title: "Raw layer: protected tokens survive sentence casing and replacements stay out of URLs"
+after: [fn-16-polish-deterministic-transforms-the]
+---
+
 # Raw layer: protected tokens survive sentence casing and replacements stay out of URLs
 
 ## Conversation Evidence

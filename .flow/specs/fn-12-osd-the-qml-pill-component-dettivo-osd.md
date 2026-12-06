@@ -1,3 +1,9 @@
+---
+id: fn-12-osd-the-qml-pill-component-dettivo-osd
+title: "OSD: the QML pill component, dettivo-osd layer-shell host and frame pacing"
+after: [fn-9-dictation-session-state-machine-ipc, fn-5-design-system-theme-tokens-quick]
+---
+
 # OSD: the QML pill component, dettivo-osd layer-shell host and frame pacing
 
 ## Conversation Evidence

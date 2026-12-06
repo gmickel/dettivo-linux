@@ -1,3 +1,9 @@
+---
+id: fn-17-qt-app-shell-window-routes-daemon
+title: "Qt app shell: window, routes, daemon client, live theme and the Home surface"
+after: [fn-4-qa-rig-foundation-drivers-xvfb-ci, fn-9-dictation-session-state-machine-ipc, fn-5-design-system-theme-tokens-quick, fn-12-osd-the-qml-pill-component-dettivo-osd]
+---
+
 # Qt app shell: window, routes, daemon client, live theme and the Home surface
 
 ## Conversation Evidence

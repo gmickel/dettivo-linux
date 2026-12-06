@@ -1,3 +1,8 @@
+---
+id: fn-64-evaluate-nemotron-3-diarization-against
+title: Evaluate Nemotron 3 Diarization against current speaker pass
+---
+
 # Evaluate Nemotron 3 Diarization against current speaker pass
 
 Stub. Experiment only. Do not replace the current speaker pass until this measures a real win on Dettivo Linux meetings.

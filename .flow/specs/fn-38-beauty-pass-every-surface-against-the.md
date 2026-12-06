@@ -1,3 +1,9 @@
+---
+id: fn-38-beauty-pass-every-surface-against-the
+title: "Beauty pass: every surface against the checklist, copy, states, light theme and icon"
+after: [fn-35-qa-pack-the-gui-drives-for-onboarding, fn-36-qa-pack-meetings-end-to-end-the, fn-20-visual-regression-baselines-for-every]
+---
+
 # Beauty pass: every surface walked against the design checklist, the copy, the states, the light theme and the icon, with Gordon's review and re-approved baselines
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-51-cleanup-packaging-the-plugin-and-ci-8
+title: "Cleanup: packaging, the plugin and ci (8 review findings)"
+---
+
 # Cleanup: packaging, the plugin and ci (8 review findings)
 
 ## Conversation Evidence

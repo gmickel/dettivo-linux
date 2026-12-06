@@ -1,3 +1,8 @@
+---
+id: fn-78-keep-the-dictated-language-when-a
+title: Keep the dictated language when a vocabulary is set
+---
+
 # Keep the dictated language when a vocabulary is set
 
 ## Goal & Context

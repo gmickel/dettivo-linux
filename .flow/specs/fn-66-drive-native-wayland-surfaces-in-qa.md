@@ -1,3 +1,8 @@
+---
+id: fn-66-drive-native-wayland-surfaces-in-qa
+title: Drive native Wayland surfaces in QA with the Omarchy Cua Driver
+---
+
 # Drive native Wayland surfaces in QA with the Omarchy Cua Driver
 
 ## Goal & Context

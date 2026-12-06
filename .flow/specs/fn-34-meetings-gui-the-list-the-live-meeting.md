@@ -1,3 +1,9 @@
+---
+id: fn-34-meetings-gui-the-list-the-live-meeting
+title: "Meetings GUI: the list, the live meeting, the detail, speakers and notes"
+after: [fn-17-qt-app-shell-window-routes-daemon, fn-22-history-ui-the-list-detail-search-re, fn-32-diarization-the-sherpa-onnx-engine-the, fn-33-meeting-notes-analysis-search-export]
+---
+
 # Meetings GUI: the list, the live meeting, the detail, speakers and notes
 
 ## Conversation Evidence

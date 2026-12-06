@@ -1,3 +1,9 @@
+---
+id: fn-3-daemon-skeleton-socket-activated
+title: "Daemon skeleton: socket-activated dettivod with peer auth, config and the CLI"
+after: [fn-2-contract-import-ipc-v1-types-delta]
+---
+
 # Daemon skeleton: socket-activated dettivod with peer auth, config and the CLI
 
 ## Conversation Evidence

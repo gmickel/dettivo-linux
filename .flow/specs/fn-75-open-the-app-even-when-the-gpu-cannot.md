@@ -1,3 +1,8 @@
+---
+id: fn-75-open-the-app-even-when-the-gpu-cannot
+title: Open the app even when the GPU cannot give it a window
+---
+
 # Open the app even when the GPU cannot give it a window
 
 ## Goal & Context

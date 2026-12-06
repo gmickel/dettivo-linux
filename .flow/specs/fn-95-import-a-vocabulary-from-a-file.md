@@ -1,3 +1,8 @@
+---
+id: fn-95-import-a-vocabulary-from-a-file
+title: Import a vocabulary from a file
+---
+
 # Import a vocabulary from a file
 
 ## Goal & Context

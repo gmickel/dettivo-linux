@@ -1,3 +1,9 @@
+---
+id: fn-21-first-run-keys-models-try-it
+title: "First run: keys, models, try it"
+after: [fn-17-qt-app-shell-window-routes-daemon, fn-8-speech-catalogue-providers-selection, fn-11-hotkeys-compositor-bindings-portal]
+---
+
 # First run: keys, models, try it
 
 ## Conversation Evidence

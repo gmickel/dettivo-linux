@@ -1,3 +1,8 @@
+---
+id: fn-46-cleanup-speech-and-text-quality-7
+title: "Cleanup: speech and text quality (7 review findings)"
+---
+
 # Cleanup: speech and text quality (7 review findings)
 
 ## Conversation Evidence

@@ -1,3 +1,9 @@
+---
+id: fn-30-polish-models-gguf-conversion
+title: "Polish models: GGUF conversion, sideloaded fine-tune, eval harness and hard gate"
+after: [fn-23-local-llm-engine-llamacpp-through-the, fn-16-polish-deterministic-transforms-the]
+---
+
 # Polish models: GGUF conversion, the sideloaded fine-tune, the eval harness port and the hard-gate report
 
 ## Conversation Evidence

@@ -1,3 +1,9 @@
+---
+id: fn-8-speech-catalogue-providers-selection
+title: "Speech catalogue: providers, selection, verified downloads and preload"
+after: [fn-7-engine-protocol-supervisor-and-whisper]
+---
+
 # Speech catalogue: providers, selection, verified downloads and preload
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-79-clean-dictation-takes-a-real-speech
+title: "Clean dictation takes: a real speech gate and engine output guards"
+---
+
 # Clean dictation takes: a real speech gate and engine output guards
 
 ## Goal & Context

@@ -1,3 +1,9 @@
+---
+id: fn-4-qa-rig-foundation-drivers-xvfb-ci
+title: "QA rig foundation: drivers, Xvfb CI, virtual audio and QA mode"
+after: [fn-3-daemon-skeleton-socket-activated]
+---
+
 # QA rig foundation: drivers, Xvfb CI, virtual audio and QA mode
 
 ## Conversation Evidence

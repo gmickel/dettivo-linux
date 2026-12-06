@@ -1,3 +1,9 @@
+---
+id: fn-41-release-gate-defects-the-macros
+title: "Release gate defects: the macros capability flag, the seeded row count and the QA profile's models directory"
+after: [fn-37-docs-the-guides-the-docs-build-the]
+---
+
 # Release gate defects: the macros capability flag, the seeded row count and the QA profile's models directory
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-58-classify-unavailable-gpu-workload
+title: Classify unavailable GPU workload attribution at release
+---
+
 # Classify unavailable GPU workload attribution at release
 
 ## Source

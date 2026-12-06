@@ -1,3 +1,8 @@
+---
+id: fn-77-start-a-meeting-while-another-finishes
+title: "Start a meeting while another finishes, and go back to the GPU once it has room"
+---
+
 # Start a meeting while another finishes, and go back to the GPU once it has room
 
 ## Goal & Context

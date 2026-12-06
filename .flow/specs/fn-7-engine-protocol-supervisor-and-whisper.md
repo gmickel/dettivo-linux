@@ -1,3 +1,9 @@
+---
+id: fn-7-engine-protocol-supervisor-and-whisper
+title: "Engine protocol, supervisor and Whisper engine"
+after: [fn-3-daemon-skeleton-socket-activated]
+---
+
 # Engine protocol, supervisor and the Whisper engine process
 
 ## Conversation Evidence

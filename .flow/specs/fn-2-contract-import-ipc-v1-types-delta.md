@@ -1,3 +1,9 @@
+---
+id: fn-2-contract-import-ipc-v1-types-delta
+title: "Contract import: IPC v1 types, delta register and fixture suite"
+after: [fn-1-repository-bootstrap-workspace-cmake]
+---
+
 # Contract import: IPC v1 types, delta register and fixture suite
 
 ## Conversation Evidence

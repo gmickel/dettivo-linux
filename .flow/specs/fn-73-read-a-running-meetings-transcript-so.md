@@ -1,3 +1,8 @@
+---
+id: fn-73-read-a-running-meetings-transcript-so
+title: "Read a running meeting's transcript so far"
+---
+
 # Read a running meeting's transcript so far
 
 ## Goal & Context

@@ -1,3 +1,8 @@
+---
+id: fn-80-a-fast-first-dictation-and-the-right
+title: A fast first dictation and the right model for each language
+---
+
 # A fast first dictation and the right model for each language
 
 ## Goal & Context

@@ -1,3 +1,8 @@
+---
+id: fn-48-cleanup-security-boundaries-6-review
+title: "Cleanup: security boundaries (6 review findings)"
+---
+
 # Cleanup: security boundaries (6 review findings)
 
 ## Conversation Evidence

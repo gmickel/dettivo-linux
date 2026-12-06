@@ -1,3 +1,8 @@
+---
+id: fn-97-deferred-score-a-fine-tuned-dictation
+title: "Deferred: score a fine-tuned dictation refiner as an Enhanced sideload"
+---
+
 # Score a fine-tuned dictation refiner as an Enhanced sideload
 
 **Deferred (Gordon, 2026-11-06): future work, not scheduled. Do not start this spec until Gordon reopens it.**

@@ -1,3 +1,8 @@
+---
+id: fn-92-dictation-decodes-while-the-key-is-held
+title: Dictation decodes while the key is held
+---
+
 # Dictation decodes while the key is held
 
 ## Goal & Context

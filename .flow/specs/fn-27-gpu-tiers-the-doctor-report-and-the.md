@@ -1,3 +1,9 @@
+---
+id: fn-27-gpu-tiers-the-doctor-report-and-the
+title: "GPU tiers, the doctor report and the benchmark suite"
+after: [fn-15-parakeet-engine-parakeetcpp-binding, fn-23-local-llm-engine-llamacpp-through-the, fn-14-qa-pack-the-dictation-vertical-slice]
+---
+
 # GPU tiers, the doctor report and the benchmark suite
 
 ## Conversation Evidence

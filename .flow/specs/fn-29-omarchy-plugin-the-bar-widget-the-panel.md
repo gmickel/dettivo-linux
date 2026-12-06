@@ -1,3 +1,9 @@
+---
+id: fn-29-omarchy-plugin-the-bar-widget-the-panel
+title: "Omarchy plugin: the bar widget, the panel and dettivo setup omarchy"
+after: [fn-12-osd-the-qml-pill-component-dettivo-osd, fn-13-history-store-sqlite-with-fts5-the, fn-17-qt-app-shell-window-routes-daemon]
+---
+
 # Omarchy plugin: the bar widget, the panel that hosts the pill, and `dettivo setup omarchy`
 
 ## Conversation Evidence

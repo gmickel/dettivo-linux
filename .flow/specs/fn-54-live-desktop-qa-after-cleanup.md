@@ -1,3 +1,8 @@
+---
+id: fn-54-live-desktop-qa-after-cleanup
+title: Live desktop QA after cleanup
+---
+
 # Live desktop QA after cleanup
 
 ## Goal & Context

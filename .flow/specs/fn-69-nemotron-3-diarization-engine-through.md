@@ -1,3 +1,9 @@
+---
+id: fn-69-nemotron-3-diarization-engine-through
+title: Nemotron 3 Diarization engine through NeMo-Speech.cpp
+after: [fn-67-one-command-diarization-bench-for-hill]
+---
+
 # Nemotron 3 Diarization engine through NeMo-Speech.cpp
 
 ## Goal & Context

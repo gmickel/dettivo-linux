@@ -1,3 +1,8 @@
+---
+id: fn-49-cleanup-the-release-gate-and-its
+title: "Cleanup: the release gate and its evidence (16 review findings)"
+---
+
 # Cleanup: the release gate and its evidence (16 review findings)
 
 ## Conversation Evidence

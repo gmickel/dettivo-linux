@@ -1,3 +1,9 @@
+---
+id: fn-10-text-insertion-virtual-keyboard-libei
+title: "Text insertion: virtual keyboard, libei, clipboard chain and target guards"
+after: [fn-3-daemon-skeleton-socket-activated, fn-4-qa-rig-foundation-drivers-xvfb-ci]
+---
+
 # Text insertion: virtual keyboard, libei, clipboard chain and target guards
 
 ## Conversation Evidence

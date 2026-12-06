@@ -1,3 +1,9 @@
+---
+id: fn-35-qa-pack-the-gui-drives-for-onboarding
+title: "QA pack: the GUI drives for onboarding, settings, history and the Omarchy plugin"
+after: [fn-21-first-run-keys-models-try-it, fn-26-settings-routes-as-a-config-editor, fn-22-history-ui-the-list-detail-search-re, fn-29-omarchy-plugin-the-bar-widget-the-panel]
+---
+
 # QA pack: the GUI drives for onboarding, settings, history and the Omarchy plugin, with the negative text scan and the accessibility check per surface
 
 ## Conversation Evidence

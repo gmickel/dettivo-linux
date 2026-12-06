@@ -1,3 +1,9 @@
+---
+id: fn-19-audio-import-decoding-the-chunked-long
+title: "Audio import: decoding, the chunked long-audio pipeline and the overlap merger"
+after: [fn-13-history-store-sqlite-with-fts5-the, fn-15-parakeet-engine-parakeetcpp-binding, fn-18-mcp-server-stdio-transport-the-nineteen]
+---
+
 # Audio import: decoding, the chunked long-audio pipeline and the overlap merger
 
 ## Conversation Evidence

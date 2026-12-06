@@ -1,3 +1,8 @@
+---
+id: fn-1-repository-bootstrap-workspace-cmake
+title: "Repository bootstrap: workspace, CMake skeleton and CI"
+---
+
 # Repository bootstrap: workspace, CMake skeleton and CI
 
 ## Conversation Evidence

@@ -1,3 +1,9 @@
+---
+id: fn-91-dettivo-survives-a-compositor-restart
+title: Dettivo survives a compositor restart
+after: [fn-81-catch-the-first-and-last-words-of-every]
+---
+
 # Dettivo survives a compositor restart
 
 ## Goal & Context

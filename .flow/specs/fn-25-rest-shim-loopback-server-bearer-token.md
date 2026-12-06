@@ -1,3 +1,9 @@
+---
+id: fn-25-rest-shim-loopback-server-bearer-token
+title: "REST shim: loopback server, bearer token, streaming import and export, the VS Code check"
+after: [fn-13-history-store-sqlite-with-fts5-the, fn-19-audio-import-decoding-the-chunked-long]
+---
+
 # REST shim: loopback server, bearer token, streaming import and export, the VS Code check
 
 ## Conversation Evidence

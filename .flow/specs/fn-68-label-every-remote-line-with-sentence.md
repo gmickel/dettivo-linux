@@ -1,3 +1,9 @@
+---
+id: fn-68-label-every-remote-line-with-sentence
+title: Label every remote line with sentence-unit speaker voting
+after: [fn-67-one-command-diarization-bench-for-hill]
+---
+
 # Label every remote line with sentence-unit speaker voting
 
 ## Goal & Context

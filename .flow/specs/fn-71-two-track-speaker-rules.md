@@ -1,3 +1,9 @@
+---
+id: fn-71-two-track-speaker-rules
+title: Two-track speaker rules
+after: [fn-67-one-command-diarization-bench-for-hill]
+---
+
 # Two-track speaker rules: bleed, single remote, shared mic, your own voice
 
 ## Goal & Context

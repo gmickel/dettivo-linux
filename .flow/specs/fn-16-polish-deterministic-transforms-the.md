@@ -1,3 +1,9 @@
+---
+id: fn-16-polish-deterministic-transforms-the
+title: "Polish: deterministic transforms, the Enhanced provider layer and the polish.* API"
+after: [fn-9-dictation-session-state-machine-ipc, fn-13-history-store-sqlite-with-fts5-the]
+---
+
 # Polish: deterministic transforms, the Enhanced provider layer and the polish.* API
 
 ## Conversation Evidence

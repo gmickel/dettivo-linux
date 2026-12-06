@@ -1,3 +1,8 @@
+---
+id: fn-85-delivery-that-leaves-the-desktop-as-it
+title: Delivery that leaves the desktop as it found it
+---
+
 # Delivery that leaves the desktop as it found it
 
 ## Goal & Context

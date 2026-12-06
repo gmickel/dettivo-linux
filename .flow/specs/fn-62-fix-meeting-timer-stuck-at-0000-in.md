@@ -1,3 +1,8 @@
+---
+id: fn-62-fix-meeting-timer-stuck-at-0000-in
+title: "Fix meeting timer stuck at 00:00 in compact status display"
+---
+
 # Fix meeting timer stuck at 00:00
 
 The compact meeting status display must show elapsed recording time so Gordon can tell how long the active meeting has run.

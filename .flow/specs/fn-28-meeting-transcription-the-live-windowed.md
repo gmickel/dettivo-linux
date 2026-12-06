@@ -1,3 +1,9 @@
+---
+id: fn-28-meeting-transcription-the-live-windowed
+title: "Meeting transcription: the live windowed path, the two-source merger and live events"
+after: [fn-24-meetings-dual-source-capture-the, fn-19-audio-import-decoding-the-chunked-long]
+---
+
 # Meeting transcription: the live windowed path, the two-source merger and live events
 
 ## Conversation Evidence

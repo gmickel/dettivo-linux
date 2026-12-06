@@ -1,3 +1,9 @@
+---
+id: fn-70-voice-check-for-each-transcript-unit
+title: Voice check for each transcript unit
+after: [fn-68-label-every-remote-line-with-sentence]
+---
+
 # Voice check for each transcript unit
 
 ## Goal & Context

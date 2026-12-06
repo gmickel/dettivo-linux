@@ -1,3 +1,8 @@
+---
+id: fn-60-release-settings-and-reinsertion-ux
+title: Release settings and reinsertion UX
+---
+
 # Release settings and reinsertion UX
 
 ## Conversation Evidence

@@ -1,3 +1,9 @@
+---
+id: fn-22-history-ui-the-list-detail-search-re
+title: "History UI: the list, detail, search, re-run and export"
+after: [fn-17-qt-app-shell-window-routes-daemon, fn-13-history-store-sqlite-with-fts5-the]
+---
+
 # History UI: the list, detail, search, re-run and export
 
 ## Conversation Evidence

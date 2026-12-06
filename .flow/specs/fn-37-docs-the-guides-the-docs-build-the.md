@@ -1,3 +1,9 @@
+---
+id: fn-37-docs-the-guides-the-docs-build-the
+title: "Docs: the guides, the docs build, the evidence map, the release gate and the reuse review"
+after: [fn-35-qa-pack-the-gui-drives-for-onboarding, fn-36-qa-pack-meetings-end-to-end-the, fn-31-packaging-aur-recipes-release-workflow, fn-20-visual-regression-baselines-for-every, fn-30-polish-models-gguf-conversion]
+---
+
 # Docs: the user, agent, Omarchy and QA guides, the docs build in CI, the evidence map, the executed release gate and the Voxtype reuse review
 
 ## Conversation Evidence

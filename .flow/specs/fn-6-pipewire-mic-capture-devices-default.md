@@ -1,3 +1,9 @@
+---
+id: fn-6-pipewire-mic-capture-devices-default
+title: "PipeWire mic capture: devices, default following, levels and takes"
+after: [fn-3-daemon-skeleton-socket-activated]
+---
+
 # PipeWire microphone capture: devices, default following, levels and takes
 
 ## Conversation Evidence

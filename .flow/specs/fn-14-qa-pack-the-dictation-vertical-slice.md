@@ -1,3 +1,9 @@
+---
+id: fn-14-qa-pack-the-dictation-vertical-slice
+title: "QA pack: the dictation vertical slice, timing and the release-shaped report"
+after: [fn-4-qa-rig-foundation-drivers-xvfb-ci, fn-10-text-insertion-virtual-keyboard-libei, fn-11-hotkeys-compositor-bindings-portal, fn-12-osd-the-qml-pill-component-dettivo-osd, fn-13-history-store-sqlite-with-fts5-the]
+---
+
 # QA pack: the dictation vertical slice, timing and the release-shaped report
 
 ## Conversation Evidence

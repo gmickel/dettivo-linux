@@ -1,3 +1,9 @@
+---
+id: fn-11-hotkeys-compositor-bindings-portal
+title: "Hotkeys: compositor bindings, portal GlobalShortcuts, evdev and MPRIS"
+after: [fn-9-dictation-session-state-machine-ipc, fn-10-text-insertion-virtual-keyboard-libei]
+---
+
 # Hotkeys: compositor bindings, portal GlobalShortcuts, evdev and MPRIS
 
 ## Conversation Evidence

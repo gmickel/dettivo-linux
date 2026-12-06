@@ -1,3 +1,9 @@
+---
+id: fn-72-labelling-kit-for-a-small-english-and
+title: Labelling kit for a small English and German meeting set
+after: [fn-67-one-command-diarization-bench-for-hill]
+---
+
 # Labelling kit for a small English and German meeting set
 
 ## Goal & Context

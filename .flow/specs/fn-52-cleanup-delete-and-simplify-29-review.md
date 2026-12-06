@@ -1,3 +1,8 @@
+---
+id: fn-52-cleanup-delete-and-simplify-29-review
+title: "Cleanup: delete and simplify (29 review findings)"
+---
+
 # Cleanup: delete and simplify (29 review findings)
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-83-vocabulary-entries-with-spoken-aliases
+title: Vocabulary entries with spoken aliases and a term-recall benchmark
+---
+
 # Vocabulary entries with spoken aliases and a term-recall benchmark
 
 ## Goal & Context

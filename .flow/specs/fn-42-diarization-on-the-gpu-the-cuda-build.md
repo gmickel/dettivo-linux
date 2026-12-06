@@ -1,3 +1,9 @@
+---
+id: fn-42-diarization-on-the-gpu-the-cuda-build
+title: "Diarization on the GPU: the CUDA build of the diarize engine as a drop-in, with the CPU build as the fallback"
+after: [fn-32-diarization-the-sherpa-onnx-engine-the, fn-31-packaging-aur-recipes-release-workflow]
+---
+
 # Diarization on the GPU: the CUDA build of the diarize engine as a drop-in, with the CPU build as the fallback
 
 ## Conversation Evidence

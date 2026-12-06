@@ -1,3 +1,9 @@
+---
+id: fn-88-better-dictation-shipped-as-one-release
+title: "Better dictation, shipped as one release"
+after: [fn-79-clean-dictation-takes-a-real-speech, fn-80-a-fast-first-dictation-and-the-right, fn-81-catch-the-first-and-last-words-of-every, fn-82-hold-to-talk-that-survives-lost, fn-83-vocabulary-entries-with-spoken-aliases, fn-84-vocabulary-on-parakeet, fn-85-delivery-that-leaves-the-desktop-as-it, fn-86-streaming-parakeet-dictation-with-live, fn-89-whisper-vocabulary-without-false, fn-90-the-speech-check-runs-during-the-take, fn-91-dettivo-survives-a-compositor-restart]
+---
+
 # Better dictation, shipped as one release
 
 ## Goal & Context

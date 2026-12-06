@@ -1,3 +1,8 @@
+---
+id: fn-94-enhanced-rejects-rewrites-of
+title: Enhanced rejects rewrites of implausible length
+---
+
 # Enhanced rejects rewrites of implausible length
 
 ## Goal & Context

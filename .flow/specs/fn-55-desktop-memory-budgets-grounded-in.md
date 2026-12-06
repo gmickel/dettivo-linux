@@ -1,3 +1,8 @@
+---
+id: fn-55-desktop-memory-budgets-grounded-in
+title: Desktop memory budgets grounded in measured usage
+---
+
 # Desktop memory budgets grounded in measured usage
 
 ## Conversation Evidence

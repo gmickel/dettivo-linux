@@ -1,3 +1,9 @@
+---
+id: fn-18-mcp-server-stdio-transport-the-nineteen
+title: "MCP server: stdio transport, the nineteen tools, resources and client configuration"
+after: [fn-13-history-store-sqlite-with-fts5-the, fn-10-text-insertion-virtual-keyboard-libei]
+---
+
 # MCP server: stdio transport, the nineteen tools, resources and client configuration
 
 ## Conversation Evidence

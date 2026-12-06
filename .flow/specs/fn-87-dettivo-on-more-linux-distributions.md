@@ -1,3 +1,8 @@
+---
+id: fn-87-dettivo-on-more-linux-distributions
+title: "Dettivo on more Linux distributions, with updates through the package manager"
+---
+
 # Dettivo on more Linux distributions, with updates through the package manager
 
 ## Goal & Context

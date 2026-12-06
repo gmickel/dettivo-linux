@@ -1,3 +1,9 @@
+---
+id: fn-26-settings-routes-as-a-config-editor
+title: Settings routes as a config editor
+after: [fn-17-qt-app-shell-window-routes-daemon, fn-16-polish-deterministic-transforms-the, fn-21-first-run-keys-models-try-it, fn-22-history-ui-the-list-detail-search-re]
+---
+
 # Settings routes as a config editor
 
 ## Conversation Evidence

@@ -1,3 +1,9 @@
+---
+id: fn-74-word-timings-from-whisper-for-speaker
+title: Word timings from Whisper for speaker labelling
+after: [fn-68-label-every-remote-line-with-sentence]
+---
+
 # Word timings from Whisper for speaker labelling
 
 ## Goal & Context

@@ -1,3 +1,9 @@
+---
+id: fn-86-streaming-parakeet-dictation-with-live
+title: Streaming Parakeet dictation with live text
+after: [fn-81-catch-the-first-and-last-words-of-every]
+---
+
 # Streaming Parakeet dictation with live text
 
 ## Goal & Context

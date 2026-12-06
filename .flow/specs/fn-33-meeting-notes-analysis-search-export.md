@@ -1,3 +1,9 @@
+---
+id: fn-33-meeting-notes-analysis-search-export
+title: "Meeting notes, analysis, search, export, delete and the disclosure"
+after: [fn-28-meeting-transcription-the-live-windowed, fn-16-polish-deterministic-transforms-the, fn-23-local-llm-engine-llamacpp-through-the]
+---
+
 # Meeting notes, analysis, search, export, delete and the disclosure
 
 ## Conversation Evidence

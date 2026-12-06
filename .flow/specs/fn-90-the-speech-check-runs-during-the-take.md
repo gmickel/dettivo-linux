@@ -1,3 +1,9 @@
+---
+id: fn-90-the-speech-check-runs-during-the-take
+title: The speech check runs during the take
+after: [fn-81-catch-the-first-and-last-words-of-every]
+---
+
 # The speech check runs during the take
 
 ## Goal & Context

@@ -1,3 +1,8 @@
+---
+id: fn-50-cleanup-qa-isolation-and-honest
+title: "Cleanup: qa isolation and honest assertions (19 review findings)"
+---
+
 # Cleanup: qa isolation and honest assertions (19 review findings)
 
 ## Conversation Evidence

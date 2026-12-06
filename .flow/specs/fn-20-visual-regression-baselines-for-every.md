@@ -1,3 +1,9 @@
+---
+id: fn-20-visual-regression-baselines-for-every
+title: "Visual regression: baselines for every surface and theme, frame pacing in drives, a canary"
+after: [fn-4-qa-rig-foundation-drivers-xvfb-ci, fn-5-design-system-theme-tokens-quick, fn-12-osd-the-qml-pill-component-dettivo-osd]
+---
+
 # Visual regression: baselines for every surface and theme, frame pacing in drives, a canary
 
 ## Conversation Evidence

@@ -1,3 +1,8 @@
+---
+id: fn-63-fix-meeting-ui-timer-and-long-meeting
+title: "Fix meeting UI, timer, and long-meeting analysis"
+---
+
 # Fix meeting live fragments and stop progress feedback
 
 Meeting dogfooding exposed transient missing text and a stop transition that looked unresponsive. Preserve the recorded session while addressing these UI behaviors in a later implementation.
