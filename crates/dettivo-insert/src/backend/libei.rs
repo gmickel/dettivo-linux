@@ -153,7 +153,7 @@ async fn type_over_ei(
                     ctx.recheck()?;
                     device.device().start_emulating(serial, sequence);
                     for ch in text.chars() {
-                        let (code, shift) = key_for(&compiled, ch).ok_or_else(|| {
+                        let (code, shift) = key_for(&compiled, ch, keys_only).ok_or_else(|| {
                             failed(
                                 format!("U+{:04X} is not on the server keymap", ch as u32),
                                 started,
@@ -199,11 +199,16 @@ fn compiled_keymap(keymap: &reis::event::Keymap) -> Result<xkbcommon::xkb::Keyma
     crate::keymap::compile(text.trim_end_matches('\0'))
 }
 
-/// The evdev key for `ch`: Return (`KEY_ENTER`, 28) for a line break, which
-/// the keymap would otherwise find as Linefeed, else [`keycode_for`].
-fn key_for(keymap: &xkbcommon::xkb::Keymap, ch: char) -> Option<(u32, Option<u32>)> {
+/// The evdev key for `ch`: for the Return a submit asks for (`keys_only`),
+/// `KEY_ENTER` (28), which the keymap would find as Linefeed; else
+/// [`keycode_for`], so dictated text types as it always has.
+fn key_for(
+    keymap: &xkbcommon::xkb::Keymap,
+    ch: char,
+    keys_only: bool,
+) -> Option<(u32, Option<u32>)> {
     match ch {
-        '\n' | '\r' => Some((28, None)),
+        '\n' | '\r' if keys_only => Some((28, None)),
         _ => keycode_for(keymap, ch),
     }
 }
@@ -326,11 +331,16 @@ mod tests {
         assert_eq!(keycode_for(&keymap, 'A'), Some((30, Some(42))));
         assert_eq!(keycode_for(&keymap, 'é'), None);
         assert_eq!(
-            key_for(&keymap, '\n'),
+            key_for(&keymap, '\n', true),
             Some((28, None)),
-            "Return, not Linefeed"
+            "a submit's Return, not Linefeed"
         );
-        assert_eq!(key_for(&keymap, 'a'), Some((30, None)));
+        assert_eq!(
+            key_for(&keymap, '\n', false),
+            keycode_for(&keymap, '\n'),
+            "dictated text keeps its mapping"
+        );
+        assert_eq!(key_for(&keymap, 'a', false), Some((30, None)));
     }
 
     #[test]
