@@ -124,5 +124,21 @@ pub fn undo(daemon: &Daemon) -> Result<Value, JsonRpcError> {
 /// `insert.target`.
 pub fn target(daemon: &Daemon) -> Result<Value, JsonRpcError> {
     let settings = daemon.insert_settings();
-    json(blocking(|| daemon.insert.target(&settings)))
+    let mut result = blocking(|| daemon.insert.target(&settings));
+    if let Some(target) = result.target.as_mut() {
+        let loaded = daemon.config();
+        let rules = dettivo_language::policy::RulesConfig::from_config(&loaded.config.polish);
+        let policy = dettivo_language::policy::resolve(
+            &rules,
+            &dettivo_language::policy::Backend::Disabled,
+            &dettivo_language::policy::Context {
+                app_id: Some(target.app_id.as_str()),
+                browser_host: target.browser_host.as_deref(),
+                app_class: None,
+                raw_transcript: None,
+            },
+        );
+        target.resolved_preset = Some(policy.preset.as_str().to_string());
+    }
+    json(result)
 }

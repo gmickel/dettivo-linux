@@ -47,3 +47,26 @@ fn the_mode_identifiers_are_the_macos_ones() {
     assert_eq!(Mode::parse("meeting"), None);
     assert_eq!(Mode::DeterministicPolish.as_str(), "deterministic_polish");
 }
+
+#[test]
+fn every_mode_starts_at_the_raw_layer() {
+    let rules = RulesConfig::from_config(&Polish::default());
+    let llm = Llm::default();
+    let settings = settings(&rules, &llm);
+    let out = run(Mode::Raw, "um hello comma world period", None, &settings);
+    assert_eq!(out.raw, "Um hello, world.");
+    assert_eq!(out.text, out.raw);
+    assert_eq!(out.model, "raw");
+    assert_eq!(out.notice, None);
+    assert_eq!(out.policy_hash.len(), 8);
+    let polished = run(
+        Mode::DeterministicPolish,
+        "um hello comma world period",
+        None,
+        &settings,
+    );
+    assert_eq!(polished.raw, "Um hello, world.");
+    assert_eq!(polished.text, "Hello, world.");
+    assert_eq!(polished.model, "deterministic");
+    assert_eq!(polished.enhanced, None);
+}

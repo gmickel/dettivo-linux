@@ -132,6 +132,9 @@ pub struct EffectivePolicy {
     pub post_processors: Vec<PostProcessor>,
     /// The app id the policy was resolved for.
     pub target_app_id: Option<String>,
+    /// The sanitized browser host the policy was resolved for, when any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_host: Option<String>,
     /// The app class, when a caller named one.
     pub app_class: Option<AppClass>,
 }
@@ -148,7 +151,7 @@ impl EffectivePolicy {
             .join(",");
         let mut processors: Vec<&str> = self.post_processors.iter().map(|p| p.as_str()).collect();
         processors.sort_unstable();
-        let description = format!(
+        let mut description = format!(
             "{}|{}|{}|{}|{}|{}|{}|off|||{}",
             self.preset.as_str(),
             self.style.as_str(),
@@ -159,6 +162,10 @@ impl EffectivePolicy {
             self.target_app_id.as_deref().unwrap_or(""),
             self.app_class.map(AppClass::as_str).unwrap_or("")
         );
+        if let Some(host) = self.browser_host.as_deref() {
+            description.push('|');
+            description.push_str(host);
+        }
         let digest = Sha256::digest(description.as_bytes());
         digest
             .iter()

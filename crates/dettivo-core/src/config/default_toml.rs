@@ -450,6 +450,10 @@ rules = []
 # preset's defaults. Thunderbird is the shipped example; code editors,
 # terminals and chat apps have built-in defaults a profile overrides.
 apps = { "org.mozilla.Thunderbird" = { preset = "email" } }
+# Per-website presets keyed by host or wildcard glob ("mail.google.com",
+# "outlook.*", "*.atlassian.net"); matched before built-in site defaults and
+# [polish] apps when dictating into a browser tab.
+sites = {}
 # Custom presets keyed by name: { base, style, transforms, custom_rules,
 # post_processors, model }; an app profile names one in custom_preset.
 presets = {}

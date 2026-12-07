@@ -354,6 +354,10 @@ pub struct SessionTarget {
     /// window of the same process. Never on the wire.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<String>,
+    /// The sanitized active browser host captured at start, when the focused
+    /// window was a browser. Never persisted to history rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_host: Option<String>,
     /// The probe could not name the origin when the session started (it
     /// failed, or nothing was focused): the text goes to the clipboard
     /// rather than to whatever window has the focus later.
@@ -385,11 +389,8 @@ pub trait Inserter: Send + Sync {
 }
 
 /// Keeps a finished transcript: the history store writes the item and
-/// moves the retained take out of `take_dir` before the session reports
-/// its final state. An error is reported in that state's `reason` and
-/// never undoes the insertion. Staging is discarded after the attempt. The
-/// latest transcript remains recoverable through `Session::last` and
-/// reinsertion until another completion replaces it or the daemon exits.
+/// moves retained audio out of `take_dir` before the final state is published.
+/// Errors are reported in `reason` and never undo the insertion.
 pub trait Archive: Send + Sync {
     /// Stores `transcript`; `take_dir` holds the session's takes.
     fn archive(&self, transcript: &Transcript, take_dir: &std::path::Path) -> Result<(), String>;
@@ -490,8 +491,7 @@ mod tests {
             "ask not what your country"
         );
         assert_eq!(first_words("Version 2.0 is out"), "Version 2.0 is out");
-        let long = "word ".repeat(40);
-        let cut = first_words(&long);
+        let cut = first_words(&"word ".repeat(40));
         assert!(cut.ends_with('\u{2026}') && cut.chars().count() <= FIRST_WORDS_MAX_CHARS);
         assert_eq!(first_words(""), "");
     }

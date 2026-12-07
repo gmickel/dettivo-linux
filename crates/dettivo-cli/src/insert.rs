@@ -161,20 +161,28 @@ pub fn human(method: &str, value: &Value) -> String {
         "insert.target" => {
             let mut out = String::new();
             match value["target"].as_object() {
-                Some(t) => out.push_str(&format!(
-                    "target    {} pid {}{} (probe {})\n",
-                    text(&t["app_id"]),
-                    t["pid"]
-                        .as_u64()
-                        .map(|p| p.to_string())
-                        .unwrap_or("-".into()),
-                    if t["is_dettivo"] == Value::Bool(true) {
-                        ", a Dettivo window"
-                    } else {
-                        ""
-                    },
-                    text(&value["probe"])
-                )),
+                Some(t) => {
+                    out.push_str(&format!(
+                        "target    {} pid {}{} (probe {})\n",
+                        text(&t["app_id"]),
+                        t["pid"]
+                            .as_u64()
+                            .map(|p| p.to_string())
+                            .unwrap_or("-".into()),
+                        if t["is_dettivo"] == Value::Bool(true) {
+                            ", a Dettivo window"
+                        } else {
+                            ""
+                        },
+                        text(&value["probe"])
+                    ));
+                    if let Some(host) = t.get("browser_host").and_then(Value::as_str) {
+                        out.push_str(&format!("host      {host}\n"));
+                    }
+                    if let Some(preset) = t.get("resolved_preset").and_then(Value::as_str) {
+                        out.push_str(&format!("preset    {preset}\n"));
+                    }
+                }
                 None => out.push_str(&format!(
                     "target    none (probe {})\n",
                     text(&value["probe"])
@@ -234,12 +242,14 @@ mod tests {
             ),
             "not undone: expired\n"
         );
-        let target = json!({"target": {"app_id": "foot", "pid": 7, "is_dettivo": false}, "probe": "hyprland", "backends": [{"name": "libei", "available": false, "reason": "no portal"}], "chosen": "clipboard"});
+        let target = json!({"target": {"app_id": "chromium", "pid": 7, "is_dettivo": false, "browser_host": "mail.google.com", "resolved_preset": "email"}, "probe": "hyprland", "backends": [{"name": "libei", "available": false, "reason": "no portal"}], "chosen": "clipboard"});
         let text = human("insert.target", &target);
         assert!(
-            text.starts_with("target    foot pid 7 (probe hyprland)\n"),
+            text.starts_with("target    chromium pid 7 (probe hyprland)\n"),
             "{text}"
         );
+        assert!(text.contains("host      mail.google.com\n"), "{text}");
+        assert!(text.contains("preset    email\n"), "{text}");
         assert!(
             text.contains("backend   libei             unavailable: no portal\n"),
             "{text}"

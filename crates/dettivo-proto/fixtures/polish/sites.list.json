@@ -1,0 +1,19 @@
+{
+  "capabilities": {
+    "platform.os": "linux"
+  },
+  "method": "polish.sites.list",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "polish.sites.list",
+    "params": {}
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "sites": []
+    }
+  }
+}

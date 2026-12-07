@@ -99,8 +99,18 @@ impl Service {
         (self.session_builder)()
     }
 
-    /// Probes the focused window.
+    /// Probes the focused window without browser AT-SPI enrichment.
     pub fn probe(&self, session: &Session, settings: &Settings) -> Probed {
+        self.probe_inner(session, settings, false)
+    }
+
+    /// Probes the focused window and, when it is a browser on a live desktop,
+    /// enriches it with the active web document's sanitized host and URL.
+    pub fn probe_context(&self, session: &Session, settings: &Settings) -> Probed {
+        self.probe_inner(session, settings, true)
+    }
+
+    fn probe_inner(&self, session: &Session, settings: &Settings, with_browser: bool) -> Probed {
         #[cfg(test)]
         if let Some(scripted) = self.scripted_probe.lock().unwrap().pop_front() {
             return Self::probed("scripted", settings, scripted);
@@ -112,7 +122,17 @@ impl Service {
                 window: None,
             },
             Some(p) => match p.focused() {
-                Ok(raw) => Self::probed(p.name(), settings, raw),
+                Ok(mut raw) => {
+                    if with_browser && !session.mock_focus && session.mock.is_none() {
+                        if let Some(window) = raw.as_mut() {
+                            if let Some(page) = probe::browser::probe_active_browser_page(window) {
+                                window.browser_host = Some(page.host);
+                                window.browser_url = Some(page.url);
+                            }
+                        }
+                    }
+                    Self::probed(p.name(), settings, raw)
+                }
                 Err(e) => {
                     tracing::warn!(probe = p.name(), error = %e, "focus probe failed");
                     Probed {
@@ -150,7 +170,7 @@ impl Service {
     /// `insert.target`: the focused window and the chain's availability.
     pub fn target(&self, settings: &Settings) -> TargetResult {
         let session = self.session();
-        let probed = self.probe(&session, settings);
+        let probed = self.probe_context(&session, settings);
         let backends = backend::for_session(&session);
         let candidates = self.candidates(&backends, &session);
         let chosen = chain::choose(
@@ -392,6 +412,7 @@ mod tests {
             title: "t".into(),
             xwayland: false,
             window: Some(window.into()),
+            ..RawWindow::default()
         })
     }
 

@@ -290,6 +290,7 @@ The deterministic Polish pass and the app profiles (ADR 0023, [docs/polish.md](p
 | `default_style` | string | `"asDictated"` | The global style: `asDictated` (each preset picks its own), `formal`, `casual` or `veryCasual`. |
 | `rules` | array of tables | `[]` | The named custom rules, each `{ id, name, enabled, content }` with `content` at most 500 characters. An enabled rule joins every Enhanced rewrite. Edit them with `dettivo polish rules`; the daemon writes them back keeping your comments. |
 | `apps` | table of tables | Thunderbird to `email` | Per-app profiles keyed by the Wayland app id or X11 class (`"prefix*"` matches a family), each `{ preset, style?, post_processors?, custom_preset? }`. Editors, terminals, chat and note apps have built-in defaults a profile overrides. |
+| `sites` | table of tables | `{}` | Per-website profiles keyed by host or wildcard glob (`"mail.google.com"`, `"outlook.*"`, `"*.atlassian.net"`), each `{ preset, style?, post_processors?, custom_preset? }`. Matched before built-in site defaults and `[polish] apps` when dictating into a browser tab; edited through `dettivo polish sites`. |
 | `presets` | table of tables | `{}` | Custom presets keyed by name, each `{ base, style, transforms?, custom_rules?, post_processors?, model? }`; an app profile names one in `custom_preset`. `model` is the model the Enhanced request asks the Ollama or OpenAI-compatible endpoint for under that preset; the local engine is bound to `[llm] model` and keeps it, and the policy hash names the model that answered. |
 
 ### `[llm]`
@@ -355,7 +356,7 @@ Every key above has an editor on one of the app's settings routes ([docs/app.md]
 | `settings.agents` (Settings / Agents) | `ipc.auth_mode`, `ipc.socket`, `ipc.token_file`, `ipc.max_line_bytes`, `mcp.hardened`, `mcp.max_message_bytes`, `rest.enabled`, `rest.bind`, `rest.port`, `rest.max_body_bytes`, `rest.request_timeout_ms` |
 | `settings.diagnostics` (Settings / Diagnostics) | `qa.mode` |
 
-Four keys have no row and are edited in the file or through the command line: `polish.rules`, an array of tables edited through `dettivo polish rules` and the Polish route's rule list; `polish.apps`, a table of tables edited through `dettivo polish apps` and the Polish route's app list; `polish.presets`, a table of tables with nested lists; edited in the file; `dictation.vocabulary_boost`, Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`.
+Five keys have no row and are edited in the file or through the command line: `polish.rules`, an array of tables edited through `dettivo polish rules` and the Polish route's rule list; `polish.apps`, a table of tables edited through `dettivo polish apps` and the Polish route's app list; `polish.sites`, a table of tables edited through `dettivo polish sites`; `polish.presets`, a table of tables with nested lists; edited in the file; `dictation.vocabulary_boost`, Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`.
 
 ## Environment variables
 

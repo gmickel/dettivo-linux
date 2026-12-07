@@ -25,7 +25,8 @@
       "output": "open @src/app/index.ts and read https://example.com/docs. Then ship v1.2.3",
       "policy_hash": "7df425f2",
       "polished": "open @src/app/index.ts and read https://example.com/docs. Then ship v1.2.3",
-      "raw": "Um open src/app/index.ts and read https://example.com/docs. Then ship v1.2.3"
+      "raw": "Um open src/app/index.ts and read https://example.com/docs. Then ship v1.2.3",
+      "resolved_preset": "code"
     }
   }
 }

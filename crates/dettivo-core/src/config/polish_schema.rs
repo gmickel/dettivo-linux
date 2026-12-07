@@ -348,6 +348,10 @@ pub struct Polish {
     /// App profiles keyed by the Wayland app id or X11 class (`prefix*`
     /// matches a family).
     pub apps: BTreeMap<String, AppEntry>,
+    /// Per-website profiles keyed by host or wildcard glob (`mail.google.com`,
+    /// `outlook.*`, `*.atlassian.net`); matched before `[polish] apps`.
+    #[serde(default)]
+    pub sites: BTreeMap<String, AppEntry>,
     /// Custom presets keyed by name.
     pub presets: BTreeMap<String, PresetEntry>,
 }
@@ -370,6 +374,7 @@ impl Default for Polish {
             default_style: Style::AsDictated,
             rules: Vec::new(),
             apps,
+            sites: BTreeMap::new(),
             presets: BTreeMap::new(),
         }
     }

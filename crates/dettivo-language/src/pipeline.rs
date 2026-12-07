@@ -171,6 +171,18 @@ pub fn run(
     app_id: Option<&str>,
     settings: &Settings<'_>,
 ) -> Outcome {
+    run_for_site(mode, engine_text, app_id, None, settings)
+}
+
+/// Runs `engine_text` through the layers `mode` asks for, resolving site rules
+/// for `browser_host` (a host or URL) ahead of `app_id`.
+pub fn run_for_site(
+    mode: Mode,
+    engine_text: &str,
+    app_id: Option<&str>,
+    browser_host: Option<&str>,
+    settings: &Settings<'_>,
+) -> Outcome {
     let raw_text = raw::apply(
         engine_text,
         settings.replacements,
@@ -189,6 +201,7 @@ pub fn run(
         &backend,
         &Context {
             app_id,
+            browser_host,
             app_class: None,
             raw_transcript: Some(&raw_text),
         },
@@ -321,29 +334,6 @@ mod tests {
             "{out:?}"
         );
         assert_eq!(out.text, out.polished, "the deterministic result stands");
-    }
-
-    #[test]
-    fn every_mode_starts_at_the_raw_layer() {
-        let rules = RulesConfig::from_config(&Polish::default());
-        let llm = Llm::default();
-        let settings = settings(&rules, &llm);
-        let out = run(Mode::Raw, "um hello comma world period", None, &settings);
-        assert_eq!(out.raw, "Um hello, world.");
-        assert_eq!(out.text, out.raw);
-        assert_eq!(out.model, "raw");
-        assert_eq!(out.notice, None);
-        assert_eq!(out.policy_hash.len(), 8);
-        let polished = run(
-            Mode::DeterministicPolish,
-            "um hello comma world period",
-            None,
-            &settings,
-        );
-        assert_eq!(polished.raw, "Um hello, world.");
-        assert_eq!(polished.text, "Hello, world.");
-        assert_eq!(polished.model, "deterministic");
-        assert_eq!(polished.enhanced, None);
     }
 
     /// R1: each protected token class comes back byte-identical through

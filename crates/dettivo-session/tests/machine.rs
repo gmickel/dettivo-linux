@@ -329,6 +329,7 @@ fn the_target_captured_at_start_reaches_the_snapshot_and_the_inserter() {
         app_id: Some("foot".into()),
         pid: Some(4242),
         window: Some("0x1".into()),
+        browser_host: None,
         unverified: false,
     };
     let started = session

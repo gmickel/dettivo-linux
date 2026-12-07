@@ -35,6 +35,7 @@
         "app_id": "org.gnome.TextEditor",
         "is_dettivo": false,
         "pid": 4141,
+        "resolved_preset": "generic",
         "title_hash": "mock",
         "xwayland": false
       }

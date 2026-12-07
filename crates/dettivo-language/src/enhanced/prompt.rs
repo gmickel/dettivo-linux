@@ -303,6 +303,7 @@ mod tests {
             },
             post_processors: Vec::new(),
             target_app_id: None,
+            browser_host: None,
             app_class: None,
         }
     }

@@ -1,0 +1,23 @@
+{
+  "capabilities": {
+    "platform.os": "linux"
+  },
+  "method": "polish.sites.set",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "polish.sites.set",
+    "params": {
+      "preset": "email",
+      "site": "mail.google.com"
+    }
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "preset": "email",
+      "site": "mail.google.com"
+    }
+  }
+}

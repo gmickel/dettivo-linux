@@ -25,6 +25,8 @@ reis.workspace = true
 futures-util.workspace = true
 enumflags2.workspace = true
 zbus.workspace = true
+atspi.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

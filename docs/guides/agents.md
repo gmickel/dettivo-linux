@@ -84,16 +84,19 @@ dettivo  Talk to the Dettivo daemon
 ├─ audio*  audio.devices: the capturable nodes, the default source and the default sink
 │  └─ devices*  audio.devices: the capturable nodes, the default source and the default sink
 ├─ polish  polish.* methods: try the layers, and edit the rules, presets and app profiles
-│  ├─ test <text> --preset --style --bundle-id --mode --rule  Run a sample through the layers and print what each one made of it
+│  ├─ test <text> --preset --style --bundle-id --url --mode --rule  Run a sample through the layers and print what each one made of it
 │  ├─ rules  The custom rules the Enhanced rewrite carries
 │  │  ├─ list  polish.rules.list
 │  │  ├─ add <name> <content> --disabled  polish.rules.create
 │  │  ├─ set <rule-id> <content> --disabled  polish.rules.update
 │  │  └─ remove <rule-id>  polish.rules.delete
 │  ├─ presets  polish.presets.list: the presets a profile or a test may name
-│  └─ apps  The per-app presets
-│     ├─ list  polish.apps.list
-│     └─ set <bundle-id> <preset>  polish.apps.set
+│  ├─ apps  The per-app presets
+│  │  ├─ list  polish.apps.list
+│  │  └─ set <bundle-id> <preset>  polish.apps.set
+│  └─ sites*  The per-website presets for browser tabs
+│     ├─ list*  polish.sites.list
+│     └─ set* <site> <preset>  polish.sites.set
 ├─ llm*  llm.* methods (Linux additions): the providers behind Enhanced and the endpoint trust gate
 │  ├─ providers*  llm.providers.list: which providers answer right now
 │  ├─ trust* <url>  llm.endpoints.trust: allow an endpoint that is not on this machine

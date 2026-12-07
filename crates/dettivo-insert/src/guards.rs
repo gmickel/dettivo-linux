@@ -75,6 +75,9 @@ mod tests {
             title_hash: "h".into(),
             is_dettivo: false,
             xwayland: false,
+            browser_host: None,
+            browser_url: None,
+            resolved_preset: None,
         }
     }
 

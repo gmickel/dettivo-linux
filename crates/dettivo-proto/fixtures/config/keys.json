@@ -901,6 +901,13 @@
           "section": "polish"
         },
         {
+          "default": {},
+          "doc": "Per-website presets keyed by host or wildcard glob (\"mail.google.com\", \"outlook.*\", \"*.atlassian.net\"); matched before built-in site defaults and [polish] apps when dictating into a browser tab.",
+          "key": "polish.sites",
+          "kind": "table",
+          "section": "polish"
+        },
+        {
           "default": [
             "fixGrammar",
             "removeFillers",
