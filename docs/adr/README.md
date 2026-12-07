@@ -51,7 +51,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0043](0043-qa-profiles-carry-a-private-models-directory-and-the-gate-passes-on-what-the-code-does.md) | QA profiles carry a private models directory, the capability flags tell the truth, and the history drives read the seed | Accepted 2026-09-06; amended by 0081 |
 | [0045](0045-a-write-owns-its-fields-and-nothing-announces-what-it-did-not-store.md) | A write owns the fields its operation changes, and nothing announces what it did not store | Accepted 2026-09-06 |
 | [0047](0047-delivery-guards-the-window-itself-and-a-take-is-never-typed-twice.md) | Delivery guards the window itself, checks it again before typing, and never types a take twice | Accepted 2026-09-06 |
-| [0046](0046-every-session-job-download-and-connection-has-one-owner-and-one-deadline.md) | Every session, job, download and connection has one owner and one deadline | Accepted 2026-09-06 |
+| [0046](0046-every-session-job-download-and-connection-has-one-owner-and-one-deadline.md) | Every session, job, download and connection has one owner and one deadline | Accepted 2026-09-06; amended by 0106 |
 | [0048](0048-speech-and-text-hold-under-test-silence-seams-stop-strings-tokens-numbers-and-notes.md) | Speech and text are never dropped by a shortcut: silence, seams, stop strings, protected tokens, numbers and notes hold under test | Accepted 2026-09-06 |
 | [0049](0049-the-daemon-reports-what-runs-configuration-in-force-verified-models-and-the-backend-it-initialised.md) | The daemon reports what runs: the configuration in force, the models it verified and the backend it initialised | Accepted 2026-09-06 |
 | [0050](0050-private-transfers-authenticated-adapters-and-isolated-qa-processes.md) | Private transfer modes, content-free logs, authenticated REST forwarding, safe Unicode parsing, truthful status and isolated QA processes | Accepted 2026-09-10, amends 0011, 0019, 0022, 0028 and 0043 |
@@ -97,7 +97,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0089](0089-decode-time-vocabulary-biasing-is-not-built.md) | Decode-time vocabulary biasing is not built, because it weighs the same scores rescoring already weighs | Accepted 2026-11-01 |
 | [0090](0090-the-first-key-waits-a-fixed-250-ms-after-the-stop.md) | The first key of a dictation waits a fixed 250 ms after the stop, with no key-state source | Accepted 2026-11-01 |
 | [0091](0091-delivery-restores-the-whole-clipboard-joins-continuations-and-ducks-media.md) | Delivery restores the whole clipboard, joins a quiet continuation, prints on request and ducks media past a tap | Accepted 2026-11-01 |
-| [0092](0092-dictation-can-keep-the-microphone-ready-and-it-is-off-by-default.md) | Dictation can keep the microphone ready in a 10 s ring, off by default, closed during a meeting and while the session is locked | Accepted 2026-11-02, amends 0082 |
+| [0092](0092-dictation-can-keep-the-microphone-ready-and-it-is-off-by-default.md) | Dictation can keep the microphone ready in a 10 s ring, off by default, closed during a meeting and while the session is locked | Accepted 2026-11-02, amends 0082; amended by 0106 |
 | [0093](0093-a-take-runs-from-the-pre-roll-to-the-release-tail-and-a-tap-is-no-take.md) | A take runs from 450 ms before the press to 200 ms after the release, or to the release when its last 150 ms held no speech, and a press under 300 ms is a tap that reaches no engine | Accepted 2026-11-02, amends 0082 and 0083; amended 2026-11-06 (fn-93) |
 | [0094](0094-streaming-dictation-meets-its-gate-at-120-s-and-not-at-30-or-60-s.md) | Streaming dictation meets its gate at 120 s and not at 30 s or 60 s, the three lengths measured: a 60 s Parakeet take reaches text 0.68 s after the release, a 120 s take 1.16 s, and parakeet.cpp cannot stream the dictation models | Accepted 2026-11-02; streaming not built |
 | [0095](0095-a-listed-term-in-whispers-output-earns-its-place.md) | A listed term in Whisper's output earns its place against the take decoded without the prompt | Accepted 2026-11-02, amends 0081 and 0088 |
@@ -111,6 +111,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0103](0103-enhanced-rejects-a-rewrite-of-implausible-length-and-stops-at-an-output-budget.md) | Enhanced rejects a rewrite of implausible length and stops a local generation at an output budget | Accepted 2026-11-08 |
 | [0104](0104-vocabulary-suggest-proposes-what-the-engine-hears-where-the-vocabulary-misses.md) | Vocabulary suggest proposes what the engine hears where the vocabulary misses | Accepted 2026-11-08 |
 | [0105](0105-build-sources-are-fetched-with-the-job-token-and-cached-by-checksum.md) | The `-sys` bindings fetch github.com sources with the job token and CI caches every pinned source archive by checksum | Accepted 2026-11-08 |
+| [0106](0106-a-dictation-runs-beside-a-recording-meeting-and-stays-out-of-it.md) | A dictation runs beside a recording meeting on a separate engine, and the meeting's microphone track is silence for its span by default | Accepted 2026-12-07, amends 0046 and 0092 |
 
 ## Writing a record
 

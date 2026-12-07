@@ -30,7 +30,7 @@ dettivo events --follow --topic meeting.state --topic meeting.segment --topic au
 
 | Gate | `kind` | What clears it |
 |---|---|---|
-| A dictation or a meeting is active | `sessionActive` | Stop or cancel it; one session runs at a time. |
+| A dictation or a meeting is active | `sessionActive` | Stop or cancel it; one meeting runs at a time, and a meeting does not start while a dictation runs. A dictation may start while a meeting records ([Dictating during a meeting](#dictating-during-a-meeting)). |
 | The recording disclosure has not been acknowledged | `meetingDisclosureRequired` | `dettivo meetings disclosure --acknowledge`, or `acknowledge_meeting_disclosure = true` on the start (and on a meeting import). The acknowledgement is recorded once in `state.toml` (`acknowledgements.meeting_disclosure`, `meeting_disclosure_at`) and never asked again; `meetings.disclosure.get` returns the text shown, the macOS notice. |
 | The selected provider is not meeting-capable | `engineWithoutTimestamps` | Pick a meeting-capable provider under Settings > Models (`dettivo app open settings.models`, `dettivo speech selection set --provider whisper`); `details.provider` names the one refused and `details.settings` the route. Parakeet stays dictation-only (ADR 0018). |
 
@@ -52,6 +52,14 @@ idle ──start──▶ recording ──stop──▶ stopping ──▶ stopp
 - **stop** answers at once with the `stopping` state and the contract's `transcribing` job; the worker closes both takes, marks the row `stopped`, and the finalisation follows (the next section): `transcribing` with `is_finalizing = true` and the chunk counts on `meetings.status`, then `completed` with the transcript, the checkpoint removed and `metadata.json` written. A second stop while it runs answers the same; a stop on a settled meeting answers its state (`succeeded`, `completed`), never an error.
 - **cancel** stops both streams, removes the meeting directory and marks the row `cancelled`.
 - **a take that cannot be written** (a full disk, a directory that cannot be created) ends the meeting `failed` with the reason on the row and on `meeting.state`; the takes written so far stay and the journal records the error.
+
+### Dictating during a meeting
+
+Press the dictation key while a meeting records and the dictation runs as it does outside a meeting: it opens a capture of its own, inserts into the focused window and leaves the meeting recording both tracks without a gap. Mute yourself in the call app first, and wear headphones, so the call neither hears your dictation nor reaches it; Dettivo never controls the call app.
+
+By default (`[meetings] dictation_overlap = "exclude"`, [docs/config.md](config.md)) the meeting's microphone track is silence from 450 ms before the press to the end of the take, so the words you dictated never reach the live transcript, the finalisation, the speaker pass or the analysis. The system track keeps everything. The meeting holds its microphone audio back 1 s to do this, so its microphone meter and live segments trail the room by that second. Each span is journaled as `dictation_excluded` with `start_ms` and `end_ms` on the meeting clock and listed in `metadata.json` as `dictation_spans`. A tap marks nothing. `"keep"` leaves the dictated words in the meeting. The setting is read when the meeting starts.
+
+Dictation and the meeting must run on separate engine processes: the default Parakeet dictation beside a Whisper meeting does. When both would use the same engine (Whisper for both, say), the start is refused with `sessionActive` and the pill shows `Meeting recording` with the reason; pick a dictation model of another provider to dictate during meetings. No cue plays and media is left alone while a meeting captures (ADR 0106).
 
 `system.health` reports `recording_state = meeting` while one runs; `meetings.status` reports the state with `live_segment_count`, `live_last_end_ms`, `is_finalizing` and a Linux `capture` block (`duration_ms`, `microphone_takes`, `system_audio`, `is_partial`, `chunks_completed`, `chunks_total`, `reason`).
 
@@ -125,12 +133,12 @@ $XDG_DATA_HOME/dettivo/meetings/<id>/
   system-takes.json       the same for the system track
   journal.jsonl           one line per event (below)
   live-checkpoint.json    while recording, and after a kill until recover or discard
-  metadata.json           meeting identity, both take lists and checkpoint schema; no duplicate row text
+  metadata.json           meeting identity, both take lists, the excluded dictation spans and checkpoint schema; no duplicate row text
   notes.md                your notes, written whenever you save them
   analysis.json           the summary, decisions and action items, with the model and the time
 ```
 
-The journal is append-only JSON lines, each with `at` (UTC), `offset_ms` on the meeting clock, `event`, and where it applies `track`, `take` and `detail`: `start`, `system_unavailable`, `checkpoint`, `device_switch`, `device_lost`, `gap`, `system_switch`, `system_ended`, `fixture_finished`, `live_skip` (the engine fell behind; the span skipped), `live_error` (one window the engine failed), `live_unavailable` (the live path ended; why), `error`, `stop`, `cancel`, `finalize` (the takes and gaps it read), `finalized` (segments and chunks), `finalize_cancelled`, `recovered`. The finalisation reads its gaps from it, and so can you.
+The journal is append-only JSON lines, each with `at` (UTC), `offset_ms` on the meeting clock, `event`, and where it applies `track`, `take` and `detail`: `start`, `system_unavailable`, `checkpoint`, `device_switch`, `device_lost`, `gap`, `dictation_excluded` (a dictation's silenced span), `system_switch`, `system_ended`, `fixture_finished`, `live_skip` (the engine fell behind; the span skipped), `live_error` (one window the engine failed), `live_unavailable` (the live path ended; why), `error`, `stop`, `cancel`, `finalize` (the takes and gaps it read), `finalized` (segments and chunks), `finalize_cancelled`, `recovered`. The finalisation reads its gaps from it, and so can you.
 
 `[meetings]` in `config.toml` decides what stays ([docs/config.md](config.md)): `keep_audio = true` keeps both tracks (off removes the takes after automatic speaker assignment settles), `checkpoint_interval_seconds = 15`, and `artifacts = "keep"` writes `metadata.json` beside the takes (`audio_only` skips it, `none` removes the directory once the meeting stopped). What a delete removes is the contract's `artifact_policy` ([Delete](#delete)).
 

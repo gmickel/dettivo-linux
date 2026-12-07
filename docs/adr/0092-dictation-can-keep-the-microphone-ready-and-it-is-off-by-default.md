@@ -1,6 +1,6 @@
 # 0092. Dictation can keep the microphone ready, and it is off by default
 
-Status: Accepted 2026-11-02. Amends 0082 (where a take's audio comes from).
+Status: Accepted 2026-11-02. Amends 0082 (where a take's audio comes from). Amended 2026-12-07 by [0106](0106-a-dictation-runs-beside-a-recording-meeting-and-stays-out-of-it.md): a dictation beside a meeting opens its own capture and takes no pre-roll from the meeting's stream.
 
 ## What this gives you
 
