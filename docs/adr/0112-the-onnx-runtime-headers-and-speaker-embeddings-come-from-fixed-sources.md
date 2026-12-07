@@ -19,7 +19,7 @@ For the embeddings, re-pinning to the new bytes would leave the build exposed to
 
 ## Decision
 
-- **Headers from the pinned zip.** `source_build.rs` fetches the 9 MB `onnxruntime-libs` zip under its own SHA-256 (`3b49aa3c...`), unpacks only the five headers with bsdtar, and checks each against its existing pin before the build uses it. The header pins are unchanged. The zip lands in `DETTIVO_SOURCE_CACHE` by its checksum like every other source, and `SHERPA_ONNX_ARCHIVE_DIR` can hold it. `scripts/check-toolchain.sh` names bsdtar (libarchive, which pacman itself depends on).
+- **Headers from the pinned zip.** `source_build.rs` fetches the 9 MB `onnxruntime-libs` zip under its own SHA-256 (`3b49aa3c...`), unpacks only the five headers with bsdtar, and checks each against its existing pin before the build uses it. The header pins are unchanged. The zip lands in `DETTIVO_SOURCE_CACHE` by its checksum like every other source. A verified copy under its upstream name in `SHERPA_ONNX_ARCHIVE_DIR` is read in place; the build never writes that directory for it, so a read-only directory or one that CPU and CUDA builds share works. Otherwise the zip downloads into the build's own directory. `scripts/check-toolchain.sh` names bsdtar (libarchive, which pacman itself depends on).
 - **Embeddings from the fixed revision.** The catalogue and `scripts/models/fetch-diarization-model.sh` download both embeddings from `https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301.../<file>`. The size and SHA-256 pins are unchanged, so an installed model stays verified and nothing is fetched again.
 - **No pin is relaxed.** A file that does not hash to its pin still fails the build or the download, as before.
 
@@ -28,4 +28,4 @@ For the embeddings, re-pinning to the new bytes would leave the build exposed to
 - A clean build of `sherpa-onnx-sys` downloads 9 MB for the headers instead of five small files. With `DETTIVO_SOURCE_CACHE` set, it downloads it once.
 - The engine runs on the exact embedding bytes its calibration and the diarization reports used, so no measured result changes.
 - The headers' source is a third party's ONNX Runtime build, used for its headers only. The pins hold it to the release's text, and the NuGet package cross-checks it. ONNX Runtime's binaries still come from the verified sherpa-onnx release archive.
-- ADR 0105's account of the twelve downloads now reads: seven archives from github.com, one header zip from github.com, and, for the models, two embeddings from huggingface.co.
+- ADR 0105's twelve build downloads become eight: the seven archives and this zip, all from github.com, about 75 MB in all. The two embeddings are model downloads, outside that count.
