@@ -189,20 +189,35 @@ where
         .ok()
 }
 
-/// Selects the frames belonging to the focused browser window: active frames
-/// or frames whose title matches `window_title`. When there are multiple
-/// windows and none match, returns empty so unfocused windows cannot bleed in.
-fn select_focused_indices(frames: &[(bool, String)], window_title: &str) -> Vec<usize> {
-    let matched: Vec<usize> = frames
+/// Selects the focused browser frame: prefers `State::Active` frames first;
+/// falls back to a unique title match only when no frame reports `Active`;
+/// otherwise accepts a lone frame unless explicit matching is required.
+fn select_focused_indices(
+    frames: &[(bool, String)],
+    window_title: &str,
+    require_explicit: bool,
+) -> Vec<usize> {
+    let active: Vec<usize> = frames
         .iter()
         .enumerate()
-        .filter(|(_, (active, name))| *active || (!window_title.is_empty() && name == window_title))
+        .filter(|(_, (is_active, _))| *is_active)
         .map(|(i, _)| i)
         .collect();
-    if !matched.is_empty() {
-        return matched;
+    if !active.is_empty() {
+        return active;
     }
-    if frames.len() == 1 {
+    if !window_title.is_empty() {
+        let by_title: Vec<usize> = frames
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, name))| name == window_title)
+            .map(|(i, _)| i)
+            .collect();
+        if by_title.len() == 1 {
+            return by_title;
+        }
+    }
+    if !require_explicit && frames.len() == 1 {
         vec![0]
     } else {
         Vec::new()
@@ -210,7 +225,7 @@ fn select_focused_indices(frames: &[(bool, String)], window_title: &str) -> Vec<
 }
 
 fn is_visible_document(states: atspi::StateSet) -> bool {
-    states.contains(State::Showing) || states.contains(State::Visible)
+    states.contains(State::Showing)
 }
 
 async fn query_atspi(raw: &RawWindow, per_call: Duration, total: Duration) -> Option<BrowserPage> {
@@ -336,17 +351,7 @@ async fn find_document_url(
         nodes.push(node);
     }
 
-    let selected = if require_explicit_match {
-        meta.iter()
-            .enumerate()
-            .filter(|(_, (active, name))| {
-                *active || (!window_title.is_empty() && name == window_title)
-            })
-            .map(|(i, _)| i)
-            .collect()
-    } else {
-        select_focused_indices(&meta, window_title)
-    };
+    let selected = select_focused_indices(&meta, window_title, require_explicit_match);
 
     let mut queue: VecDeque<(AccessibleProxy<'_>, usize)> = VecDeque::new();
     for (idx, node) in nodes.into_iter().enumerate() {

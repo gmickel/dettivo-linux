@@ -47,10 +47,6 @@ pub fn normalize_site_pattern(raw: &str) -> Option<String> {
     if trimmed.is_empty() {
         return None;
     }
-    if !trimmed.contains('*') {
-        return extract_host(trimmed);
-    }
-    // Wildcard glob pattern: strip optional http/https scheme, path, query, fragment, userinfo, port.
     let after_scheme = if let Some((scheme, rest)) = trimmed.split_once("://") {
         let scheme = scheme.to_ascii_lowercase();
         if scheme != "http" && scheme != "https" {
@@ -61,6 +57,9 @@ pub fn normalize_site_pattern(raw: &str) -> Option<String> {
         trimmed
     };
     let authority = after_scheme.split(['/', '\\', '?', '#']).next()?;
+    if !authority.contains('*') {
+        return extract_host(trimmed);
+    }
     let host_port = authority.rsplit('@').next()?;
     let host = host_port
         .split(':')
@@ -217,6 +216,10 @@ mod tests {
         let ipv6 = normalize_site_pattern("http://[::1]:3000").unwrap();
         assert_eq!(ipv6, "[::1]");
         assert_eq!(normalize_site_pattern(&ipv6).as_deref(), Some("[::1]"));
+        assert_eq!(
+            normalize_site_pattern("https://%65xample.com/?q=*").as_deref(),
+            Some("example.com")
+        );
         assert_eq!(extract_host("chrome://extensions"), None);
         assert_eq!(extract_host("about:blank"), None);
         assert_eq!(extract_host("file:///tmp/a.html"), None);

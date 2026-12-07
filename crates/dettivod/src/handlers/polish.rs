@@ -263,14 +263,23 @@ pub fn sites_set(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcE
     let key = site.clone();
     edit_values(daemon, |text, current| {
         let mut sites = current.polish.sites;
-        // Remove any prior alias key (e.g. trailing dot) that normalizes to the same host.
-        sites
-            .retain(|k, _| k == &key || normalize_site_pattern(k).as_deref() != Some(key.as_str()));
-        let entry = sites.entry(key).or_insert(AppEntry {
-            preset,
-            style: None,
-            post_processors: None,
-            custom_preset: None,
+        // Migrate any prior alias key (e.g. trailing dot) so style and post_processors survive.
+        let alias_keys: Vec<String> = sites
+            .keys()
+            .filter(|k| *k != &key && normalize_site_pattern(k).as_deref() == Some(key.as_str()))
+            .cloned()
+            .collect();
+        let mut migrated = None;
+        for alias in alias_keys {
+            migrated = sites.remove(&alias).or(migrated);
+        }
+        let entry = sites.entry(key).or_insert_with(|| {
+            migrated.unwrap_or(AppEntry {
+                preset,
+                style: None,
+                post_processors: None,
+                custom_preset: None,
+            })
         });
         entry.preset = preset;
         entry.custom_preset = None;

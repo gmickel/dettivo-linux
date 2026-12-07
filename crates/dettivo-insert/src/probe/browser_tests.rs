@@ -50,12 +50,12 @@ fn browser_app_matching_covers_browsers_without_false_positives() {
 
 #[test]
 fn focused_frame_selection_never_falls_back_to_unfocused_windows() {
-    let frames = vec![
+    let same_title = vec![
         (false, "Gmail - Firefox".to_string()),
-        (true, "New Tab - Firefox".to_string()),
+        (true, "Gmail - Firefox".to_string()),
     ];
     assert_eq!(
-        select_focused_indices(&frames, "New Tab - Firefox"),
+        select_focused_indices(&same_title, "Gmail - Firefox", false),
         vec![1]
     );
 
@@ -64,21 +64,31 @@ fn focused_frame_selection_never_falls_back_to_unfocused_windows() {
         (false, "GitHub - Firefox".to_string()),
     ];
     assert_eq!(
-        select_focused_indices(&no_active, "about:blank"),
+        select_focused_indices(&no_active, "about:blank", false),
         Vec::<usize>::new()
     );
     assert_eq!(
-        select_focused_indices(&no_active, "GitHub - Firefox"),
+        select_focused_indices(&no_active, "GitHub - Firefox", false),
         vec![1]
+    );
+    let dup_title = vec![(false, "Same".to_string()), (false, "Same".to_string())];
+    assert_eq!(
+        select_focused_indices(&dup_title, "Same", false),
+        Vec::<usize>::new()
     );
 
     let single = vec![(false, "Linear".to_string())];
-    assert_eq!(select_focused_indices(&single, ""), vec![0]);
+    assert_eq!(select_focused_indices(&single, "", false), vec![0]);
+    assert_eq!(
+        select_focused_indices(&single, "", true),
+        Vec::<usize>::new()
+    );
 
-    let mut visible = atspi::StateSet::empty();
-    assert!(!is_visible_document(visible));
-    visible.insert(State::Showing);
-    assert!(is_visible_document(visible));
+    let mut only_visible = atspi::StateSet::empty();
+    only_visible.insert(State::Visible);
+    assert!(!is_visible_document(only_visible));
+    only_visible.insert(State::Showing);
+    assert!(is_visible_document(only_visible));
 }
 
 #[test]
