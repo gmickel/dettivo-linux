@@ -34,7 +34,6 @@ fn daemon_aggregates_required_diagnostic_probes() {
         "config.validate",
         "speech.engines",
         "llm.engine.status",
-        "meetings.auto.status",
     ] {
         assert_eq!(
             result["probes"][method]["state"], "success",
@@ -46,6 +45,11 @@ fn daemon_aggregates_required_diagnostic_probes() {
         );
         assert!(result["probes"][method]["error"].is_null());
     }
+    let auto_probe = &result["probes"]["meetings.auto.status"];
+    assert_eq!(auto_probe["state"], "success", "{result}");
+    assert!(auto_probe["error"].is_null());
+    assert_eq!(auto_probe["result"]["mode"], "offer");
+    assert!(auto_probe["result"].get("active_offer").is_none());
     daemon.stop();
 }
 
