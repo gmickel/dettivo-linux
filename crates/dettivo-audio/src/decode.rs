@@ -16,6 +16,9 @@ use symphonia::core::meta::MetadataOptions;
 use crate::SAMPLE_RATE;
 use crate::resample::ToSixteenK;
 
+#[path = "decode_ffmpeg.rs"]
+mod ffmpeg;
+
 /// Every content type an import may declare: the probe hint and the
 /// container short names Symphonia may detect for it.
 const TYPES: &[(&str, &str, &[&str])] = &[
@@ -30,6 +33,12 @@ const TYPES: &[(&str, &str, &[&str])] = &[
     ("audio/aiff", "aiff", &["aiff"]),
     ("audio/flac", "flac", &["flac"]),
     ("audio/ogg", "ogg", &["ogg"]),
+    ("audio/opus", "opus", &["ogg", "matroska", "webm"]),
+    ("audio/webm", "webm", &["matroska", "webm"]),
+    ("video/mp4", "mp4", &["isomp4"]),
+    ("video/quicktime", "mov", &["isomp4"]),
+    ("video/x-matroska", "mkv", &["matroska", "webm"]),
+    ("video/webm", "webm", &["matroska", "webm"]),
 ];
 
 /// The content types [`Decoder::open`] accepts.
@@ -272,21 +281,77 @@ fn to_i16(samples: &[f32]) -> Vec<i16> {
         .collect()
 }
 
-/// Probes `path` without decoding a frame.
+/// Probes `path` without decoding a frame. Falls back to `ffmpeg`/`ffprobe`
+/// when Symphonia recognizes the container (or expects a video/Opus container)
+/// but lacks an in-process decoder for the audio codec (such as Opus).
 pub fn probe(path: &Path, content_type: &str) -> Result<Info, DecodeError> {
-    Decoder::open(path, content_type).map(|d| d.info)
+    match Decoder::open(path, content_type) {
+        Ok(d) => Ok(d.info),
+        Err(DecodeError::Codec(reason)) => {
+            let (_, _, containers) = type_entry(content_type)?;
+            // Preserve "no audio track" errors without masking them.
+            if reason.contains("holds no audio track") {
+                return Err(DecodeError::Codec(reason));
+            }
+            ffmpeg::probe(path, content_type, containers, Some(&reason))
+        }
+        Err(DecodeError::NoContainer(_)) if uses_ffmpeg_container_fallback(content_type) => {
+            let (_, _, containers) = type_entry(content_type)?;
+            ffmpeg::probe(path, content_type, containers, None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn type_entry(
+    content_type: &str,
+) -> Result<(&'static str, &'static str, &'static [&'static str]), DecodeError> {
+    TYPES
+        .iter()
+        .copied()
+        .find(|(t, _, _)| *t == content_type)
+        .ok_or_else(|| DecodeError::UnsupportedType(content_type.to_string()))
+}
+
+fn uses_ffmpeg_container_fallback(content_type: &str) -> bool {
+    matches!(
+        content_type,
+        "audio/ogg"
+            | "audio/opus"
+            | "audio/webm"
+            | "video/mp4"
+            | "video/quicktime"
+            | "video/x-matroska"
+            | "video/webm"
+    )
 }
 
 /// Decodes `path` into a 16 kHz mono 16-bit WAV at `out`, block by block,
 /// refusing the file once it runs past `max_seconds`; returns what the
-/// probe learned and the samples written.
+/// probe learned and the samples written. Falls back to `ffmpeg` when the
+/// container carries an audio codec outside Symphonia's in-process registry
+/// (such as Opus or video soundtracks).
 pub fn decode_to_wav(
     path: &Path,
     content_type: &str,
     out: &Path,
     max_seconds: Option<u64>,
 ) -> Result<(Info, u64), DecodeError> {
-    let mut decoder = Decoder::open(path, content_type)?;
+    let mut decoder = match Decoder::open(path, content_type) {
+        Ok(d) => d,
+        Err(DecodeError::Codec(reason)) => {
+            if reason.contains("holds no audio track") {
+                return Err(DecodeError::Codec(reason));
+            }
+            let info = probe(path, content_type)?;
+            return ffmpeg::decode_to_wav(path, out, max_seconds, info);
+        }
+        Err(DecodeError::NoContainer(_)) if uses_ffmpeg_container_fallback(content_type) => {
+            let info = probe(path, content_type)?;
+            return ffmpeg::decode_to_wav(path, out, max_seconds, info);
+        }
+        Err(e) => return Err(e),
+    };
     let spec = hound::WavSpec {
         channels: 1,
         sample_rate: SAMPLE_RATE,

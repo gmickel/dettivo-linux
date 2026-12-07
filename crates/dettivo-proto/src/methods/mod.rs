@@ -19,4 +19,5 @@ pub mod speech_vocabulary;
 pub mod system;
 pub mod transcripts;
 pub mod transcripts_facts;
+pub mod transcripts_transcribe;
 pub mod transfer;

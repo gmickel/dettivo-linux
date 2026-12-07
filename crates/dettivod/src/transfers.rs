@@ -35,6 +35,12 @@ pub const CONTENT_TYPES: &[&str] = &[
     "audio/aiff",
     "audio/flac",
     "audio/ogg",
+    "audio/opus",
+    "audio/webm",
+    "video/mp4",
+    "video/quicktime",
+    "video/x-matroska",
+    "video/webm",
     "application/zip",
 ];
 

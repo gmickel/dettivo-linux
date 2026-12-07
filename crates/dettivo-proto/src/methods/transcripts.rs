@@ -7,6 +7,7 @@ use crate::capabilities::ExportFormat;
 use crate::methods::dictation::DictationMode;
 use crate::methods::meetings::Segment;
 pub use crate::methods::transcripts_facts::{ItemAudio, ItemFacts, ItemTimings, MeetingExtras};
+pub use crate::methods::transcripts_transcribe::{TranscribeParams, TranscribeResult};
 use crate::runtime::{HistoryItem, JobStatus, RefKind, TranscriptRef};
 use serde::{Deserialize, Serialize};
 

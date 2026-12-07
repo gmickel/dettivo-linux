@@ -1,0 +1,45 @@
+{
+  "capabilities": {
+    "platform.os": "linux"
+  },
+  "method": "transcripts.transcribe",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "transcripts.transcribe",
+    "params": {
+      "filename": "note.opus",
+      "format": "txt",
+      "language": "en",
+      "mode": "raw",
+      "save": false,
+      "transfer_id": "tr_00000001"
+    }
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "duration_ms": 1000,
+      "format": "txt",
+      "job_id": "job_transcribe_1",
+      "language": "en",
+      "mode": "raw",
+      "model": "base",
+      "provider": "whisper",
+      "raw_text": "hello world",
+      "rendered": "hello world\n",
+      "segments": [
+        {
+          "end_ms": 1000,
+          "index": 0,
+          "source_type": "microphone",
+          "speaker": null,
+          "start_ms": 0,
+          "text": "hello world"
+        }
+      ],
+      "text": "hello world"
+    }
+  }
+}

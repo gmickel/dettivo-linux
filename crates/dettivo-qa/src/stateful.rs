@@ -113,6 +113,10 @@ pub const STATEFUL: &[(&str, &str)] = &[
         "needs an upload begun on this daemon",
     ),
     (
+        "transcripts/transcribe.json",
+        "needs an upload begun on this daemon",
+    ),
+    (
         "transcripts/export.json",
         "needs a download transfer begun on this daemon",
     ),

@@ -193,6 +193,7 @@ catalog! {
         "transcripts.rerun" => (transcripts::RerunParams, transcripts::RerunResult), linux: true;
         "transcripts.stats" => (NoParams, transcripts::StatsResult), linux: true;
         "transcripts.cancel" => (transcripts::CancelParams, transcripts::CancelResult), linux: true;
+        "transcripts.transcribe" => (transcripts::TranscribeParams, transcripts::TranscribeResult), linux: true;
         "insert.perform" => (insert::PerformParams, insert::PerformResult);
         "polish.rules.list" => (NoParams, polish::RulesListResult);
         "polish.rules.create" => (polish::RulesCreateParams, polish::RulesCreateResult);
