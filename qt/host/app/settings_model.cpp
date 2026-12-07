@@ -115,6 +115,8 @@ void SettingsModel::applyInputDevices(const QJsonObject &result)
         const QString desc = obj.value(QStringLiteral("description")).toString().trimmed();
         if (obj.value(QStringLiteral("kind")).toString() != QStringLiteral("source")) {
             m_monitorDescriptions.insert(name, desc);
+            if (m_defaultSource.isEmpty() && obj.value(QStringLiteral("is_default")).toBool())
+                m_defaultSource = name;
             continue;
         }
         m_inputDevices.append({name, desc, obj.value(QStringLiteral("is_default")).toBool()});
@@ -131,6 +133,11 @@ void SettingsModel::rebuildInputDevices()
             if (!m_defaultSource.isEmpty() && d.name == m_defaultSource)
                 break;
         }
+    }
+
+    if (defaultDesc.isEmpty() && !m_defaultSource.isEmpty() && m_monitorDescriptions.contains(m_defaultSource)) {
+        const QString desc = m_monitorDescriptions.value(m_defaultSource);
+        defaultDesc = tr("%1 · monitor").arg(desc.isEmpty() ? m_defaultSource : desc);
     }
 
     QHash<QString, int> labelCounts;

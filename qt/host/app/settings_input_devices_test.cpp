@@ -128,6 +128,38 @@ private slots:
                               QStringLiteral("Monitor of Speakers (monitor)")}));
     }
 
+    void defaultMonitorSurfacesInSystemDefaultLabel()
+    {
+        FakeLink link;
+        ConfigBinding config(&link);
+        SettingsModel model(&link, &config);
+
+        model.applyInputDevices({
+            {QStringLiteral("pipewire"), true},
+            {QStringLiteral("default_source"), QStringLiteral("speakers.monitor")},
+            {QStringLiteral("devices"),
+             QJsonArray{device(QStringLiteral("usb-mic"), QStringLiteral("Desk Mic"), QStringLiteral("source"), false),
+                        device(QStringLiteral("speakers.monitor"), QStringLiteral("Monitor of Speakers"),
+                               QStringLiteral("sink_monitor"), true)}},
+        });
+        QCOMPARE(model.inputDeviceValues(), (QStringList{QString(), QStringLiteral("usb-mic")}));
+        QCOMPARE(model.inputDeviceLabels(),
+                 (QStringList{QStringLiteral("System default (Monitor of Speakers · monitor)"),
+                              QStringLiteral("Desk Mic")}));
+
+        // Empty monitor description falls back to its PipeWire node name.
+        model.applyInputDevices({
+            {QStringLiteral("pipewire"), true},
+            {QStringLiteral("default_source"), QStringLiteral("speakers.monitor")},
+            {QStringLiteral("devices"),
+             QJsonArray{device(QStringLiteral("speakers.monitor"), QStringLiteral("  "),
+                               QStringLiteral("sink_monitor"), true)}},
+        });
+        QCOMPARE(model.inputDeviceValues(), QStringList{QString()});
+        QCOMPARE(model.inputDeviceLabels(),
+                 QStringList{QStringLiteral("System default (speakers.monitor · monitor)")});
+    }
+
     void refreshCallsAudioDevicesAndSamplePopulatesOptions()
     {
         FakeLink link;
