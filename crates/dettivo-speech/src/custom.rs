@@ -321,6 +321,16 @@ pub fn add(
     // when relative); link or copy the file it names instead.
     let real = std::fs::canonicalize(source)
         .map_err(|e| invalid(format!("{} cannot be resolved ({e})", source.display())))?;
+    if std::fs::canonicalize(&dir)
+        .ok()
+        .is_some_and(|target| real.starts_with(&target))
+    {
+        return Err(invalid(format!(
+            "{} already lives inside the target model directory {}; move it out or pick another id",
+            source.display(),
+            dir.display()
+        )));
+    }
     let result = place(store, &mut record, &real, &dir);
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&dir);

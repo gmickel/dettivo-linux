@@ -205,3 +205,38 @@ fn a_symlinked_source_places_the_file_it_names() {
     assert!(!placed.is_symlink(), "a real link or copy, not a symlink");
     assert_eq!(std::fs::read(&placed).unwrap(), GGML);
 }
+
+#[test]
+fn adding_a_file_already_in_the_target_directory_refuses_without_deleting_it() {
+    let models = tempfile::tempdir().unwrap();
+    let target = models.path().join("custom/whisper/mine");
+    std::fs::create_dir_all(&target).unwrap();
+    let in_place = write(&target, "mine.bin", GGML);
+
+    // Direct path inside the target directory.
+    let err = add(&store(models.path()), "whisper", &in_place, None, None).unwrap_err();
+    assert!(
+        matches!(&err, AddError::Invalid(m) if m.contains("already lives inside")),
+        "expected refusal, got {err:?}"
+    );
+    assert_eq!(
+        std::fs::read(&in_place).unwrap(),
+        GGML,
+        "source weights must survive refusal"
+    );
+
+    // Symlink outside the store pointing into the target directory.
+    let outside = tempfile::tempdir().unwrap();
+    let link = outside.path().join("alias.bin");
+    std::os::unix::fs::symlink(&in_place, &link).unwrap();
+    let err = add(&store(models.path()), "whisper", &link, Some("mine"), None).unwrap_err();
+    assert!(
+        matches!(&err, AddError::Invalid(m) if m.contains("already lives inside")),
+        "expected symlink refusal, got {err:?}"
+    );
+    assert_eq!(
+        std::fs::read(&in_place).unwrap(),
+        GGML,
+        "symlink target weights must survive refusal"
+    );
+}

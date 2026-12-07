@@ -82,6 +82,9 @@ fn files_by_size(hub: &Path) -> BTreeMap<u64, Vec<PathBuf>> {
             }
         }
     }
+    for files in by_size.values_mut() {
+        files.sort();
+    }
     by_size
 }
 
@@ -103,7 +106,7 @@ pub fn discover(
         return Ok(Vec::new());
     }
     let by_size = files_by_size(hub);
-    let mut hashes: BTreeMap<PathBuf, String> = BTreeMap::new();
+    let mut hashes: BTreeMap<PathBuf, Option<String>> = BTreeMap::new();
     let mut out = Vec::new();
     for entry in wanted {
         for candidate in by_size.get(&entry.size_bytes).into_iter().flatten() {
@@ -111,14 +114,25 @@ pub fn discover(
                 place(store, entry, candidate)?
             } else {
                 let sha = match hashes.get(candidate) {
-                    Some(s) => s.clone(),
+                    Some(cached) => cached.clone(),
                     None => {
-                        let s = sha256_of(candidate)?;
-                        hashes.insert(candidate.clone(), s.clone());
-                        s
+                        let computed = match sha256_of(candidate) {
+                            Ok(s) => Some(s),
+                            Err(e) => {
+                                tracing::warn!(
+                                    source = %candidate.display(),
+                                    error = %e,
+                                    "skipping unreadable cache candidate"
+                                );
+                                None
+                            }
+                        };
+                        hashes.insert(candidate.clone(), computed.clone());
+                        computed
                     }
                 };
-                (sha == entry.sha256).then_some(Placed::Found)
+                sha.is_some_and(|s| s == entry.sha256)
+                    .then_some(Placed::Found)
             };
             if let Some(placed) = placed {
                 tracing::info!(provider = %entry.provider, model = %entry.id, ?placed, "model found in the Hugging Face cache");
@@ -136,7 +150,8 @@ pub fn discover(
 }
 
 /// Links or copies `source` into `entry`'s place, hashes what landed and
-/// keeps it only when it matches; `None` when it does not.
+/// keeps it only when it matches; `None` when it does not or the source
+/// cannot be read.
 fn place(store: &ModelStore, entry: &ModelEntry, source: &Path) -> std::io::Result<Option<Placed>> {
     std::fs::create_dir_all(store.dir(entry))?;
     // Never the downloader's `.part`: a download that starts meanwhile
@@ -146,13 +161,45 @@ fn place(store: &ModelStore, entry: &ModelEntry, source: &Path) -> std::io::Resu
         .dir(entry)
         .join(format!(".{}.discover", entry.file_name));
     let _ = std::fs::remove_file(&part);
-    let linked = link_or_copy(source, &part)?;
-    if sha256_of(&part)? != entry.sha256 {
-        std::fs::remove_file(&part)?;
+    let cleanup = |part: &Path| {
+        let _ = std::fs::remove_file(part);
         let _ = std::fs::remove_dir(store.dir(entry));
+    };
+    let linked = match link_or_copy(source, &part) {
+        Ok(linked) => linked,
+        Err(e) => {
+            cleanup(&part);
+            if std::fs::File::open(source).is_err() {
+                tracing::warn!(
+                    source = %source.display(),
+                    error = %e,
+                    "skipping unreadable cache candidate"
+                );
+                return Ok(None);
+            }
+            return Err(e);
+        }
+    };
+    let sha = match sha256_of(&part) {
+        Ok(sha) => sha,
+        Err(e) => {
+            cleanup(&part);
+            tracing::warn!(
+                source = %source.display(),
+                error = %e,
+                "skipping unreadable cache candidate"
+            );
+            return Ok(None);
+        }
+    };
+    if sha != entry.sha256 {
+        cleanup(&part);
         return Ok(None);
     }
-    std::fs::rename(&part, store.path(entry))?;
+    if let Err(e) = std::fs::rename(&part, store.path(entry)) {
+        cleanup(&part);
+        return Err(e);
+    }
     store.write_manifest(entry, true)?;
     Ok(Some(if linked {
         Placed::Linked
@@ -315,5 +362,50 @@ default = true
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn an_unreadable_same_size_blob_is_skipped_for_a_later_match() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let weights = b"lmgg weights of the tiny model".to_vec();
+        let models = tempfile::tempdir().unwrap();
+        let hub = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(models.path(), catalogue(&weights));
+        let entries = store.catalogue().models.clone();
+
+        // Missing candidate returns Ok(None) and leaves no store directory behind.
+        assert_eq!(
+            place(&store, &entries[0], &hub.path().join("vanished")).unwrap(),
+            None
+        );
+        assert!(!store.dir(&entries[0]).exists());
+
+        let bad = hub.path().join("00_unreadable");
+        let good = hub.path().join("01_real");
+        std::fs::write(&bad, &weights).unwrap();
+        std::fs::write(&good, &weights).unwrap();
+        std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        if std::fs::File::open(&bad).is_err() {
+            // Dry run skips the unreadable candidate and finds the valid one.
+            let dry = discover(&store, &entries, hub.path(), false).unwrap();
+            assert_eq!(dry.len(), 1);
+            assert_eq!(dry[0].placed, Placed::Found);
+            assert!(dry[0].source.ends_with("01_real"), "{:?}", dry[0].source);
+
+            // Apply skips the unreadable candidate, cleans up its temp file, and places the valid one.
+            let applied = discover(&store, &entries, hub.path(), true).unwrap();
+            assert_eq!(applied.len(), 1);
+            assert!(
+                applied[0].source.ends_with("01_real"),
+                "{:?}",
+                applied[0].source
+            );
+            assert_eq!(store.readiness(&entries[0]), Readiness::Ready);
+        }
+
+        // Restore permissions so tempdir cleanup always succeeds.
+        std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0o644)).unwrap();
     }
 }
