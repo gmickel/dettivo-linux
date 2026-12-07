@@ -6,15 +6,18 @@
 //! it from the other side. `host` is the engine side of that loop and
 //! `host_llm` its streaming counterpart for the language model binary,
 //! `host_diarize` the one for the diarization binary (a `cancel` and a
-//! `status` reach it while a pass runs), and `backend` the shared
+//! `status` reach it while a pass runs), `host_cleanup` the one for the
+//! cleanup tagger (ADR 0110), and `backend` the shared
 //! Vulkan-or-CPU choice, so every engine binary answers the same way;
 //! `warm_up` the silence the warm-up after a load sends each engine, and
 //! `sound` the spelling and sound matching both speech engines read a
 //! vocabulary term by (ADR 0088, ADR 0095).
 
 pub mod backend;
+mod cleanup_messages;
 pub mod frame;
 pub mod host;
+pub mod host_cleanup;
 pub mod host_diarize;
 pub mod host_llm;
 pub mod messages;
@@ -33,6 +36,7 @@ pub use frame::{
     pcm_to_bytes, read_frame, validate_pcm_samples, write_frame,
 };
 pub use host::{EngineError, SpeechEngine};
+pub use host_cleanup::CleanupTagger;
 pub use host_diarize::DiarizeEngine;
 pub use host_llm::LanguageEngine;
 pub use messages::*;

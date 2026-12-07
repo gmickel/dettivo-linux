@@ -1,7 +1,8 @@
 //! Typed payloads for every message and event, and the catalogue that
 //! names them. Segments carry word timestamps with confidence when the
 //! engine aligns words. Requests: `load`, `unload`, `recognize`,
-//! `detect_speech`, `feed_speech`, `generate`, `diarize`, `embed`, `cancel`, `status`.
+//! `detect_speech`, `feed_speech`, `generate`, `diarize`, `embed`, `tag`, `cancel`,
+//! `status`.
 //! Events: `progress`, `partial`, `loaded`, `error`.
 
 use serde::{Deserialize, Serialize};
@@ -183,6 +184,7 @@ pub struct RecognizeResult {
     pub backend: Backend,
 }
 
+pub use crate::cleanup_messages::{TagParams, TagResult};
 pub use crate::speech_messages::{
     DetectSpeechParams, DetectSpeechResult, FeedSpeechParams, FeedSpeechResult,
 };
@@ -425,6 +427,7 @@ pub const REQUESTS: &[&str] = &[
     "generate",
     "diarize",
     "embed",
+    "tag",
     "cancel",
     "status",
 ];
@@ -446,6 +449,7 @@ pub fn check_request(name: &str, payload: &Value) -> Result<Value, String> {
         "generate" => rt::<GenerateParams>(payload),
         "diarize" => rt::<DiarizeParams>(payload),
         "embed" => rt::<EmbedParams>(payload),
+        "tag" => rt::<TagParams>(payload),
         "cancel" => rt::<CancelParams>(payload),
         other => Err(format!("unknown request {other:?}")),
     }
@@ -466,6 +470,7 @@ pub fn check_response(name: &str, payload: &Value) -> Result<Value, String> {
         "generate" => rt::<GenerateResult>(payload),
         "diarize" => rt::<DiarizeResult>(payload),
         "embed" => rt::<EmbedResult>(payload),
+        "tag" => rt::<TagResult>(payload),
         "status" => rt::<StatusResult>(payload),
         "error" => rt::<ErrorEvent>(payload),
         other => Err(format!("unknown response {other:?}")),
