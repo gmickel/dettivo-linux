@@ -1,6 +1,6 @@
 # 0105. Build sources are fetched with the job token and cached by checksum
 
-Status: Accepted 2026-11-08
+Status: Accepted 2026-11-08; amended by 0112
 
 ## What this gives you
 

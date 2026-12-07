@@ -110,13 +110,14 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0102](0102-dictation-decodes-in-rounds-while-the-key-is-held.md) | Dictation decodes in rounds while the key is held, so the release transcribes only the last seconds of a Parakeet take | Accepted 2026-11-07, amends 0094 |
 | [0103](0103-enhanced-rejects-a-rewrite-of-implausible-length-and-stops-at-an-output-budget.md) | Enhanced rejects a rewrite of implausible length and stops a local generation at an output budget | Accepted 2026-11-08 |
 | [0104](0104-vocabulary-suggest-proposes-what-the-engine-hears-where-the-vocabulary-misses.md) | Vocabulary suggest proposes what the engine hears where the vocabulary misses | Accepted 2026-11-08 |
-| [0105](0105-build-sources-are-fetched-with-the-job-token-and-cached-by-checksum.md) | The `-sys` bindings fetch github.com sources with the job token and CI caches every pinned source archive by checksum | Accepted 2026-11-08 |
+| [0105](0105-build-sources-are-fetched-with-the-job-token-and-cached-by-checksum.md) | The `-sys` bindings fetch github.com sources with the job token and CI caches every pinned source archive by checksum | Accepted 2026-11-08; amended by 0112 |
 | [0106](0106-a-dictation-runs-beside-a-recording-meeting-and-stays-out-of-it.md) | A dictation runs beside a recording meeting on a separate engine, and the meeting's microphone track is silence for its span by default | Accepted 2026-12-07, amends 0046 and 0092 |
 | [0107](0107-custom-speech-models-join-the-catalogue-under-the-checksum-taken-when-added.md) | Custom speech models join the catalogue under the checksum taken when they are added | Accepted 2026-12-07 |
 | [0108](0108-spoken-phrases-teach-and-submit-ease-daily-dictation.md) | A spoken stop phrase and clipboard phrase, a Return after the text in listed apps, and one-step vocabulary teaching ease daily dictation | Accepted 2026-12-07 |
 | [0109](0109-meetings-auto-detect-calls-from-pipewire-and-browser-context.md) | Meetings auto-detect calls from PipeWire microphone streams and browser context, honouring the disclosure gate | Accepted 2026-12-07, amends 0027 |
 | [0110](0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md) | Polish runs a neural cleanup tagger in its own engine process, falls back to its rules, and is the default dictation mode | Accepted 2026-12-07, amends 0003 and 0023; amended by 0111 |
 | [0111](0111-a-speech-model-brings-the-cleanup-model-and-polish-settings-show-it.md) | A speech model's download brings the cleanup model, and one Settings / Polish row shows, fetches and switches it | Accepted 2026-12-07, amends 0110 |
+| [0112](0112-the-onnx-runtime-headers-and-speaker-embeddings-come-from-fixed-sources.md) | The ONNX Runtime headers come from a pinned zip checked header by header, and the speaker embeddings from a fixed Hugging Face revision, with every pin unchanged | Accepted 2026-12-07, amends 0105 |
 
 ## Writing a record
 

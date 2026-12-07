@@ -13,6 +13,10 @@ Every release of Dettivo for Linux is listed here in the [Keep a Changelog](http
 
 - Dictation polishes by default: `[dictation] mode` now defaults to `deterministic_polish`. A file that sets `mode = "raw"` keeps raw dictation, and a request that names a mode gets that mode ([docs/config.md](docs/config.md)).
 
+### Fixed
+
+- The diarization engine builds from a clean checkout again, and the diarization models download again. The ONNX Runtime headers the engine compiles against came from a GitHub repository that now answers 404; they now come from a pinned 9 MB archive and are checked one by one against the same SHA-256s as before. The speaker embeddings were re-uploaded upstream with a changed header, so they now come from a fixed Hugging Face revision holding the original bytes. No checksum changed, and an installed diarization model stays verified ([ADR 0112](docs/adr/0112-the-onnx-runtime-headers-and-speaker-embeddings-come-from-fixed-sources.md)).
+
 ## [0.5.1] - 2026-11-14
 
 The Omarchy bar plugin loads again on Omarchy 4.5.
