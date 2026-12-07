@@ -81,6 +81,7 @@ mod tests {
                             description: "first".into(),
                             is_source: true,
                             is_sink: true,
+                            is_monitor: false,
                         },
                     )]
                     .into(),

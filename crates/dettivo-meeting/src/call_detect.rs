@@ -9,11 +9,12 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 pub use crate::call_classify::{
-    AutoMode, CallDetectConfig, MicActivity, browser_matches_window, is_browser_activity,
+    ActiveOffer, AutoMode, CallDetectConfig, CallEvent, MicActivity, browser_matches_window,
+    is_browser_activity,
 };
 use crate::call_classify::{
-    StreamMatch, classify_activity, effective_mode_for_key, is_self_activity, stream_match_for_key,
-    stream_present,
+    StreamMatch, classify_activity, effective_mode_for_key, is_self_activity,
+    lookup_override_owned, stream_match_for_key, stream_present,
 };
 
 /// Sustained mic capture required before triggering for a known desktop call
@@ -34,57 +35,6 @@ pub const SNOOZE_RESET: Duration = Duration::from_secs(60);
 /// an auto-detected meeting.
 pub const DEFAULT_END_GRACE: Duration = Duration::from_secs(30);
 
-/// An active, undismissed call offer awaiting user action.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ActiveOffer {
-    /// Unique identifier for `meetings.dismiss` / UI correlation.
-    pub offer_id: String,
-    /// Canonical app or host key (`zoom`, `meet.google.com`, `browser:chrome`).
-    pub app_key: String,
-    /// Display name shown to the user (`Zoom`, `Google Meet`, `Chrome`).
-    pub app_name: String,
-    /// Suggested meeting title (`Zoom call`, `Google Meet call`).
-    pub inferred_title: String,
-    /// Browser host when detected in a web browser.
-    pub browser_host: Option<String>,
-    /// True when `mode = "auto"` downgraded to an offer due to missing disclosure.
-    pub downgraded_from_auto: bool,
-}
-
-/// Events produced by [`CallDetector::tick`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CallEvent {
-    /// A call was detected and should be offered to the user.
-    Offer(ActiveOffer),
-    /// A call was detected in `auto` mode with disclosure already acknowledged.
-    AutoStart {
-        /// Canonical app or host key.
-        app_key: String,
-        /// Display name.
-        app_name: String,
-        /// Suggested meeting title.
-        inferred_title: String,
-        /// Browser host when detected in a web browser.
-        browser_host: Option<String>,
-    },
-    /// An open offer expired because the call left the microphone.
-    OfferExpired {
-        /// The expired offer's id.
-        offer_id: String,
-        /// Display name of the app whose call ended.
-        app_name: String,
-    },
-    /// The tracked meeting's call app left the microphone for `end_grace`.
-    CallEnded {
-        /// Active meeting id tracked by the detector.
-        meeting_id: String,
-        /// Canonical app key.
-        app_key: String,
-        /// Display name.
-        app_name: String,
-    },
-}
-
 #[derive(Debug, Clone)]
 struct Candidate {
     app_key: String,
@@ -94,8 +44,18 @@ struct Candidate {
     stream: StreamMatch,
     trigger: Duration,
     mode: AutoMode,
+    override_keys: Vec<String>,
+    requires_override: bool,
     first_seen: Instant,
     last_seen: Instant,
+}
+
+#[derive(Debug, Clone)]
+struct PendingAutoStart {
+    app_key: String,
+    stream: StreamMatch,
+    override_keys: Vec<String>,
+    requires_override: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -134,7 +94,7 @@ pub struct CallDetector {
     candidates: HashMap<StreamMatch, Candidate>,
     snoozed: HashMap<String, Snooze>,
     active_offer: Option<LiveOffer>,
-    last_auto_start: Option<(String, StreamMatch)>,
+    last_auto_start: Option<PendingAutoStart>,
     tracked: Option<TrackedMeeting>,
 }
 
@@ -178,14 +138,38 @@ impl CallDetector {
         true
     }
 
+    /// Re-evaluates whether the pending auto-start is still `Auto` under `config`.
+    pub fn allows_auto_start(
+        &self,
+        app_key: &str,
+        browser_host: Option<&str>,
+        config: &CallDetectConfig,
+    ) -> bool {
+        if let Some(p) = self
+            .last_auto_start
+            .as_ref()
+            .filter(|p| p.app_key == app_key)
+        {
+            let fallback = if p.requires_override {
+                AutoMode::Off
+            } else {
+                config.mode
+            };
+            return lookup_override_owned(config, &p.override_keys).unwrap_or(fallback)
+                == AutoMode::Auto;
+        }
+        let stream = stream_match_for_key(app_key);
+        effective_mode_for_key(app_key, browser_host, &stream, config) == AutoMode::Auto
+    }
+
     /// Binds a running meeting to a detected call so [`Self::tick`] emits
     /// [`CallEvent::CallEnded`] once its app leaves the mic for `end_grace`.
     pub fn track_meeting(&mut self, meeting_id: String, app_key: &str, app_name: String) {
         let stream = self
             .last_auto_start
             .take()
-            .filter(|(k, _)| k == app_key)
-            .map(|(_, s)| s)
+            .filter(|p| p.app_key == app_key)
+            .map(|p| p.stream)
             .or_else(|| {
                 self.active_offer
                     .take()
@@ -376,15 +360,20 @@ impl CallDetector {
                         existing.browser_host = info.browser_host;
                         existing.trigger = info.trigger;
                         existing.mode = info.mode;
+                        existing.override_keys = info.override_keys;
+                        existing.requires_override = info.requires_override;
                     } else if existing.browser_host.is_some() && info.browser_host.is_none() {
-                        existing.mode = effective_mode_for_key(
-                            &existing.app_key,
-                            existing.browser_host.as_deref(),
-                            &existing.stream,
-                            config,
-                        );
+                        let fb = if existing.requires_override {
+                            AutoMode::Off
+                        } else {
+                            config.mode
+                        };
+                        existing.mode =
+                            lookup_override_owned(config, &existing.override_keys).unwrap_or(fb);
                     } else {
                         existing.mode = info.mode;
+                        existing.override_keys = info.override_keys;
+                        existing.requires_override = info.requires_override;
                     }
                 }
                 None => {
@@ -398,6 +387,8 @@ impl CallDetector {
                             stream: info.stream,
                             trigger: info.trigger,
                             mode: info.mode,
+                            override_keys: info.override_keys,
+                            requires_override: info.requires_override,
                             first_seen: now,
                             last_seen: now,
                         },
@@ -424,7 +415,12 @@ impl CallDetector {
         if let Some(winner) = ready {
             self.candidates.remove(&winner.stream);
             if winner.mode == AutoMode::Auto && disclosure_acknowledged {
-                self.last_auto_start = Some((winner.app_key.clone(), winner.stream));
+                self.last_auto_start = Some(PendingAutoStart {
+                    app_key: winner.app_key.clone(),
+                    stream: winner.stream,
+                    override_keys: winner.override_keys,
+                    requires_override: winner.requires_override,
+                });
                 events.push(CallEvent::AutoStart {
                     app_key: winner.app_key,
                     app_name: winner.app_name,

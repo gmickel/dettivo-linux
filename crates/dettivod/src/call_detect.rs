@@ -197,15 +197,15 @@ impl CallDetect {
                 app_key,
                 app_name,
                 inferred_title,
-                ..
+                browser_host,
             } => {
                 let loaded = daemon.config();
-                let auto_cfg = &loaded.config.meetings.auto;
-                let still_auto = auto_cfg.mode == ConfigAutoMode::Auto
-                    || auto_cfg
-                        .apps
-                        .get(&app_key.to_ascii_lowercase())
-                        .is_some_and(|m| *m == ConfigAutoMode::Auto);
+                let detect_cfg = to_detect_config(&loaded.config.meetings.auto);
+                let still_auto = self
+                    .detector
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .allows_auto_start(&app_key, browser_host.as_deref(), &detect_cfg);
                 let still_capturing = daemon
                     .audio()
                     .is_some_and(|a| !a.active_mic_apps().is_empty());

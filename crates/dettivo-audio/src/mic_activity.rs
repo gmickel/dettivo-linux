@@ -75,10 +75,24 @@ pub(crate) fn classify_input_stream(
     })
 }
 
+/// Returns true when a PipeWire `Audio/Source` node is a monitor source
+/// (captures desktop/sink output rather than a microphone).
+pub(crate) fn is_monitor_source(
+    node_name: &str,
+    device_class: Option<&str>,
+    media_role: Option<&str>,
+    stream_monitor: Option<&str>,
+) -> bool {
+    node_name.trim().to_ascii_lowercase().ends_with(".monitor")
+        || device_class.is_some_and(|v| v.trim().eq_ignore_ascii_case("monitor"))
+        || media_role.is_some_and(|v| v.trim().eq_ignore_ascii_case("monitor"))
+        || stream_monitor.is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
+}
+
 /// Returns external apps actively capturing from a microphone: the stream must
-/// be `Running`, and when links into the stream exist, at least one upstream
-/// node must not be a pure sink monitor (filtering out monitor captures even
-/// when `stream.capture.sink` was omitted).
+/// be `Running`, and at least one linked upstream node must be a non-monitor
+/// `Audio/Source` (filtering out sink/monitor captures even when
+/// `stream.capture.sink` was omitted).
 pub(crate) fn active_apps(
     streams: &BTreeMap<u32, MicStream>,
     nodes: &BTreeMap<u32, Node>,
@@ -98,10 +112,12 @@ pub(crate) fn active_apps(
                 // not capturing from a microphone.
                 return false;
             }
-            // Require at least one verified Audio/Source (microphone) upstream.
-            upstream
-                .iter()
-                .any(|id| nodes.get(id).is_some_and(|n| n.is_source))
+            // Require at least one verified non-monitor Audio/Source upstream.
+            upstream.iter().any(|id| {
+                nodes
+                    .get(id)
+                    .is_some_and(|n| n.is_source && !n.is_sink && !n.is_monitor)
+            })
         })
         .map(|(_, s)| s.app.clone())
         .collect()
@@ -111,13 +127,14 @@ pub(crate) fn active_apps(
 mod tests {
     use super::*;
 
-    fn node(id: u32, is_source: bool, is_sink: bool) -> Node {
+    fn node(id: u32, is_source: bool, is_sink: bool, is_monitor: bool) -> Node {
         Node {
             id,
             name: format!("n{id}"),
             description: format!("n{id}"),
             is_source,
             is_sink,
+            is_monitor,
         }
     }
 
@@ -190,8 +207,9 @@ mod tests {
     #[test]
     fn active_apps_requires_running_and_source_link_not_sink_monitor() {
         let mut nodes = BTreeMap::new();
-        nodes.insert(1, node(1, true, false)); // microphone source
-        nodes.insert(2, node(2, false, true)); // speaker sink (monitor)
+        nodes.insert(1, node(1, true, false, false)); // microphone source
+        nodes.insert(2, node(2, false, true, false)); // speaker sink (monitor)
+        nodes.insert(3, node(3, true, false, true)); // Audio/Source monitor node
 
         let mk = |name: &str, running: bool| MicStream {
             app: ActiveMicApp {
@@ -207,14 +225,42 @@ mod tests {
         streams.insert(11, mk("Slack", false)); // paused + linked to mic
         streams.insert(12, mk("Discord", true)); // running + unlinked
         streams.insert(13, mk("OBS", true)); // running + linked to sink monitor
+        streams.insert(14, mk("Recorder", true)); // running + linked to Audio/Source monitor
 
         let mut links = BTreeMap::new();
         links.insert(100, (1, 10)); // mic -> Zoom
         links.insert(101, (1, 11)); // mic -> Slack (paused)
         links.insert(102, (2, 13)); // sink monitor -> OBS
+        links.insert(103, (3, 14)); // Audio/Source monitor -> Recorder
 
         let active = active_apps(&streams, &nodes, &links);
         assert_eq!(active.len(), 1);
         assert_eq!(active[0].app_name, "Zoom");
+
+        assert!(is_monitor_source(
+            "alsa_output.pci.analog-stereo.monitor",
+            None,
+            None,
+            None
+        ));
+        assert!(is_monitor_source(
+            "virtual_src",
+            Some("monitor"),
+            None,
+            None
+        ));
+        assert!(is_monitor_source(
+            "virtual_src",
+            None,
+            Some("Monitor"),
+            None
+        ));
+        assert!(is_monitor_source("virtual_src", None, None, Some("true")));
+        assert!(!is_monitor_source(
+            "alsa_input.usb-mic",
+            Some("sound"),
+            None,
+            None
+        ));
     }
 }

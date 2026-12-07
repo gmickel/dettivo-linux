@@ -63,6 +63,57 @@ pub struct MicActivity {
     pub browser_host: Option<String>,
 }
 
+/// An active, undismissed call offer awaiting user action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActiveOffer {
+    /// Unique identifier for `meetings.dismiss` / UI correlation.
+    pub offer_id: String,
+    /// Canonical app or host key (`zoom`, `meet.google.com`, `browser:chrome`).
+    pub app_key: String,
+    /// Display name shown to the user (`Zoom`, `Google Meet`, `Chrome`).
+    pub app_name: String,
+    /// Suggested meeting title (`Zoom call`, `Google Meet call`).
+    pub inferred_title: String,
+    /// Browser host when detected in a web browser.
+    pub browser_host: Option<String>,
+    /// True when `mode = "auto"` downgraded to an offer due to missing disclosure.
+    pub downgraded_from_auto: bool,
+}
+
+/// Events produced by [`super::call_detect::CallDetector::tick`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CallEvent {
+    /// A call was detected and should be offered to the user.
+    Offer(ActiveOffer),
+    /// A call was detected in `auto` mode with disclosure already acknowledged.
+    AutoStart {
+        /// Canonical app or host key.
+        app_key: String,
+        /// Display name.
+        app_name: String,
+        /// Suggested meeting title.
+        inferred_title: String,
+        /// Browser host when detected in a web browser.
+        browser_host: Option<String>,
+    },
+    /// An open offer expired because the call left the microphone.
+    OfferExpired {
+        /// The expired offer's id.
+        offer_id: String,
+        /// Display name of the app whose call ended.
+        app_name: String,
+    },
+    /// The tracked meeting's call app left the microphone for `end_grace`.
+    CallEnded {
+        /// Active meeting id tracked by the detector.
+        meeting_id: String,
+        /// Canonical app key.
+        app_key: String,
+        /// Display name.
+        app_name: String,
+    },
+}
+
 /// How we match whether a call's underlying microphone stream is still present,
 /// even after the user focuses a non-browser window.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -81,6 +132,8 @@ pub(crate) struct Classified {
     pub stream: StreamMatch,
     pub trigger: Duration,
     pub mode: AutoMode,
+    pub override_keys: Vec<String>,
+    pub requires_override: bool,
 }
 
 pub(crate) fn is_self_activity(app: &MicActivity, self_pid: u32) -> bool {
@@ -225,6 +278,17 @@ pub(crate) fn stream_match_for_key(app_key: &str) -> StreamMatch {
     }
 }
 
+fn normalize_keys(keys: &[Option<&str>]) -> Vec<String> {
+    let mut out = Vec::new();
+    for key in keys.iter().flatten() {
+        let norm = key.trim().to_ascii_lowercase();
+        if !norm.is_empty() && !out.contains(&norm) {
+            out.push(norm);
+        }
+    }
+    out
+}
+
 fn lookup_override(config: &CallDetectConfig, keys: &[Option<&str>]) -> Option<AutoMode> {
     for key in keys.iter().flatten() {
         let norm = key.trim().to_ascii_lowercase();
@@ -232,6 +296,18 @@ fn lookup_override(config: &CallDetectConfig, keys: &[Option<&str>]) -> Option<A
             continue;
         }
         if let Some(mode) = config.apps.get(&norm) {
+            return Some(*mode);
+        }
+    }
+    None
+}
+
+pub(crate) fn lookup_override_owned(
+    config: &CallDetectConfig,
+    keys: &[String],
+) -> Option<AutoMode> {
+    for key in keys {
+        if let Some(mode) = config.apps.get(key) {
             return Some(*mode);
         }
     }
@@ -257,11 +333,12 @@ pub(crate) fn classify_activity(
 ) -> Option<Classified> {
     let browser_host = app.browser_host.as_deref().or(fallback_browser_host);
     if let Some((slug, display)) = known_desktop_app(app) {
-        let mode = lookup_override(
-            config,
-            &[Some(slug), Some(&app.binary), Some(&app.app_name)],
-        )
-        .unwrap_or(config.mode);
+        let raw_keys = [
+            Some(slug),
+            Some(app.binary.as_str()),
+            Some(app.app_name.as_str()),
+        ];
+        let mode = lookup_override(config, &raw_keys).unwrap_or(config.mode);
         if mode == AutoMode::Off {
             return None;
         }
@@ -273,6 +350,8 @@ pub(crate) fn classify_activity(
             stream: StreamMatch::Desktop(slug.to_string()),
             trigger: KNOWN_TRIGGER,
             mode,
+            override_keys: normalize_keys(&raw_keys),
+            requires_override: false,
         });
     }
 
@@ -282,11 +361,8 @@ pub(crate) fn classify_activity(
             .filter(|h| !h.is_empty());
         if let Some(ref host) = clean_host {
             if let Some((canonical, display)) = known_web_host(host) {
-                let mode = lookup_override(
-                    config,
-                    &[Some(host.as_str()), Some(canonical), Some(browser)],
-                )
-                .unwrap_or(config.mode);
+                let raw_keys = [Some(host.as_str()), Some(canonical), Some(browser)];
+                let mode = lookup_override(config, &raw_keys).unwrap_or(config.mode);
                 if mode == AutoMode::Off {
                     return None;
                 }
@@ -298,17 +374,21 @@ pub(crate) fn classify_activity(
                     stream: StreamMatch::Browser(browser.to_string()),
                     trigger: KNOWN_TRIGGER,
                     mode,
+                    override_keys: normalize_keys(&raw_keys),
+                    requires_override: false,
                 });
             }
         }
-        let mode = lookup_override(
-            config,
-            &[clean_host.as_deref(), Some(browser), Some(&app.binary)],
-        )
-        .unwrap_or(config.mode);
+        let raw_keys = [
+            clean_host.as_deref(),
+            Some(browser),
+            Some(app.binary.as_str()),
+        ];
+        let mode = lookup_override(config, &raw_keys).unwrap_or(config.mode);
         if mode == AutoMode::Off {
             return None;
         }
+        let override_keys = normalize_keys(&raw_keys);
         let display = clean_host
             .clone()
             .unwrap_or_else(|| capitalize_first(browser));
@@ -320,10 +400,13 @@ pub(crate) fn classify_activity(
             stream: StreamMatch::Browser(browser.to_string()),
             trigger: UNKNOWN_BROWSER_TRIGGER,
             mode,
+            override_keys,
+            requires_override: false,
         });
     }
 
-    let custom_mode = lookup_override(config, &[Some(&app.binary), Some(&app.app_name)])?;
+    let raw_keys = [Some(app.binary.as_str()), Some(app.app_name.as_str())];
+    let custom_mode = lookup_override(config, &raw_keys)?;
     if custom_mode == AutoMode::Off {
         return None;
     }
@@ -345,6 +428,8 @@ pub(crate) fn classify_activity(
         stream: StreamMatch::Custom(key),
         trigger: KNOWN_TRIGGER,
         mode: custom_mode,
+        override_keys: normalize_keys(&raw_keys),
+        requires_override: true,
     })
 }
 

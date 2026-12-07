@@ -399,3 +399,61 @@ fn browser_host_is_scoped_per_browser_and_unfocus_preserves_host_override() {
         "expected Offer for meet.google.com (not AutoStart), got {ev:?}"
     );
 }
+
+#[test]
+fn allows_auto_start_honors_browser_slug_host_alias_and_downgrade_overrides() {
+    let mut det = CallDetector::new(1000);
+    // Browser slug override (`chrome = auto`) while global mode is `offer`.
+    let mut apps_cfg = BTreeMap::new();
+    apps_cfg.insert("chrome".into(), AutoMode::Auto);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Offer,
+        end_grace: s(30),
+        apps: apps_cfg,
+    };
+    let t0 = Instant::now();
+    let meet = [browser_app(
+        5001,
+        "Google Chrome",
+        "chrome",
+        Some("meet.google.com"),
+    )];
+    assert!(det.tick(t0, &meet, None, false, &cfg, true).is_empty());
+    let ev = det.tick(t0 + s(2), &meet, None, false, &cfg, true);
+    assert!(
+        matches!(&ev[..], [CallEvent::AutoStart { app_key, .. }] if app_key == "meet.google.com")
+    );
+    assert!(det.allows_auto_start("meet.google.com", Some("meet.google.com"), &cfg));
+
+    // Config changes mid-flight: explicit host override downgrades to Offer.
+    let mut downgraded = cfg.clone();
+    downgraded
+        .apps
+        .insert("meet.google.com".into(), AutoMode::Offer);
+    assert!(!det.allows_auto_start("meet.google.com", Some("meet.google.com"), &downgraded));
+
+    // Host alias override (`teams.live.com = auto` while canonical app_key is `teams.microsoft.com`).
+    let mut det2 = CallDetector::new(1000);
+    let mut alias_apps = BTreeMap::new();
+    alias_apps.insert("teams.live.com".into(), AutoMode::Auto);
+    let alias_cfg = CallDetectConfig {
+        mode: AutoMode::Offer,
+        end_grace: s(30),
+        apps: alias_apps,
+    };
+    let teams = [browser_app(
+        5001,
+        "Google Chrome",
+        "chrome",
+        Some("teams.live.com"),
+    )];
+    assert!(
+        det2.tick(t0, &teams, None, false, &alias_cfg, true)
+            .is_empty()
+    );
+    let ev2 = det2.tick(t0 + s(2), &teams, None, false, &alias_cfg, true);
+    assert!(
+        matches!(&ev2[..], [CallEvent::AutoStart { app_key, .. }] if app_key == "teams.microsoft.com")
+    );
+    assert!(det2.allows_auto_start("teams.microsoft.com", Some("teams.live.com"), &alias_cfg));
+}

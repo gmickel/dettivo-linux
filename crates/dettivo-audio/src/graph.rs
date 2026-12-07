@@ -24,7 +24,7 @@ use pw::types::ObjectType;
 
 use crate::CaptureError;
 pub use crate::mic_activity::{ActiveMicApp, MicStream};
-use crate::mic_activity::{active_apps, classify_input_stream};
+use crate::mic_activity::{active_apps, classify_input_stream, is_monitor_source};
 
 /// What a capture whose PipeWire went away ends with.
 pub const LOST: &str = "PipeWire went away";
@@ -45,6 +45,8 @@ pub struct Node {
     pub is_source: bool,
     /// `Audio/Sink` (its monitor can be captured).
     pub is_sink: bool,
+    /// Monitor source (captures desktop/sink output rather than a microphone).
+    pub is_monitor: bool,
 }
 
 /// Shared state the loop callbacks write and the daemon reads.
@@ -162,6 +164,12 @@ impl Graph {
                                 .or_else(|| props.get("node.nick"))
                                 .unwrap_or(&name)
                                 .to_string();
+                            let is_monitor = is_monitor_source(
+                                &name,
+                                props.get("device.class"),
+                                props.get("media.role"),
+                                props.get("stream.monitor"),
+                            );
                             state_add
                                 .lock()
                                 .unwrap_or_else(|p| p.into_inner())
@@ -174,6 +182,7 @@ impl Graph {
                                         description,
                                         is_source,
                                         is_sink,
+                                        is_monitor,
                                     },
                                 );
                         } else if let Some(app) = classify_input_stream(
