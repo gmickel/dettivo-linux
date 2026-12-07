@@ -102,7 +102,7 @@ Item {
         color: Theme.roleFaintText
         font.family: Theme.fontFamily
         font.pixelSize: Theme.typeCaptionSize
-        text: root.downloading && root.models ? root.models.downloadFile : (root.ready ? qsTr("Selected model ready") : qsTr("Pick a model to start its download"))
+        text: root.downloading && root.models ? root.models.downloadFile : (root.ready ? qsTr("Selected model ready") : qsTr("Pick a model to start its download. The voice gate and Polish's cleanup model come with it."))
         Accessible.role: Accessible.StaticText
         Accessible.name: text
     }

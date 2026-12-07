@@ -187,7 +187,7 @@ void FirstRunModels::applyStatus(const QJsonObject &result)
         const bool ready = readiness == QStringLiteral("ready") || readiness == QStringLiteral("unverified");
         const QJsonValue recommended = m.value(QStringLiteral("recommended_for"));
         const bool selected = m.value(QStringLiteral("is_selected")).toBool(false);
-        if (m.value(QStringLiteral("kind")).toString() == QStringLiteral("vad"))
+        if (const QString kind = m.value(QStringLiteral("kind")).toString(); kind == QStringLiteral("vad") || kind == QStringLiteral("cleanup"))
             continue;
         const QString key = m.value(QStringLiteral("provider")).toString() + QLatin1Char('/') + m.value(QStringLiteral("id")).toString();
         if (recommended.isNull() && !ready && !selected && key != m_recommendedKey)
