@@ -180,10 +180,12 @@ impl AudioService {
         rx.recv_timeout(Duration::from_secs(2)).unwrap_or_default()
     }
 
-    /// External applications currently capturing from a microphone
-    /// (excluding Dettivo's own streams); empty while PipeWire is gone.
+    /// External applications actively capturing from a microphone
+    /// (running, linked to a non-monitor source, excluding Dettivo's own
+    /// streams); empty while PipeWire is gone.
     pub fn active_mic_apps(&self) -> Vec<ActiveMicApp> {
-        self.snapshot().mic_streams.into_values().collect()
+        let s = self.snapshot();
+        crate::mic_activity::active_apps(&s.mic_streams, &s.nodes, &s.links)
     }
 
     /// The node the default source resolves to.

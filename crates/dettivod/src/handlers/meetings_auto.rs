@@ -21,3 +21,8 @@ pub fn dismiss(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcErr
 pub fn status(daemon: &Daemon) -> Result<Value, JsonRpcError> {
     json(daemon.call_detect().status(daemon))
 }
+
+/// Redacted `meetings.auto.status` for `system.diagnostics` / `dettivo doctor`.
+pub fn status_for_diagnostics(daemon: &Daemon) -> Result<Value, JsonRpcError> {
+    json(daemon.call_detect().status_for_diagnostics(daemon))
+}

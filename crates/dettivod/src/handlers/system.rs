@@ -89,7 +89,10 @@ pub fn diagnostics(daemon: &Daemon) -> Result<Value, JsonRpcError> {
         ("insert.target", insert::target_for_diagnostics(daemon)),
         ("hotkeys.status", hotkeys::status(daemon)),
         ("audio.devices", audio::devices(daemon)),
-        ("meetings.auto.status", meetings_auto::status(daemon)),
+        (
+            "meetings.auto.status",
+            meetings_auto::status_for_diagnostics(daemon),
+        ),
         ("config.validate", config::validate(daemon)),
         ("speech.engines", speech::engines(daemon)),
         (

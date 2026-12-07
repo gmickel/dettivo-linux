@@ -8,10 +8,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
-pub use crate::call_classify::is_browser_activity;
 use crate::call_classify::{
     StreamMatch, classify_activity, is_self_activity, stream_match_for_key, stream_present,
 };
+pub use crate::call_classify::{browser_matches_window, is_browser_activity};
 
 /// Sustained mic capture required before triggering for a known desktop call
 /// app or known web meeting host.
@@ -164,6 +164,13 @@ struct LiveOffer {
     off_mic_since: Option<Instant>,
 }
 
+/// An active offer claimed by `meetings.start` before capture begins so a
+/// concurrent detector tick cannot clear it before the meeting id is bound.
+#[derive(Debug, Clone)]
+pub struct PendingOffer {
+    live: LiveOffer,
+}
+
 #[derive(Debug, Clone)]
 struct TrackedMeeting {
     meeting_id: String,
@@ -255,12 +262,15 @@ impl CallDetector {
         });
     }
 
-    /// Records that a meeting was started from the currently active offer
-    /// (for example via UI Record or CLI while an offer was open).
-    pub fn accept_active_offer(&mut self, meeting_id: String) -> bool {
-        let Some(live) = self.active_offer.take() else {
-            return false;
-        };
+    /// Claims the currently open offer before starting a meeting so a
+    /// concurrent watcher tick cannot clear it before capture opens.
+    pub fn claim_active_offer(&mut self) -> Option<PendingOffer> {
+        self.active_offer.take().map(|live| PendingOffer { live })
+    }
+
+    /// Binds a previously claimed offer to a successfully started meeting.
+    pub fn bind_claimed_offer(&mut self, pending: PendingOffer, meeting_id: String) {
+        let live = pending.live;
         self.candidates.retain(|s, _| s != &live.stream);
         self.tracked = Some(TrackedMeeting {
             meeting_id,
@@ -269,7 +279,13 @@ impl CallDetector {
             stream: live.stream,
             off_mic_since: None,
         });
-        true
+    }
+
+    /// Restores a claimed offer when `meetings.start` fails or is refused.
+    pub fn restore_claimed_offer(&mut self, pending: PendingOffer) {
+        if self.active_offer.is_none() {
+            self.active_offer = Some(pending.live);
+        }
     }
 
     /// Clears tracking after a manual stop/cancel and snoozes that call so it
@@ -302,16 +318,33 @@ impl CallDetector {
             .filter(|a| !is_self_activity(a, self.self_pid))
             .collect();
 
-        // Update snoozes: reset once continuously off-mic for SNOOZE_RESET.
+        let any_enabled =
+            config.mode != AutoMode::Off || config.apps.values().any(|m| *m != AutoMode::Off);
+
+        // Update snoozes: check expiry before clearing off_mic_since so an app
+        // returning on the exact 60 s boundary does not stay snoozed.
         self.snoozed.retain(|_, snooze| {
+            if let Some(since) = snooze.off_mic_since {
+                if now.saturating_duration_since(since) >= SNOOZE_RESET {
+                    return false;
+                }
+            }
             if stream_present(&snooze.stream, &external) {
                 snooze.off_mic_since = None;
-                true
             } else {
-                let since = *snooze.off_mic_since.get_or_insert(now);
-                now.saturating_duration_since(since) < SNOOZE_RESET
+                snooze.off_mic_since.get_or_insert(now);
             }
+            true
         });
+
+        // Turning call detection completely off clears pending state and stops
+        // tracking without ever stopping a live recording.
+        if !any_enabled {
+            self.candidates.clear();
+            self.active_offer = None;
+            self.tracked = None;
+            return events;
+        }
 
         // Track an active auto/offer-started meeting for auto-end.
         if !active_meeting {
@@ -353,16 +386,18 @@ impl CallDetector {
             }
         }
 
-        // When globally off (and no per-app override enables anything), or a
-        // meeting/offer is already active, do not open new offers.
-        let any_enabled =
-            config.mode != AutoMode::Off || config.apps.values().any(|m| *m != AutoMode::Off);
-        if !any_enabled || active_meeting || self.active_offer.is_some() {
-            if !any_enabled {
-                self.candidates.clear();
-            }
+        if active_meeting || self.active_offer.is_some() {
             return events;
         }
+
+        // Drop candidates whose app is present now but turned off via override.
+        self.candidates.retain(|stream, _| {
+            !stream_present(stream, &external)
+                || external.iter().any(|app| {
+                    classify_activity(app, browser_host, config)
+                        .is_some_and(|c| &c.stream == stream)
+                })
+        });
 
         // Observe currently active streams and update candidates.
         for app in &external {
@@ -409,12 +444,14 @@ impl CallDetector {
         self.candidates
             .retain(|_, c| now.saturating_duration_since(c.last_seen) <= DROPOUT_GRACE);
 
-        // Pick the first ready candidate (preferring known apps over unknown
-        // browser tabs, then earliest first_seen).
+        // Pick the first ready candidate that is actively capturing right now
+        // (preferring known apps over unknown browser tabs, then earliest first_seen).
         let ready = self
             .candidates
             .values()
-            .filter(|c| now.saturating_duration_since(c.first_seen) >= c.trigger)
+            .filter(|c| {
+                c.last_seen == now && now.saturating_duration_since(c.first_seen) >= c.trigger
+            })
             .min_by_key(|c| (c.trigger, c.first_seen))
             .cloned();
 

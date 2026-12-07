@@ -271,3 +271,88 @@ fn ignores_dettivo_own_mic_stream_and_honors_per_app_overrides() {
         "self PID, dettivo binary, and overridden-off Discord must never trigger"
     );
 }
+
+#[test]
+fn stale_candidate_never_fires_after_mic_release_or_per_app_disable() {
+    let mut det = CallDetector::new(1000);
+    let mut cfg = CallDetectConfig {
+        mode: AutoMode::Auto,
+        ..Default::default()
+    };
+    let t0 = Instant::now();
+    let zoom = [app(4242, "Zoom", "zoom")];
+
+    assert!(det.tick(t0, &zoom, None, false, &cfg, true).is_empty());
+    assert!(
+        det.tick(t0 + s(1), &zoom, None, false, &cfg, true)
+            .is_empty()
+    );
+    // Zoom leaves mic at t0 + 2 s: must NOT fire while absent.
+    assert!(det.tick(t0 + s(2), &[], None, false, &cfg, true).is_empty());
+
+    // Per-app override turns Zoom off at t0 + 2.5 s while Zoom returns: must NOT fire.
+    cfg.apps.insert("zoom".into(), AutoMode::Off);
+    assert!(
+        det.tick(t0 + ms(2500), &zoom, None, false, &cfg, true)
+            .is_empty()
+    );
+}
+
+#[test]
+fn disabling_detection_never_stops_live_recording_and_snooze_expires_on_boundary() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Auto,
+        end_grace: s(30),
+        ..Default::default()
+    };
+    let t0 = Instant::now();
+    let zoom = [app(4242, "Zoom", "zoom")];
+
+    det.tick(t0, &zoom, None, false, &cfg, true);
+    let ev = det.tick(t0 + s(2), &zoom, None, false, &cfg, true);
+    assert!(matches!(&ev[..], [CallEvent::AutoStart { .. }]));
+    det.track_meeting("mtg_1".into(), "zoom", "Zoom".into());
+
+    // User turns detection off while meeting is recording: must NOT emit CallEnded.
+    let off_cfg = CallDetectConfig {
+        mode: AutoMode::Off,
+        end_grace: s(30),
+        apps: BTreeMap::new(),
+    };
+    assert!(
+        det.tick(t0 + s(10), &[], None, true, &off_cfg, true)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + s(60), &[], None, true, &off_cfg, true)
+            .is_empty()
+    );
+
+    // Snooze expiry when app returns on the exact 60 s boundary.
+    let mut det2 = CallDetector::new(1000);
+    let offer_cfg = CallDetectConfig::default();
+    det2.tick(t0, &zoom, None, false, &offer_cfg, false);
+    let ev = det2.tick(t0 + s(2), &zoom, None, false, &offer_cfg, false);
+    let id = match &ev[0] {
+        CallEvent::Offer(o) => o.offer_id.clone(),
+        other => panic!("expected Offer, got {other:?}"),
+    };
+    assert!(det2.dismiss(&id, t0 + s(2)));
+    // Off mic from t0 + 2 s, returns at t0 + 62 s (exact 60 s boundary): snooze clears.
+    assert!(
+        det2.tick(t0 + s(62), &zoom, None, false, &offer_cfg, false)
+            .is_empty()
+    );
+    let ev2 = det2.tick(t0 + s(64), &zoom, None, false, &offer_cfg, false);
+    assert!(matches!(&ev2[..], [CallEvent::Offer(_)]));
+}
+
+#[test]
+fn browser_window_matcher_rejects_mismatched_browser() {
+    let chrome = app(5001, "Google Chrome", "chrome");
+    assert!(browser_matches_window(&chrome, "google-chrome", Some(5001)));
+    assert!(browser_matches_window(&chrome, "google-chrome", None));
+    assert!(!browser_matches_window(&chrome, "firefox", Some(6002)));
+    assert!(!browser_matches_window(&chrome, "firefox", None));
+}

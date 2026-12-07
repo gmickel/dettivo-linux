@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 
 use dettivo_core::config::AutoMode as ConfigAutoMode;
 use dettivo_meeting::call_detect::{
-    AutoMode, CallDetectConfig, CallDetector, CallEvent, MicActivity, is_browser_activity,
+    AutoMode, CallDetectConfig, CallDetector, CallEvent, MicActivity, PendingOffer,
+    browser_matches_window, is_browser_activity,
 };
 use dettivo_proto::events::{MeetingCallDetectedPayload, MeetingCallEndedPayload, Topic};
 use dettivo_proto::id::Id;
@@ -86,6 +87,15 @@ impl CallDetect {
         }
     }
 
+    /// Diagnostics snapshot for `system.diagnostics` and `dettivo doctor`:
+    /// omits `active_offer` so browser hostnames and call titles never leak
+    /// into shareable diagnostic output.
+    pub fn status_for_diagnostics(&self, daemon: &Daemon) -> AutoDetectStatus {
+        let mut status = self.status(daemon);
+        status.active_offer = None;
+        status
+    }
+
     /// Dismisses an open offer by id, snoozing that call until it leaves the mic.
     pub fn dismiss(&self, offer_id: &str) -> bool {
         self.detector
@@ -94,13 +104,29 @@ impl CallDetect {
             .dismiss(offer_id, Instant::now())
     }
 
-    /// Links a newly started meeting to any currently open call offer so
-    /// auto-end tracks when that call leaves the microphone.
-    pub fn on_meeting_started(&self, meeting_id: &str) {
+    /// Claims any open offer before `meetings.start` begins capture so a
+    /// concurrent watcher tick cannot clear it before the meeting id is bound.
+    pub fn claim_active_offer(&self) -> Option<PendingOffer> {
         self.detector
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .accept_active_offer(meeting_id.to_string());
+            .claim_active_offer()
+    }
+
+    /// Binds a claimed offer to the started meeting id.
+    pub fn bind_claimed_offer(&self, pending: PendingOffer, meeting_id: &str) {
+        self.detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .bind_claimed_offer(pending, meeting_id.to_string());
+    }
+
+    /// Restores a claimed offer if `meetings.start` failed or was refused.
+    pub fn restore_claimed_offer(&self, pending: PendingOffer) {
+        self.detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .restore_claimed_offer(pending);
     }
 
     /// Clears call tracking after a manual stop or cancel and snoozes the call.
@@ -195,6 +221,7 @@ impl CallDetect {
                     Topic::MeetingCallEnded,
                     json!(MeetingCallEndedPayload {
                         meeting_id: None,
+                        offer_id: Some(offer_id),
                         app_name,
                         reason: "offer_expired".into(),
                     }),
@@ -205,32 +232,38 @@ impl CallDetect {
                 app_name,
                 ..
             } => {
-                let live_matches = daemon
-                    .meetings()
-                    .snapshot()
-                    .is_some_and(|s| s.meeting_id == meeting_id);
-                if live_matches {
-                    tracing::info!(
-                        meeting_id = %meeting_id,
-                        app = %app_name,
-                        "call left microphone; stopping meeting"
-                    );
-                    let params = json!({ "meeting_id": meeting_id });
-                    if let Err(e) = crate::handlers::meetings::stop(daemon, params) {
+                // Validate meeting_id under the session lock so a stale
+                // auto-stop can never stop a replacement manual meeting.
+                match daemon.meetings().stop_if(&meeting_id) {
+                    Ok(Some(_)) => {
+                        tracing::info!(
+                            meeting_id = %meeting_id,
+                            app = %app_name,
+                            "call left microphone; stopped meeting"
+                        );
+                        daemon.bus().publish(
+                            Topic::MeetingCallEnded,
+                            json!(MeetingCallEndedPayload {
+                                meeting_id: Id::new(meeting_id).ok(),
+                                offer_id: None,
+                                app_name,
+                                reason: "call_left_microphone".into(),
+                            }),
+                        );
+                    }
+                    Ok(None) => {
+                        tracing::debug!(
+                            meeting_id = %meeting_id,
+                            "call left microphone after meeting already ended"
+                        );
+                    }
+                    Err(e) => {
                         tracing::warn!(
                             meeting_id = %meeting_id,
-                            error = %e.message,
+                            error = %e,
                             "auto-stop meeting failed"
                         );
                     }
-                    daemon.bus().publish(
-                        Topic::MeetingCallEnded,
-                        json!(MeetingCallEndedPayload {
-                            meeting_id: Id::new(meeting_id).ok(),
-                            app_name,
-                            reason: "call_left_microphone".into(),
-                        }),
-                    );
                 }
             }
         }
@@ -255,16 +288,18 @@ fn to_detect_config(cfg: &dettivo_core::config::MeetingAuto) -> CallDetectConfig
     }
 }
 
-fn probe_browser_host(daemon: &Daemon) -> Option<String> {
+fn probe_browser_host(daemon: &Daemon, apps: &[MicActivity]) -> Option<String> {
     let settings = daemon.insert_settings();
-    blocking(|| {
+    let target = blocking(|| {
         let session = daemon.insert.session();
-        daemon
-            .insert
-            .probe(&session, &settings)
-            .target
-            .and_then(|t| t.browser_host)
-    })
+        daemon.insert.probe_context(&session, &settings).target
+    })?;
+    // Only trust the focused browser's host when it belongs to one of the
+    // browsers actually holding a microphone stream.
+    let matches_holder = apps
+        .iter()
+        .any(|app| browser_matches_window(app, &target.app_id, target.pid));
+    matches_holder.then_some(target.browser_host).flatten()
 }
 
 struct RunningGuard<'a>(&'a AtomicBool);
@@ -307,7 +342,7 @@ pub async fn supervise(daemon: Arc<Daemon>) {
             })
             .unwrap_or_default();
         let browser_host = if apps.iter().any(is_browser_activity) {
-            probe_browser_host(&daemon)
+            probe_browser_host(&daemon, &apps)
         } else {
             None
         };

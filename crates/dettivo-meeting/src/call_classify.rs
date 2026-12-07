@@ -40,9 +40,33 @@ pub fn is_browser_activity(app: &MicActivity) -> bool {
     browser_slug(app).is_some()
 }
 
+/// Returns true if a focused window (`focused_app_id`, `focused_pid`) belongs
+/// to the same browser as the mic-holding `app`, so another browser window
+/// cannot supply a host for this call.
+pub fn browser_matches_window(
+    app: &MicActivity,
+    focused_app_id: &str,
+    focused_pid: Option<u32>,
+) -> bool {
+    let Some(mic_browser) = browser_slug(app) else {
+        return false;
+    };
+    if let (Some(a), Some(b)) = (app.pid, focused_pid) {
+        if a == b {
+            return true;
+        }
+    }
+    let focused_norm = focused_app_id.trim().to_ascii_lowercase();
+    browser_slug_of(&focused_norm, &focused_norm) == Some(mic_browser)
+}
+
 pub(crate) fn browser_slug(app: &MicActivity) -> Option<&'static str> {
     let bin = app.binary.trim().to_ascii_lowercase();
     let name = app.app_name.trim().to_ascii_lowercase();
+    browser_slug_of(&bin, &name)
+}
+
+fn browser_slug_of(bin: &str, name: &str) -> Option<&'static str> {
     const BROWSERS: &[(&str, &[&str])] = &[
         ("chromium", &["chromium"]),
         ("chrome", &["google-chrome", "chrome"]),
@@ -60,7 +84,7 @@ pub(crate) fn browser_slug(app: &MicActivity) -> Option<&'static str> {
     for (slug, tokens) in BROWSERS {
         if tokens
             .iter()
-            .any(|t| token_matches(&bin, t) || token_matches(&name, t))
+            .any(|t| token_matches(bin, t) || token_matches(name, t))
         {
             return Some(slug);
         }

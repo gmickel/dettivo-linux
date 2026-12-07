@@ -265,24 +265,34 @@ pub fn start(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError
     // closes, inside this reservation, before the meeting opens its
     // streams; it reopens once the meeting's capture ended.
     daemon.dictation().ready().close("a meeting is capturing");
-    let snapshot = daemon
-        .meetings()
-        .start(
-            daemon.config_handle(),
-            daemon.audio().cloned(),
-            engine,
-            p.capture.system_audio,
-            row,
-        )
-        .map_err(meeting_error)?;
+    let pending_offer = daemon.call_detect().claim_active_offer();
+    let snapshot = match daemon.meetings().start(
+        daemon.config_handle(),
+        daemon.audio().cloned(),
+        engine,
+        p.capture.system_audio,
+        row,
+    ) {
+        Ok(snapshot) => {
+            if let Some(offer) = pending_offer {
+                daemon
+                    .call_detect()
+                    .bind_claimed_offer(offer, &snapshot.meeting_id);
+            }
+            snapshot
+        }
+        Err(e) => {
+            if let Some(offer) = pending_offer {
+                daemon.call_detect().restore_claimed_offer(offer);
+            }
+            return Err(meeting_error(e));
+        }
+    };
     if let Some(analyze) = p.analyze {
         daemon
             .analysis()
             .set_override(&snapshot.meeting_id, analyze);
     }
-    daemon
-        .call_detect()
-        .on_meeting_started(&snapshot.meeting_id);
     json(StartResult {
         reference: reference(&snapshot.meeting_id)?,
         job: JobStatus {
@@ -316,8 +326,7 @@ fn meeting_error(e: dettivo_meeting::MeetingError) -> JsonRpcError {
 pub fn stop(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError> {
     let p: MeetingIdParams = params(params_value)?;
     let id = p.meeting_id.as_str();
-    if let Some(live) = daemon.meetings().snapshot().filter(|s| s.meeting_id == id) {
-        daemon.meetings().stop().map_err(meeting_error)?;
+    if let Some(live) = daemon.meetings().stop_if(id).map_err(meeting_error)? {
         daemon.call_detect().on_meeting_stopped();
         return json(StopResult {
             reference: reference(id)?,

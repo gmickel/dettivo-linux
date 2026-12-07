@@ -49,6 +49,9 @@ pub struct MeetingCallEndedPayload {
     /// Meeting id stopped automatically, when a tracked meeting was recording.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meeting_id: Option<Id>,
+    /// Offer id when an open offer expired (`reason = "offer_expired"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer_id: Option<String>,
     /// Display name of the call app that left the microphone.
     pub app_name: String,
     /// Why the event fired (`call_left_microphone`, `offer_expired`).
