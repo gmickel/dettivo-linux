@@ -20,6 +20,7 @@ SettingsModel::SettingsModel(DaemonLink *link, ConfigBinding *config, QObject *p
     if (m_config != nullptr) {
         connect(m_config, &ConfigBinding::changed, this, [this]() {
             ++m_revision;
+            rebuildInputDevices();
             emit changed();
         });
         connect(m_config, &ConfigBinding::setFailed, this, [this](const QString &key, const QString &message) {
@@ -31,6 +32,7 @@ SettingsModel::SettingsModel(DaemonLink *link, ConfigBinding *config, QObject *p
         connect(m_link, &DaemonLink::connectedChanged, this, &SettingsModel::onConnected);
         connect(m_link, &DaemonLink::notification, this, &SettingsModel::handleNotification);
     }
+    rebuildInputDevices();
 }
 
 void SettingsModel::start()
@@ -53,6 +55,7 @@ void SettingsModel::onConnected(bool connected)
         return;
     readRegistry();
     readPath();
+    refreshInputDevices();
 }
 
 void SettingsModel::readRegistry()
@@ -88,10 +91,110 @@ void SettingsModel::applyRegistry(const QJsonArray &keys)
     emit registryChanged();
 }
 
+void SettingsModel::refreshInputDevices()
+{
+    if (m_link == nullptr || !m_link->connected())
+        return;
+    m_link->call(QStringLiteral("audio.devices"), QJsonObject(),
+                 [this](const QJsonObject &result, const QJsonObject &error) {
+                     if (error.isEmpty())
+                         applyInputDevices(result);
+                 });
+}
+
+void SettingsModel::applyInputDevices(const QJsonObject &result)
+{
+    m_defaultSource = result.value(QStringLiteral("default_source")).toString();
+    m_inputDevices.clear();
+    m_monitorDescriptions.clear();
+    for (const QJsonValue &v : result.value(QStringLiteral("devices")).toArray()) {
+        const QJsonObject obj = v.toObject();
+        const QString name = obj.value(QStringLiteral("name")).toString();
+        if (name.isEmpty())
+            continue;
+        const QString desc = obj.value(QStringLiteral("description")).toString().trimmed();
+        if (obj.value(QStringLiteral("kind")).toString() != QStringLiteral("source")) {
+            m_monitorDescriptions.insert(name, desc);
+            if (m_defaultSource.isEmpty() && obj.value(QStringLiteral("is_default")).toBool())
+                m_defaultSource = name;
+            continue;
+        }
+        m_inputDevices.append({name, desc, obj.value(QStringLiteral("is_default")).toBool()});
+    }
+    rebuildInputDevices();
+}
+
+void SettingsModel::rebuildInputDevices()
+{
+    QString defaultDesc;
+    for (const InputDevice &d : m_inputDevices) {
+        if ((!m_defaultSource.isEmpty() && d.name == m_defaultSource) || d.isDefault) {
+            defaultDesc = d.description.isEmpty() ? d.name : d.description;
+            if (!m_defaultSource.isEmpty() && d.name == m_defaultSource)
+                break;
+        }
+    }
+
+    if (defaultDesc.isEmpty() && !m_defaultSource.isEmpty() && m_monitorDescriptions.contains(m_defaultSource)) {
+        const QString desc = m_monitorDescriptions.value(m_defaultSource);
+        defaultDesc = tr("%1 · monitor").arg(desc.isEmpty() ? m_defaultSource : desc);
+    }
+
+    QHash<QString, int> labelCounts;
+    for (const InputDevice &d : m_inputDevices)
+        ++labelCounts[d.description.isEmpty() ? d.name : d.description];
+
+    QStringList values;
+    QStringList labels;
+    values.append(QString());
+    labels.append(defaultDesc.isEmpty() ? tr("System default") : tr("System default (%1)").arg(defaultDesc));
+
+    for (const InputDevice &d : m_inputDevices) {
+        values.append(d.name);
+        const QString base = d.description.isEmpty() ? d.name : d.description;
+        if (labelCounts.value(base) > 1 && base != d.name)
+            labels.append(tr("%1 (%2)").arg(base, d.name));
+        else
+            labels.append(base);
+    }
+
+    const QString pinned = text(QStringLiteral("audio.input_device"));
+    if (!pinned.isEmpty() && !values.contains(pinned)) {
+        values.append(pinned);
+        if (m_monitorDescriptions.contains(pinned)) {
+            const QString desc = m_monitorDescriptions.value(pinned);
+            labels.append(tr("%1 (monitor)").arg(desc.isEmpty() ? pinned : desc));
+        } else {
+            labels.append(tr("%1 (disconnected)").arg(pinned));
+        }
+    }
+
+    if (values == m_inputDeviceValues && labels == m_inputDeviceLabels)
+        return;
+    m_inputDeviceValues = values;
+    m_inputDeviceLabels = labels;
+    emit inputDevicesChanged();
+}
+
 void SettingsModel::applySample()
 {
     m_configPath = QStringLiteral("~/.config/dettivo/config.toml");
     emit pathChanged();
+    applyInputDevices({
+        {QStringLiteral("pipewire"), true},
+        {QStringLiteral("default_source"), QStringLiteral("alsa_input.usb-shure-mv7")},
+        {QStringLiteral("devices"),
+         QJsonArray{
+             QJsonObject{{QStringLiteral("name"), QStringLiteral("alsa_input.usb-shure-mv7")},
+                         {QStringLiteral("description"), QStringLiteral("Shure MV7")},
+                         {QStringLiteral("kind"), QStringLiteral("source")},
+                         {QStringLiteral("is_default"), true}},
+             QJsonObject{{QStringLiteral("name"), QStringLiteral("alsa_input.pci-0000_00_1f.3.analog-stereo")},
+                         {QStringLiteral("description"), QStringLiteral("Built-in Audio Analog Stereo")},
+                         {QStringLiteral("kind"), QStringLiteral("source")},
+                         {QStringLiteral("is_default"), false}},
+         }},
+    });
 }
 
 QVariant SettingsModel::value(const QString &key) const

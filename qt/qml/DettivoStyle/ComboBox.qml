@@ -22,18 +22,37 @@ T.ComboBox {
     font.pixelSize: Theme.fontBaseSize
 
     readonly property string borderState: StyleHelpers.pickBorderState(false, control.visualFocus, control.hovered)
+    readonly property real windowWidth: control.Window.width // qmllint disable missing-property
+
+    FontMetrics {
+        id: metrics
+        font: control.font
+    }
+
+    function popupWidth() {
+        let widest = control.width;
+        const pad = Theme.space2 * 2 + Theme.panelPadding * 2 + Theme.space3;
+        for (let i = 0; i < control.count; ++i)
+            widest = Math.max(widest, Math.ceil(metrics.advanceWidth(control.textAt(i))) + pad);
+        const limit = control.windowWidth > 0 ? Math.max(control.width, control.windowWidth - Theme.space5) : widest;
+        return Math.min(widest, limit);
+    }
 
     Accessible.role: Accessible.ComboBox
     Accessible.name: control.displayText
 
     delegate: ItemDelegate {
+        id: option
         required property var model
         required property int index
 
         width: ListView.view.width
         text: model[control.textRole]
+        elideMode: Text.ElideMiddle
         highlighted: control.highlightedIndex === index
         hoverEnabled: control.hoverEnabled
+        T.ToolTip.visible: option.hovered && option.text.length > 0
+        T.ToolTip.text: option.text
     }
 
     indicator: Icon {
@@ -83,8 +102,10 @@ T.ComboBox {
     }
 
     popup: Popup {
+        margins: Theme.spacingSm
+        x: control.width - width
         y: control.height + Theme.spacingXs
-        width: control.width
+        width: control.popupWidth()
         height: Math.min(contentItem.implicitHeight, control.Window.height - topMargin - bottomMargin) // qmllint disable missing-property
 
         contentItem: ListView {

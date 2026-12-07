@@ -85,8 +85,9 @@ dettivo  Talk to the Dettivo daemon
 │  └─ speakers* [id]  meetings.speakers.list for a meeting id; `speakers rename <id> <speaker-id> <name>` and `speakers suggest` too
 │     ├─ rename* <id> <speaker-id> <name>  meetings.speakers.rename: name a speaker across the meeting (an empty name restores the label)
 │     └─ suggest* --prefix --limit  meetings.speakers.suggest: the names used before, most recent first
-├─ audio*  audio.devices: the capturable nodes, the default source and the default sink
-│  └─ devices*  audio.devices: the capturable nodes, the default source and the default sink
+├─ audio*  audio.devices and audio.input_device: list microphones and sink monitors, or pin the input device
+│  ├─ devices*  audio.devices: list microphones and sink monitors with default and pinned markers
+│  └─ set* <device>  config.set audio.input_device: pin a PipeWire microphone node name, or `default` to follow the system default
 ├─ polish  polish.* methods: try the layers, and edit the rules, presets and app profiles
 │  ├─ test <text> --preset --style --bundle-id --url --mode --rule  Run a sample through the layers and print what each one made of it
 │  ├─ rules  The custom rules the Enhanced rewrite carries

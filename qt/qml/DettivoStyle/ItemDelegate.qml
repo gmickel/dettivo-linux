@@ -15,6 +15,7 @@ T.ItemDelegate {
 
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBaseSize
+    property int elideMode: Text.ElideRight
 
     Accessible.role: Accessible.ListItem
     Accessible.name: control.text
@@ -26,7 +27,7 @@ T.ItemDelegate {
         font: control.font
         color: Theme.roleText
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+        elide: control.elideMode
         opacity: control.enabled ? 1.0 : 0.5
     }
 

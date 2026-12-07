@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import Dettivo
 
 // One setting on the pattern (settings-hotkeys.png, the toggle panel):
@@ -28,6 +29,9 @@ Item {
     property var writer: null
     property var resetter: null
     property string selection: valueText
+    property string actionLabel: ""
+    property string actionName: ""
+    signal actionClicked
     visible: SettingsUi.show(key)
 
     function commit(value) {
@@ -121,7 +125,7 @@ Item {
 
     Item {
         id: controlSlot
-        anchors.right: reset.left
+        anchors.right: actionButton.visible ? actionButton.left : reset.left
         anchors.rightMargin: Theme.space2
         anchors.top: parent.top
         anchors.topMargin: (Math.max(Theme.settingsRowHeight, labels.implicitHeight + Theme.space3 * 2) - Theme.controlHeight) / 2
@@ -145,6 +149,18 @@ Item {
                 }
             }
         }
+    }
+
+    Button {
+        id: actionButton
+        anchors.right: reset.left
+        anchors.rightMargin: Theme.space2
+        anchors.verticalCenter: controlSlot.verticalCenter
+        visible: root.actionLabel.length > 0
+        text: root.actionLabel
+        Accessible.role: Accessible.Button
+        Accessible.name: root.actionName.length > 0 ? root.actionName : root.actionLabel
+        onClicked: root.actionClicked()
     }
 
     SettingReset {
