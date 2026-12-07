@@ -131,11 +131,19 @@ fn start_reserved(
     // holdback still covers the pre-roll; a start that fails forgets it.
     // One engine for the admission and the take, so a selection changed
     // meanwhile never starts the take on the meeting's engine.
+    let min_hold = policy.min_hold;
     let engine = daemon.engines().engine();
     let marked = crate::meeting_overlap::admit(daemon, engine.provider(), pressed_at)?;
     let started = start_admitted(daemon, &loaded, policy, engine, expected, pressed_at);
-    if started.is_err() && marked {
-        daemon.meetings().dictation_link().discarded();
+    if marked {
+        if started.is_ok() {
+            daemon
+                .meetings()
+                .dictation_link()
+                .committed(pressed_at + min_hold);
+        } else {
+            daemon.meetings().dictation_link().discarded();
+        }
     }
     started
 }

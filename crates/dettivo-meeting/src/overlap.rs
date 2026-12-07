@@ -42,7 +42,16 @@ const NANOS_PER_SAMPLE: u128 = 1_000_000_000 / dettivo_audio::SAMPLE_RATE as u12
 struct Span {
     start: Instant,
     end: Option<Instant>,
+    /// `None` while `dictation.start` is still running; `Some(at)` once started,
+    /// where `at` is when the take clears `min_hold` and can no longer be a tap.
+    commit_after: Option<Instant>,
     journaled: bool,
+}
+
+impl Span {
+    fn committed(&self, now: Instant) -> bool {
+        self.end.is_some() || self.commit_after.is_some_and(|at| now >= at)
+    }
 }
 
 /// The dictation spans of one meeting, shared by the worker and the link.
@@ -60,8 +69,17 @@ impl Spans {
                 spans.push(Span {
                     start,
                     end: None,
+                    commit_after: None,
                     journaled: false,
                 });
+            }
+        });
+    }
+
+    fn commit(&self, at: Instant) {
+        self.with(|spans| {
+            if let Some(s) = spans.iter_mut().find(|s| s.end.is_none()) {
+                s.commit_after = Some(at);
             }
         });
     }
@@ -72,6 +90,18 @@ impl Spans {
                 s.end = Some(at.max(s.start));
             }
         });
+    }
+
+    /// The earliest start of a span that is still uncommitted at `now`
+    /// (starting up or within its tap window).
+    fn pending_start(&self, now: Instant) -> Option<Instant> {
+        self.with(|spans| {
+            spans
+                .iter()
+                .filter(|s| !s.committed(now))
+                .map(|s| s.start)
+                .min()
+        })
     }
 
     /// Forgets the newest span unless it is journaled: a capture that
@@ -86,8 +116,8 @@ impl Spans {
     }
 
     /// Zeroes the samples of `pcm`, whose last sample was captured at
-    /// `at`, that a span covers.
-    pub(crate) fn silence(&self, pcm: &mut [i16], at: Instant) {
+    /// `at`, that a committed span covers at `now`.
+    pub(crate) fn silence(&self, pcm: &mut [i16], at: Instant, now: Instant) {
         let len = pcm.len();
         let first_at_or_after = |t: Instant| -> usize {
             if t > at {
@@ -97,7 +127,7 @@ impl Spans {
             len.saturating_sub(1).saturating_sub(back)
         };
         self.with(|spans| {
-            for s in spans.iter() {
+            for s in spans.iter().filter(|s| s.committed(now)) {
                 let from = first_at_or_after(s.start);
                 let to = s.end.map_or(len, first_at_or_after);
                 if from < to {
@@ -108,13 +138,13 @@ impl Spans {
     }
 
     /// The spans that ended by `horizon` and are not journaled yet, now
-    /// marked; `close` (the capture is over) first ends an open span at
-    /// `horizon` and settles every span.
-    fn settled(&self, horizon: Instant, close: bool) -> Vec<(Instant, Instant)> {
+    /// marked; `close` (the capture is over) first ends any committed open
+    /// span at `horizon` and settles every committed span.
+    fn settled(&self, horizon: Instant, close: bool, now: Instant) -> Vec<(Instant, Instant)> {
         self.with(|spans| {
             let mut out = Vec::new();
             for s in spans.iter_mut() {
-                if close && s.end.is_none() {
+                if close && s.end.is_none() && s.committed(now) {
                     s.end = Some(horizon.max(s.start));
                 }
                 if let Some(end) = s.end.filter(|e| !s.journaled && (close || *e <= horizon)) {
@@ -168,6 +198,14 @@ impl DictationLink {
     /// capturing meeting excludes it.
     pub fn began(&self, from: Instant) -> bool {
         self.spans().map(|s| s.begin(from)).is_some()
+    }
+
+    /// Commits the open dictation span once `at` (`pressed_at + min_hold`) has
+    /// passed so a tap or failed start never zeroes meeting speech.
+    pub fn committed(&self, at: Instant) {
+        if let Some(s) = self.spans() {
+            s.commit(at);
+        }
     }
 
     /// Ends the marked dictation at `at`, once its capture stopped, plus
@@ -261,18 +299,19 @@ impl Worker {
         let Some(horizon) = horizon else {
             return Ok(());
         };
+        let pending = (!all).then(|| spans.pending_start(now)).flatten();
         while let Some((_, at)) = t.held.0.front() {
-            if !all && *at > horizon {
+            if !all && (*at > horizon || pending.is_some_and(|start| *at >= start)) {
                 break;
             }
             let Some((mut pcm, at)) = t.held.0.pop_front() else {
                 break;
             };
-            spans.silence(&mut pcm, at);
+            spans.silence(&mut pcm, at, now);
             self.write_pcm(t, pcm, journal)?;
         }
         let ms = |i: Instant| i.saturating_duration_since(self.clock).as_millis();
-        for (start, end) in spans.settled(horizon, release == Release::End) {
+        for (start, end) in spans.settled(horizon, release == Release::End, now) {
             journal.record(
                 EXCLUDED,
                 Some(Track::Microphone),
@@ -302,7 +341,7 @@ mod tests {
         spans.begin(t0 + ms(25));
         spans.end(t0 + ms(50));
         let mut pcm = vec![7i16; 1600];
-        spans.silence(&mut pcm, at);
+        spans.silence(&mut pcm, at, at);
         let zeroed: Vec<usize> = (0..pcm.len()).filter(|&i| pcm[i] == 0).collect();
         assert_eq!(zeroed.first(), Some(&399), "the sample at 25 ms");
         assert_eq!(zeroed.last(), Some(&798), "the last before 50 ms");
@@ -310,24 +349,39 @@ mod tests {
     }
 
     #[test]
-    fn an_open_span_silences_to_the_end_and_a_discarded_one_nothing() {
+    fn an_open_span_silences_only_once_committed_and_a_discarded_one_never_does() {
         let spans = Spans::default();
         let t0 = Instant::now();
         spans.begin(t0 + ms(90));
+        // Uncommitted (start still running or tap window): never silences,
+        // and blocks Due release of overlapping chunks until commit/discard.
+        assert_eq!(spans.pending_start(t0 + ms(100)), Some(t0 + ms(90)));
         let mut pcm = vec![7i16; 1600];
-        spans.silence(&mut pcm, t0 + ms(100));
+        spans.silence(&mut pcm, t0 + ms(100), t0 + ms(100));
+        assert!(
+            pcm.iter().all(|&s| s == 7),
+            "uncommitted span leaves speech intact"
+        );
+
+        // Once committed at t0 + 150 ms, silence applies after that instant.
+        spans.commit(t0 + ms(150));
+        assert_eq!(spans.pending_start(t0 + ms(120)), Some(t0 + ms(90)));
+        assert_eq!(spans.pending_start(t0 + ms(150)), None);
+        let mut pcm = vec![7i16; 1600];
+        spans.silence(&mut pcm, t0 + ms(100), t0 + ms(150));
         assert!(pcm[..1439].iter().all(|&s| s == 7));
         assert!(pcm[1439..].iter().all(|&s| s == 0));
+
         spans.discard();
         let mut pcm = vec![7i16; 1600];
-        spans.silence(&mut pcm, t0 + ms(100));
+        spans.silence(&mut pcm, t0 + ms(100), t0 + ms(200));
         assert!(pcm.iter().all(|&s| s == 7));
-        assert!(spans.settled(t0 + ms(1000), true).is_empty());
+        assert!(spans.settled(t0 + ms(1000), true, t0 + ms(1000)).is_empty());
         // A start whose capture failed: ended by `failed`, then discarded.
         spans.begin(t0 + ms(90));
         spans.end(t0 + ms(95));
         spans.discard();
-        assert!(spans.settled(t0 + ms(1000), true).is_empty());
+        assert!(spans.settled(t0 + ms(1000), true, t0 + ms(1000)).is_empty());
     }
 
     #[test]
@@ -335,12 +389,19 @@ mod tests {
         let spans = Spans::default();
         let t0 = Instant::now();
         spans.begin(t0);
-        assert!(spans.settled(t0 + ms(500), false).is_empty(), "still open");
-        spans.end(t0 + ms(300));
-        assert!(spans.settled(t0 + ms(200), false).is_empty());
-        assert_eq!(spans.settled(t0 + ms(400), false), [(t0, t0 + ms(300))]);
+        spans.commit(t0);
         assert!(
-            spans.settled(t0 + ms(900), true).is_empty(),
+            spans.settled(t0 + ms(500), false, t0 + ms(500)).is_empty(),
+            "still open"
+        );
+        spans.end(t0 + ms(300));
+        assert!(spans.settled(t0 + ms(200), false, t0 + ms(500)).is_empty());
+        assert_eq!(
+            spans.settled(t0 + ms(400), false, t0 + ms(500)),
+            [(t0, t0 + ms(300))]
+        );
+        assert!(
+            spans.settled(t0 + ms(900), true, t0 + ms(900)).is_empty(),
             "journaled once"
         );
     }

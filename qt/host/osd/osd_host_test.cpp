@@ -1,10 +1,5 @@
-// The OSD host without a daemon or a compositor: the event stream maps to
-// the pill's states (the completion transition carries the outcome and
-// the first words), a daemon that goes away hides the pill, an overflow
-// re-reads dictation.status, the control protocol answers one line, the
-// [osd] settings parse with defaults and one warning per bad key, and
-// the caret-avoidance rule flips only when the opposite edge is free. A
-// meeting shows as Listening with its elapsed time (fn-28 R5).
+// OSD host unit tests: event stream -> pill states, overflow refresh, control
+// protocol, [osd] settings, caret avoidance, and meeting/dictation handoff.
 #include "daemon_link.h"
 #include "hyprland.h"
 #include "osd_control.h"
@@ -329,6 +324,18 @@ void OsdHostTest::aDictationBesideAMeetingHandsThePillBack()
     link.notify(QStringLiteral("meeting.state"), stopping);
     model.pillHidden();
     QCOMPARE(model.state(), QStringLiteral("hidden"));
+
+    // A meeting failure arriving while dictation owns the pill surfaces once the dictation hides.
+    link.notify(QStringLiteral("meeting.state"), recording);
+    link.notify(QStringLiteral("dictation.state"), dictation("recording", "idle"));
+    QJsonObject failed = recording;
+    failed.insert(QStringLiteral("state"), QStringLiteral("failed"));
+    failed.insert(QStringLiteral("reason"), QStringLiteral("microphone lost"));
+    link.notify(QStringLiteral("meeting.state"), failed);
+    model.pillHidden();
+    QCOMPARE(model.state(), QStringLiteral("error"));
+    QCOMPARE(model.title(), QStringLiteral("Meeting failed"));
+    QCOMPARE(model.reason(), QStringLiteral("microphone lost"));
 }
 
 void OsdHostTest::overflowResubscribesAndRereadsStatus()

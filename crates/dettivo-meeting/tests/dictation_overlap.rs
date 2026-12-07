@@ -110,6 +110,7 @@ fn a_span_open_when_the_meeting_stops_ends_with_the_capture() {
         .unwrap();
     let origin = Instant::now();
     assert!(session.dictation_link().began(origin + ms(1500)));
+    session.dictation_link().committed(origin);
     feed(&feeds, origin);
     session.stop().unwrap();
     assert!(session.wait_idle(Duration::from_secs(10)));
