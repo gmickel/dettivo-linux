@@ -83,7 +83,9 @@ run "docs/adr/0099-a-record.md is not listed in docs/adr/README.md" plant_adr
 plant_migration() {
   sed -i 's/`0007-notes-analysis`/`0005-notes-analysis`/' "$clone/docs/history.md"
 }
-run "docs/history.md:24 names migration \`0005-notes-analysis\`, which is not in crates/dettivo-storage/migrations/" plant_migration
+migration_line="$(grep -n -F '`0007-notes-analysis`' "$clone/docs/history.md" | head -n1 | cut -d: -f1)"
+[ -n "$migration_line" ] || fail "docs/history.md no longer mentions 0007-notes-analysis"
+run "docs/history.md:${migration_line} names migration \`0005-notes-analysis\`, which is not in crates/dettivo-storage/migrations/" plant_migration
 
 plant_named_argument() {
   printf '\n`just qa-release engines=target/vulkan/debug` is the gate.\n' >>"$clone/docs/qa.md"

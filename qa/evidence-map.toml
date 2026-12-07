@@ -5915,3 +5915,102 @@ rids = ["R7"]
 kind = "script"
 ref = "scripts/packaging/check-manifest.sh"
 note = "The release manifest requires the binary-generated commented config reference; user documentation explains both editing workflows."
+
+[[spec]]
+id = "polish-runs-a-neural-cleanup-tagger"
+
+[[spec.route]]
+rids = ["R1"]
+kind = "unit"
+ref = "dettivo-core::default_file_parses_to_the_default_config"
+note = "Existing three dictation modes and config.toml schema remain compatible."
+
+[[spec.route]]
+rids = ["R1"]
+kind = "contract"
+ref = "crates/dettivo-proto/fixtures/polish"
+note = "The polish.* IPC contract fixtures keep their existing methods and shapes."
+
+[[spec.route]]
+rids = ["R2"]
+kind = "unit"
+ref = "dettivod::speech_engines_reports_the_whisper_binary"
+note = "The daemon supervises dettivo-engine-cleanup as a separate engine process without linking ONNX Runtime into dettivo-language or dettivod."
+
+[[spec.route]]
+rids = ["R2", "R6"]
+kind = "unit"
+ref = "dettivo-language::the_tagger_cleans_the_text_and_names_its_model"
+note = "deterministic_polish invokes the cleanup engine and reports model cleanup:dettivo-cleanup-v1 with unchanged policy hash."
+
+[[spec.route]]
+rids = ["R3", "R6"]
+kind = "unit"
+ref = "dettivo-language::any_failure_runs_the_rules_and_says_so"
+note = "Missing, late, failing, or incomplete tagger responses fall back to the deterministic rules reporting model deterministic."
+
+[[spec.route]]
+rids = ["R3"]
+kind = "unit"
+ref = "dettivod::an_empty_cleanup_model_key_brings_no_cleanup_download"
+note = "An empty [polish] cleanup_model runs the deterministic rules without queueing or loading the cleanup model."
+
+[[spec.route]]
+rids = ["R4"]
+kind = "unit"
+ref = "dettivo-language::every_stage_matches_the_reference_and_every_case_passes"
+note = "Committed fixtures reproduce every decoder stage and all 99 reference texts across seven languages."
+
+[[spec.route]]
+rids = ["R4"]
+kind = "unit"
+ref = "dettivo-language::the_atomizer_matches_the_reference"
+note = "The Rust atomizer matches the reference tokenization rules including protected tokens."
+
+[[spec.route]]
+rids = ["R4"]
+kind = "unit"
+ref = "dettivo-language::marks_case_and_written_form_rebuild_the_text"
+note = "Punctuation, casing, and written forms rebuild the cleaned transcript."
+
+[[spec.route]]
+rids = ["R5"]
+kind = "unit"
+ref = "dettivo-speech::the_builtin_catalogue_is_complete"
+note = "The built-in catalogue lists cleanup/dettivo-cleanup-v1 with pinned revision, sizes, and SHA-256 checksums."
+
+[[spec.route]]
+rids = ["R5"]
+kind = "unit"
+ref = "dettivod::speech_models_status_lists_the_cleanup_model_only_when_asked_for"
+note = "speech.models.status serves cleanup/dettivo-cleanup-v1 when provider cleanup is requested."
+
+[[spec.route]]
+rids = ["R6", "R7"]
+kind = "contract"
+ref = "crates/dettivo-proto/fixtures/config/keys.json"
+note = "The config key registry carries [polish] cleanup_model and [dictation] mode defaulting to deterministic_polish."
+
+[[spec.route]]
+rids = ["R7"]
+kind = "contract"
+ref = "crates/dettivo-proto/fixtures/config/print_default.json"
+note = "The default config file sets [dictation] mode = deterministic_polish and [polish] cleanup_model = dettivo-cleanup-v1."
+
+[[spec.route]]
+rids = ["R7"]
+kind = "docs"
+ref = "docs/config.md"
+note = "Configuration documentation records the default dictation mode and [polish] cleanup_model."
+
+[[spec.route]]
+rids = ["R8"]
+kind = "docs"
+ref = "docs/adr/0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md"
+note = "ADR 0110 records the neural cleanup tagger architecture and default mode decision."
+
+[[spec.route]]
+rids = ["R8"]
+kind = "docs"
+ref = "NOTICE.md"
+note = "NOTICE.md lists the added crate attributions."

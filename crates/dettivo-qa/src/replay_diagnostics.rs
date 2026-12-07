@@ -29,7 +29,7 @@ pub(crate) fn agrees(
     let Ok(got) = serde_json::from_value::<DiagnosticsResult>(got) else {
         return false;
     };
-    if want.probes.len() != 13 || want.probes.keys().ne(got.probes.keys()) {
+    if want.probes.len() != 14 || want.probes.keys().ne(got.probes.keys()) {
         return false;
     }
     got.probes.iter().all(|(method, probe)| {
