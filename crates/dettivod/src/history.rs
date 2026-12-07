@@ -315,6 +315,17 @@ impl History {
         Ok(())
     }
 
+    /// Inserts an already-completed item (such as `transcripts.transcribe`
+    /// with `save = true`) without leaving it marked busy.
+    pub fn save_completed_item(&self, item: &DictationItem) -> Result<(), StoreError> {
+        self.with_store(|store| store.insert(item))?;
+        let retention = self.retention();
+        if let Err(e) = self.artifacts.write_metadata(item, &retention) {
+            tracing::debug!(error = %e, "history: metadata not written");
+        }
+        Ok(())
+    }
+
     /// Finishes a job's item: the texts on success, the error otherwise.
     pub fn finish_item(
         &self,

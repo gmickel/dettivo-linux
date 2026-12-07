@@ -114,7 +114,11 @@ pub fn content_type_of(file: &Path) -> Option<&'static str> {
         Some("caf") => Some("audio/caf"),
         Some("aif" | "aiff") => Some("audio/aiff"),
         Some("flac") => Some("audio/flac"),
-        Some("ogg" | "oga" | "opus") => Some("audio/ogg"),
+        Some("ogg" | "oga") => Some("audio/ogg"),
+        Some("opus") => Some("audio/opus"),
+        Some("webm") => Some("video/webm"),
+        Some("mkv") => Some("video/x-matroska"),
+        Some("mov") => Some("video/quicktime"),
         Some("zip") => Some("application/zip"),
         _ => None,
     }
@@ -208,14 +212,18 @@ pub(crate) fn import(
     Ok(())
 }
 
-fn transfer_error(error: transfer_io::Error<Failure>) -> Failure {
+pub(crate) fn transfer_error(error: transfer_io::Error<Failure>) -> Failure {
     match error {
         transfer_io::Error::Remote(e) => e,
         transfer_io::Error::Local(e) => Failure::new(Exit::Failure, e.to_string()),
     }
 }
 
-fn upload_chunk_bytes(client: &Client, begin: &Value, transfer: &str) -> Result<usize, Failure> {
+pub(crate) fn upload_chunk_bytes(
+    client: &Client,
+    begin: &Value,
+    transfer: &str,
+) -> Result<usize, Failure> {
     let config = client.call("config.get", json!({"key":"ipc.max_line_bytes"}))?;
     let size = begin["chunk_max_bytes"]
         .as_u64()
@@ -313,6 +321,17 @@ mod tests {
     fn content_types_follow_the_extension() {
         assert_eq!(content_type_of(Path::new("a.WAV")), Some("audio/wav"));
         assert_eq!(content_type_of(Path::new("call.m4a")), Some("audio/m4a"));
+        assert_eq!(content_type_of(Path::new("note.opus")), Some("audio/opus"));
+        assert_eq!(content_type_of(Path::new("clip.mp4")), Some("audio/mp4"));
+        assert_eq!(
+            content_type_of(Path::new("clip.mkv")),
+            Some("video/x-matroska")
+        );
+        assert_eq!(
+            content_type_of(Path::new("clip.mov")),
+            Some("video/quicktime")
+        );
+        assert_eq!(content_type_of(Path::new("clip.webm")), Some("video/webm"));
         assert_eq!(content_type_of(Path::new("x.zip")), Some("application/zip"));
         assert_eq!(content_type_of(Path::new("x.txt")), None);
     }
