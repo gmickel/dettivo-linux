@@ -26,6 +26,7 @@ mod osd;
 mod output;
 mod paths;
 mod polish;
+mod polish_render;
 mod rest;
 mod setup;
 mod speech;

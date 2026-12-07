@@ -3,6 +3,7 @@
 //! session, the QA mock); the chain compares the answer with the guards
 //! a client captured at hotkey time before any backend runs.
 
+pub mod browser;
 pub mod hyprland;
 pub mod x11;
 
@@ -27,6 +28,10 @@ pub struct RawWindow {
     /// X11 window id), stable for the window's life and different for
     /// two windows of one process; never leaves the daemon.
     pub window: Option<String>,
+    /// The sanitized active browser host, when the focused window is a browser.
+    pub browser_host: Option<String>,
+    /// The sanitized active browser URL (without query/fragment/userinfo).
+    pub browser_url: Option<String>,
 }
 
 /// A way to find the focused window.
@@ -57,6 +62,7 @@ impl FocusProbe for MockProbe {
             title: "mock".to_string(),
             xwayland: false,
             window: Some("mock-window".to_string()),
+            ..RawWindow::default()
         }))
     }
 }
@@ -105,6 +111,9 @@ pub fn target_from(raw: &RawWindow, settings: &Settings) -> Target {
         title_hash: title_hash(&raw.title),
         is_dettivo: settings.is_self(&raw.app_id),
         xwayland: raw.xwayland,
+        browser_host: raw.browser_host.clone(),
+        browser_url: raw.browser_url.clone(),
+        resolved_preset: None,
     }
 }
 
@@ -121,6 +130,7 @@ mod tests {
             title: "secret document.txt".into(),
             xwayland: true,
             window: Some("0x1".into()),
+            ..RawWindow::default()
         };
         let target = target_from(&raw, &settings);
         assert!(target.is_dettivo && target.xwayland);

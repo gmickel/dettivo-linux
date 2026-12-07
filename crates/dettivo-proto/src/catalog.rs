@@ -203,6 +203,8 @@ catalog! {
         "polish.test" => (polish::TestParams, polish::TestResult);
         "polish.apps.list" => (NoParams, polish::AppsListResult);
         "polish.apps.set" => (polish::AppMapping, polish::AppMapping);
+        "polish.sites.list" => (NoParams, polish::SitesListResult), linux: true;
+        "polish.sites.set" => (polish::SiteMapping, polish::SiteMapping), linux: true;
         "llm.providers.list" => (NoParams, llm::ProvidersListResult), linux: true;
         "llm.endpoints.trust" => (llm::EndpointsTrustParams, llm::EndpointsTrustResult), linux: true;
         "llm.endpoints.list" => (NoParams, llm::EndpointsListResult), linux: true;

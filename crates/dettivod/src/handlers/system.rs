@@ -84,7 +84,7 @@ pub fn diagnostics(daemon: &Daemon) -> Result<Value, JsonRpcError> {
         ("system.version", version()),
         ("system.health", health(daemon)),
         ("system.capabilities", capabilities(daemon)),
-        ("insert.target", insert::target(daemon)),
+        ("insert.target", insert::target_for_diagnostics(daemon)),
         ("hotkeys.status", hotkeys::status(daemon)),
         ("audio.devices", audio::devices(daemon)),
         ("config.validate", config::validate(daemon)),

@@ -132,6 +132,9 @@ pub struct EffectivePolicy {
     pub post_processors: Vec<PostProcessor>,
     /// The app id the policy was resolved for.
     pub target_app_id: Option<String>,
+    /// The sanitized browser host the policy was resolved for, when any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_host: Option<String>,
     /// The app class, when a caller named one.
     pub app_class: Option<AppClass>,
 }

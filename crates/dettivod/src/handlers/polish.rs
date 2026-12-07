@@ -8,13 +8,13 @@ use dettivo_core::config::polish_schema::{
     AppEntry, PolishRule, Preset, Style, validate_rule_content,
 };
 use dettivo_language::pipeline::{self, Mode, Settings};
-use dettivo_language::policy::RulesConfig;
+use dettivo_language::policy::{RulesConfig, normalize_site_pattern};
 use dettivo_proto::error::{AppCode, ErrorDetails, JsonRpcError};
 use dettivo_proto::id::Id;
 use dettivo_proto::methods::polish::{
     AppMapping, AppsListResult, PolishNotice, Preset as WirePreset, PresetsListResult, Rule,
     RulesCreateParams, RulesCreateResult, RulesDeleteParams, RulesDeleteResult, RulesListResult,
-    RulesUpdateParams, RulesUpdateResult, TestParams, TestResult,
+    RulesUpdateParams, RulesUpdateResult, SiteMapping, SitesListResult, TestParams, TestResult,
 };
 use serde_json::Value;
 
@@ -237,6 +237,65 @@ pub fn apps_set(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcEr
     })
 }
 
+/// `polish.sites.list`.
+pub fn sites_list(daemon: &Daemon) -> Result<Value, JsonRpcError> {
+    let loaded = daemon.config();
+    let sites = loaded
+        .config
+        .polish
+        .sites
+        .iter()
+        .map(|(site, entry)| SiteMapping {
+            site: site.clone(),
+            preset: entry.preset.as_str().to_string(),
+        })
+        .collect();
+    json(SitesListResult { sites })
+}
+
+/// `polish.sites.set`: adds or replaces one per-website preset mapping.
+pub fn sites_set(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError> {
+    let p: SiteMapping = params(params_value)?;
+    let site = normalize_site_pattern(&p.site).ok_or_else(|| {
+        invalid("site names the host or glob pattern to map (e.g. mail.google.com or outlook.*)")
+    })?;
+    let preset = preset_of(&p.preset)?;
+    let key = site.clone();
+    edit_values(daemon, |text, current| {
+        let mut sites = current.polish.sites;
+        // Migrate any prior alias key (e.g. trailing dot) so style and post_processors survive.
+        let alias_keys: Vec<String> = sites
+            .keys()
+            .filter(|k| *k != &key && normalize_site_pattern(k).as_deref() == Some(key.as_str()))
+            .cloned()
+            .collect();
+        let mut migrated = None;
+        for alias in alias_keys {
+            migrated = sites.remove(&alias).or(migrated);
+        }
+        let entry = sites.entry(key).or_insert_with(|| {
+            migrated.unwrap_or(AppEntry {
+                preset,
+                style: None,
+                post_processors: None,
+                custom_preset: None,
+            })
+        });
+        entry.preset = preset;
+        entry.custom_preset = None;
+        let value = serde_json::to_value(&sites).map_err(|e| {
+            JsonRpcError::new(AppCode::InternalError, e.to_string(), ErrorDetails::empty())
+        })?;
+        edit::set_structured(&text, "polish.sites", &value).map_err(|e| {
+            JsonRpcError::new(AppCode::InvalidParams, e.message, ErrorDetails::empty())
+        })
+    })?;
+    json(SiteMapping {
+        site,
+        preset: preset.as_str().to_string(),
+    })
+}
+
 /// `polish.test`: the sample through the layers the mode asks for, under
 /// the policy the preset, style and app id resolve to.
 pub fn test(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError> {
@@ -275,10 +334,11 @@ pub fn test(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError>
     let rules = RulesConfig::from_config(&polish);
     let local: std::sync::Arc<dyn dettivo_language::provider::LocalEngine> =
         daemon.engines().local_llm();
-    let outcome = pipeline::run(
+    let outcome = pipeline::run_for_site(
         mode,
         &p.input,
         p.bundle_id.as_deref(),
+        p.url.as_deref(),
         &Settings {
             replacements: &[],
             spoken_punctuation: loaded.config.dictation.spoken_punctuation,
@@ -301,5 +361,7 @@ pub fn test(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError>
             reason: n.reason,
         }),
         policy_hash: Some(outcome.policy_hash),
+        browser_host: outcome.policy.browser_host,
+        resolved_preset: Some(outcome.policy.preset.as_str().to_string()),
     })
 }

@@ -269,6 +269,11 @@ pub fn resolve(method: &str) -> Option<Handler> {
             polish::apps_list(daemon)
         },
         "polish.apps.set" => |daemon, _ctx, value| polish::apps_set(daemon, value),
+        "polish.sites.list" => |daemon, _ctx, value| {
+            let _: dettivo_proto::catalog::NoParams = params(value)?;
+            polish::sites_list(daemon)
+        },
+        "polish.sites.set" => |daemon, _ctx, value| polish::sites_set(daemon, value),
         "llm.providers.list" => |daemon, _ctx, value| {
             let _: dettivo_proto::catalog::NoParams = params(value)?;
             llm::providers_list(daemon)

@@ -84,6 +84,17 @@ pub struct Target {
     /// True for an X client under XWayland: a Wayland virtual keyboard's
     /// keymap does not reach it, so the chain types through X11.
     pub xwayland: bool,
+    /// Linux addition: active browser page host when the focused window is a
+    /// browser exposing AT-SPI web document metadata (e.g. `mail.google.com`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_host: Option<String>,
+    /// Linux addition: sanitized browser page URL (query strings, fragments,
+    /// and credentials stripped).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_url: Option<String>,
+    /// Linux addition: effective Polish preset resolved for this target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_preset: Option<String>,
 }
 
 /// One backend of the chain with its availability in this session.

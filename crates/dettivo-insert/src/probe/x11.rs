@@ -96,6 +96,7 @@ impl FocusProbe for X11Probe {
             title,
             xwayland: self.xwayland,
             window: Some(format!("{window:#x}")),
+            ..RawWindow::default()
         }))
     }
 }

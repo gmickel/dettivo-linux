@@ -75,6 +75,7 @@ pub fn parse_active_window(json: &str) -> Result<Option<RawWindow>, String> {
             .get("xwayland")
             .and_then(serde_json::Value::as_bool)
             .unwrap_or(false),
+        ..RawWindow::default()
     }))
 }
 

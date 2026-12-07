@@ -64,6 +64,7 @@ fn expected_target(p: &StartParams) -> Result<Option<SessionTarget>, JsonRpcErro
         app_id,
         pid,
         window: None,
+        browser_host: None,
         unverified: false,
     };
     Ok((!target.is_empty()).then_some(target))

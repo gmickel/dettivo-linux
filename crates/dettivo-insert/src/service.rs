@@ -3,7 +3,7 @@
 //! and shape the contract result. Logs carry lengths and backend names,
 //! never the text.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use dettivo_proto::capabilities::InsertMode;
@@ -61,6 +61,8 @@ pub struct Service {
     session_builder: Box<dyn Fn() -> Session + Send + Sync>,
     /// The Hyprland instance the probes talk to.
     instances: Instances,
+    /// Platform boundary for discovering the active browser page behind a focused window.
+    browser_probe: Arc<dyn probe::browser::BrowserProbe>,
     undo: Mutex<Option<UndoRecord>>,
     /// One insertion at a time: a second request waits for the first to
     /// finish delivering, so two takes never interleave their keys.
@@ -84,9 +86,21 @@ pub struct Probed {
 impl Service {
     /// A service whose session is rebuilt per call from `builder`.
     pub fn new(builder: impl Fn() -> Session + Send + Sync + 'static) -> Self {
+        Self::with_browser_probe(
+            builder,
+            Arc::new(probe::browser::AtspiBrowserProbe::default()),
+        )
+    }
+
+    /// A service with an injected browser URL probe (for tests or non-Linux platforms).
+    pub fn with_browser_probe(
+        builder: impl Fn() -> Session + Send + Sync + 'static,
+        browser_probe: Arc<dyn probe::browser::BrowserProbe>,
+    ) -> Self {
         Self {
             session_builder: Box::new(builder),
             instances: Instances::default(),
+            browser_probe,
             undo: Mutex::new(None),
             insert_lock: Mutex::new(()),
             #[cfg(test)]
@@ -99,10 +113,28 @@ impl Service {
         (self.session_builder)()
     }
 
-    /// Probes the focused window.
+    /// Probes the focused window without browser AT-SPI enrichment.
     pub fn probe(&self, session: &Session, settings: &Settings) -> Probed {
+        self.probe_inner(session, settings, false)
+    }
+
+    /// Probes the focused window and, when it is a browser on a live desktop,
+    /// enriches it with the active web document's sanitized host and URL.
+    pub fn probe_context(&self, session: &Session, settings: &Settings) -> Probed {
+        self.probe_inner(session, settings, true)
+    }
+
+    fn probe_inner(&self, session: &Session, settings: &Settings, with_browser: bool) -> Probed {
         #[cfg(test)]
-        if let Some(scripted) = self.scripted_probe.lock().unwrap().pop_front() {
+        if let Some(mut scripted) = self.scripted_probe.lock().unwrap().pop_front() {
+            if with_browser {
+                if let Some(window) = scripted.as_mut() {
+                    if let Some(page) = self.browser_probe.active_page(window) {
+                        window.browser_host = Some(page.host);
+                        window.browser_url = Some(page.url);
+                    }
+                }
+            }
             return Self::probed("scripted", settings, scripted);
         }
         match probe::for_session(session, &self.instances) {
@@ -112,7 +144,17 @@ impl Service {
                 window: None,
             },
             Some(p) => match p.focused() {
-                Ok(raw) => Self::probed(p.name(), settings, raw),
+                Ok(mut raw) => {
+                    if with_browser && !session.mock_focus && session.mock.is_none() {
+                        if let Some(window) = raw.as_mut() {
+                            if let Some(page) = self.browser_probe.active_page(window) {
+                                window.browser_host = Some(page.host);
+                                window.browser_url = Some(page.url);
+                            }
+                        }
+                    }
+                    Self::probed(p.name(), settings, raw)
+                }
                 Err(e) => {
                     tracing::warn!(probe = p.name(), error = %e, "focus probe failed");
                     Probed {
@@ -149,8 +191,21 @@ impl Service {
 
     /// `insert.target`: the focused window and the chain's availability.
     pub fn target(&self, settings: &Settings) -> TargetResult {
+        self.target_inner(settings, true)
+    }
+
+    /// `insert.target` without browser URL enrichment (for shareable diagnostics).
+    pub fn target_without_browser(&self, settings: &Settings) -> TargetResult {
+        self.target_inner(settings, false)
+    }
+
+    fn target_inner(&self, settings: &Settings, with_browser: bool) -> TargetResult {
         let session = self.session();
-        let probed = self.probe(&session, settings);
+        let probed = if with_browser {
+            self.probe_context(&session, settings)
+        } else {
+            self.probe(&session, settings)
+        };
         let backends = backend::for_session(&session);
         let candidates = self.candidates(&backends, &session);
         let chosen = chain::choose(
@@ -380,91 +435,5 @@ impl Inserter for Service {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::probe::RawWindow;
-    use crate::session::Mock;
-
-    fn window(app_id: &str, pid: u32, window: &str) -> Option<RawWindow> {
-        Some(RawWindow {
-            app_id: app_id.into(),
-            pid: Some(pid),
-            title: "t".into(),
-            xwayland: false,
-            window: Some(window.into()),
-        })
-    }
-
-    /// A service over the QA mock backends whose probe answers `windows`
-    /// in order; the file the mock appends to says what was typed.
-    fn scripted_service(
-        windows: Vec<Option<RawWindow>>,
-    ) -> (Service, std::path::PathBuf, tempfile::TempDir) {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("inserted.txt");
-        let inserted = file.clone();
-        let service = Service::new(move || Session {
-            mock: Some(Mock {
-                inserted_file: inserted.clone(),
-            }),
-            ..Session::default()
-        });
-        *service.scripted_probe.lock().unwrap() = windows.into();
-        (service, file, dir)
-    }
-
-    fn request<'a>(text: &'a str, window: Option<&'a str>) -> Request<'a> {
-        Request {
-            text,
-            as_dictated: None,
-            mode: InsertMode::Raw,
-            guards: Guards {
-                app_id: Some("foot"),
-                pid: Some("42"),
-                window,
-            },
-            allow_self_target: false,
-        }
-    }
-
-    /// The window that has the focus right before the backend types must
-    /// be the one the chain decided on: a second window of the same
-    /// process, or another app, refuses the delivery with the target
-    /// named as changed and nothing typed.
-    #[test]
-    fn the_origin_is_checked_again_right_before_delivery() {
-        let settings = Settings::default();
-        let (service, file, _dir) =
-            scripted_service(vec![window("foot", 42, "0x1"), window("foot", 42, "0x2")]);
-        let done = service
-            .insert(&settings, &request("hello", Some("0x1")))
-            .unwrap();
-        assert_eq!(done.outcome, InsertionOutcome::Failed);
-        assert_eq!(
-            done.reason.as_deref(),
-            Some("target_changed: focus moved to foot")
-        );
-        assert!(!file.exists(), "nothing was typed");
-
-        let (service, file, _dir) =
-            scripted_service(vec![window("foot", 42, "0x1"), window("foot", 42, "0x1")]);
-        let done = service
-            .insert(&settings, &request("hello", Some("0x1")))
-            .unwrap();
-        assert_eq!(done.outcome, InsertionOutcome::Inserted);
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "hello\n");
-    }
-
-    /// A guard on the window identity refuses a second window of the same
-    /// process before any backend runs.
-    #[test]
-    fn the_window_guard_refuses_another_window_of_the_same_process() {
-        let settings = Settings::default();
-        let (service, file, _dir) = scripted_service(vec![window("foot", 42, "0x2")]);
-        let err = service
-            .insert(&settings, &request("hello", Some("0x1")))
-            .unwrap_err();
-        assert_eq!(err, "Frontmost window mismatch");
-        assert!(!file.exists());
-    }
-}
+#[path = "service_tests.rs"]
+mod tests;

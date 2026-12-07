@@ -61,23 +61,34 @@ A preset says what kind of text this is; a style says how formal it should read.
 
 The styles are `asDictated` (cleanup only, the default — each preset then picks its own), `formal`, `casual` and `veryCasual`.
 
-Dettivo picks a preset from the window you are dictating into. It resolves in this order, first match wins:
+Dettivo picks a preset from the window you are dictating into — including the active website when the focused window is a browser tab. It resolves in this order, first match wins:
 
-1. **Your app profile** for that app id, from `[polish] apps`.
-2. **The built-in mapping** — Thunderbird, Evolution and KMail to `email`; VS Code, Cursor, Zed, Neovide and the JetBrains family to `code`; Slack, Discord, Telegram, Signal and Element to `chat`; Obsidian, Logseq and GNOME Notes to `notes`; a terminal to `code`.
-3. **The app class**, when a client names one.
-4. **`[polish] default_preset`**.
+1. **Your site profile** for that host or wildcard glob, from `[polish] sites` (exact match first, then longest glob such as `outlook.*` or `*.internal.example`).
+2. **The built-in site mapping** — `mail.google.com`, `outlook.*`, Proton, Fastmail and iCloud Mail to `email`; `app.slack.com`, `discord.com`, Teams, WhatsApp Web, Telegram Web and Element Web to `chat`; `github.com`, `gitlab.com`, `linear.app`, `bitbucket.org` and `codeberg.org` to `code`; `notion.so`, `docs.google.com`, Coda and Google Keep to `notes`.
+3. **Your app profile** for that app id, from `[polish] apps`.
+4. **The built-in app mapping** — Thunderbird, Evolution and KMail to `email`; VS Code, Cursor, Zed, Neovide and the JetBrains family to `code`; Slack, Discord, Telegram, Signal and Element to `chat`; Obsidian, Logseq and GNOME Notes to `notes`; a terminal to `code`.
+5. **The app class**, when a client names one.
+6. **`[polish] default_preset`**.
 
 A terminal is the one place this is not enough: people dictate prose into a coding agent all day. When the window is a terminal and the transcript reads like a sentence rather than a command, the resolver drops `code` for `generic` and keeps `@path` insertion on if the transcript still names a file. `cargo test --workspace` stays a command.
 
-To pin an app yourself:
+To pin an app or website yourself:
 
 ```
 dettivo polish apps set org.gnome.Console code
 dettivo polish apps list
+dettivo polish sites set mail.google.com email
+dettivo polish sites set "outlook.*" email
+dettivo polish sites list
 ```
 
-The app id is the Wayland app id or the X11 window class — `dettivo insert target` prints the one for the window you have focused. A trailing `*` matches a family: `jetbrains-*`.
+The app id is the Wayland app id or the X11 window class — `dettivo insert target` prints the focused window's app id, detected browser host (when available) and resolved preset. A trailing `*` in `[polish] apps` matches a prefix (`jetbrains-*`); `[polish] sites` accepts exact hosts or `*` globs (`outlook.*`, `*.atlassian.net`).
+
+### Browser tab detection on Linux
+
+When the focused window is a browser, the daemon reads only the active web document's URL attribute (`Role::DocumentWeb` `DocURL`) from the session accessibility bus (AT-SPI) under a strict timeout (at most 150 ms per D-Bus call, 350 ms total). It never reads page body text or password fields, strips query strings, fragments and credentials immediately, and never writes raw URLs to daemon logs or history rows.
+
+Firefox exposes AT-SPI web documents out of the box when the accessibility bus is active; Chromium-based browsers only expose web document nodes when accessibility is enabled (for example via desktop screen-reader support or `--force-renderer-accessibility`). When a browser omits its web document or AT-SPI is unavailable, Dettivo degrades cleanly to the browser's `[polish] apps` entry or `[polish] default_preset`.
 
 ## Your own rules
 
@@ -185,6 +196,7 @@ The private dictation fine-tune from the macOS pipeline runs here too: convert i
 dettivo polish test "read the readme and tell me what is in there" --preset code
 dettivo polish test "hey team can you send the deck" --preset email --style formal
 dettivo polish test "update the docs" --bundle-id org.gnome.Console
+dettivo polish test "um open src/app/index.ts" --url https://github.com/gmickel/dettivo-linux
 dettivo llm test "um so i think we should ship this thing tomorrow"
 ```
 
@@ -196,6 +208,6 @@ Everything above is `[polish]` and `[llm]` in `config.toml` ([docs/config.md](co
 
 ## For agents
 
-`polish.rules.list`, `polish.rules.create`, `polish.rules.update`, `polish.rules.delete`, `polish.presets.list`, `polish.test`, `polish.apps.list` and `polish.apps.set` are the contract's methods; `llm.providers.list`, `llm.endpoints.trust`, `llm.endpoints.list`, the `llm.models.*` catalogue methods and `llm.engine.status` are Linux additions registered in [docs/api/linux-deltas.md](api/linux-deltas.md). `system.capabilities.polish` and `system.capabilities.llm` say what this daemon serves; `llm.local_available` is `true` when the local engine would answer. The decisions behind all of it are [ADR 0023](adr/0023-polish-layers-and-the-llm-provider-layer.md) and [ADR 0026](adr/0026-local-llm-engine-llama-cpp-and-the-gguf-catalogue.md).
+`polish.rules.list`, `polish.rules.create`, `polish.rules.update`, `polish.rules.delete`, `polish.presets.list`, `polish.test`, `polish.apps.list` and `polish.apps.set` are the contract's methods; `polish.sites.list`, `polish.sites.set`, `llm.providers.list`, `llm.endpoints.trust`, `llm.endpoints.list`, the `llm.models.*` catalogue methods and `llm.engine.status` are Linux additions registered in [docs/api/linux-deltas.md](api/linux-deltas.md). `system.capabilities.polish` and `system.capabilities.llm` say what this daemon serves; `llm.local_available` is `true` when the local engine would answer. The decisions behind all of it are [ADR 0023](adr/0023-polish-layers-and-the-llm-provider-layer.md) and [ADR 0026](adr/0026-local-llm-engine-llama-cpp-and-the-gguf-catalogue.md).
 
 For a QA run, `DETTIVO_MOCK_LLM=echo` makes Enhanced hand back the deterministic text without a model, and `DETTIVO_MOCK_LLM=fixture:<dir>` replays recorded rewrites — one `<sha>.txt` per transcript with `default.txt` as the fallback, and the body `__TIMEOUT__` to stage a provider that never answers ([docs/qa.md](qa.md)).

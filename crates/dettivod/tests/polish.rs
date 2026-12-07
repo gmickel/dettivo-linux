@@ -203,3 +203,72 @@ fn the_providers_are_listed_and_a_remote_endpoint_is_trusted_once() {
     assert_eq!(err["error"]["data"]["app_code"], "INVALID_PARAMS", "{err}");
     daemon.stop();
 }
+
+#[test]
+fn site_mappings_preserve_comments_and_polish_test_resolves_urls() {
+    let tree = Tree::new();
+    let path = tree.config_file();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "# top comment\n[polish]\n# keep my preset note\ndefault_preset = \"generic\"\n",
+    )
+    .unwrap();
+    let daemon = Daemon::spawn(tree, &[("DETTIVO_QA_MODE", "1")]);
+
+    // Built-in site mapping resolves before any user override and strips queries.
+    let builtin = daemon.result(
+        "polish.test",
+        json!({
+            "input": "um open src/app/index.ts period",
+            "preset": "generic",
+            "url": "https://github.com/gmickel/dettivo-linux?token=secret#readme",
+            "rules": []
+        }),
+    );
+    assert_eq!(builtin["browser_host"], "github.com", "{builtin}");
+    assert_eq!(builtin["resolved_preset"], "code", "{builtin}");
+
+    // User site override wins over built-in site mapping and preserves comments.
+    let set = daemon.result(
+        "polish.sites.set",
+        json!({"site": "https://mail.google.com/mail?token=secret", "preset": "chat"}),
+    );
+    assert_eq!(set["site"], "mail.google.com", "{set}");
+    assert_eq!(set["preset"], "chat", "{set}");
+
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("# top comment"), "{text}");
+    assert!(text.contains("# keep my preset note"), "{text}");
+    assert!(text.contains("mail.google.com"), "{text}");
+    assert!(!text.contains("secret"), "{text}");
+
+    let listed = daemon.result("polish.sites.list", json!({}));
+    assert_eq!(
+        listed["sites"],
+        json!([{"site": "mail.google.com", "preset": "chat"}]),
+        "{listed}"
+    );
+
+    let overridden = daemon.result(
+        "polish.test",
+        json!({
+            "input": "um sounds good",
+            "preset": "generic",
+            "url": "https://mail.google.com/mail/u/0/#inbox",
+            "rules": []
+        }),
+    );
+    assert_eq!(
+        overridden["browser_host"], "mail.google.com",
+        "{overridden}"
+    );
+    assert_eq!(overridden["resolved_preset"], "chat", "{overridden}");
+
+    let bad = daemon.request(
+        "polish.sites.set",
+        json!({"site": "chrome://settings", "preset": "email"}),
+    );
+    assert_eq!(bad["error"]["data"]["app_code"], "INVALID_PARAMS", "{bad}");
+    daemon.stop();
+}

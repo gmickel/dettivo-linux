@@ -212,6 +212,7 @@ mod tests {
             app_id: Some("foot".into()),
             pid: Some(42),
             window: Some("0x1".into()),
+            browser_host: None,
             unverified: false,
         };
         assert_eq!(mode_for(Some(&verified)), InsertMode::Raw);
@@ -272,6 +273,7 @@ mod tests {
                 app_id: Some(dettivo_insert::probe::MOCK_APP_ID.into()),
                 pid: Some(dettivo_insert::probe::MOCK_PID),
                 window: Some("mock-window".into()),
+                browser_host: None,
                 unverified: false,
             };
             inserter.insert("I wrote the report", Some(&target));
@@ -321,6 +323,7 @@ mod tests {
             app_id: Some(dettivo_insert::probe::MOCK_APP_ID.into()),
             pid: Some(dettivo_insert::probe::MOCK_PID),
             window: Some("mock-window".into()),
+            browser_host: None,
             unverified: false,
         };
         inserter.insert("I wrote the report", Some(&target));

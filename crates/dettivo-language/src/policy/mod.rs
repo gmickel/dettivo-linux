@@ -8,6 +8,7 @@
 
 mod effective;
 mod heuristics;
+pub mod sites;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,6 +16,7 @@ use dettivo_core::config::polish_schema::{AppEntry, Polish, PresetEntry};
 use serde::{Deserialize, Serialize};
 
 pub use effective::{AppClass, Backend, EffectivePolicy};
+pub use sites::{default_site_mapping, extract_host, match_site_profile, normalize_site_pattern};
 
 use crate::polish::{PostProcessor, Preset, Style, Transform};
 use heuristics::{
@@ -108,6 +110,9 @@ pub struct RulesConfig {
     pub custom_rules: String,
     /// App profiles keyed by app id.
     pub app_profiles: BTreeMap<String, AppProfile>,
+    /// Site profiles keyed by host or glob pattern (`mail.google.com`, `outlook.*`).
+    #[serde(default)]
+    pub site_profiles: BTreeMap<String, AppProfile>,
     /// Custom presets keyed by name.
     pub custom_presets: BTreeMap<String, CustomPreset>,
 }
@@ -120,6 +125,7 @@ impl Default for RulesConfig {
             default_style: Style::AsDictated,
             custom_rules: String::new(),
             app_profiles: BTreeMap::new(),
+            site_profiles: BTreeMap::new(),
             custom_presets: BTreeMap::new(),
         }
     }
@@ -162,12 +168,21 @@ impl RulesConfig {
                 (!id.is_empty()).then(|| (id.to_string(), app_profile(id, entry, &custom_presets)))
             })
             .collect();
+        let site_profiles: BTreeMap<String, AppProfile> = polish
+            .sites
+            .iter()
+            .filter_map(|(pattern, entry)| {
+                let pat = normalize_site_pattern(pattern)?;
+                Some((pat.clone(), app_profile(&pat, entry, &custom_presets)))
+            })
+            .collect();
         Self {
             transforms: polish.transforms.iter().copied().collect(),
             default_preset: polish.default_preset,
             default_style: polish.default_style,
             custom_rules,
             app_profiles,
+            site_profiles,
             custom_presets,
         }
     }
@@ -206,6 +221,8 @@ fn app_profile(id: &str, entry: &AppEntry, presets: &BTreeMap<String, CustomPres
 pub struct Context<'a> {
     /// The focused app id.
     pub app_id: Option<&'a str>,
+    /// The active browser host or URL, when the focused window is a browser.
+    pub browser_host: Option<&'a str>,
     /// The app class, when known.
     pub app_class: Option<AppClass>,
     /// The raw transcript, for the terminal heuristics.
@@ -256,9 +273,25 @@ pub fn default_mapping(app_id: &str) -> Option<(Preset, Option<Style>)> {
     mapping
 }
 
-/// Resolves the effective policy in the macOS order.
+/// Resolves the effective policy: user site override, built-in site mapping,
+/// user app profile, built-in app mapping, app class, then global defaults.
 pub fn resolve(config: &RulesConfig, backend: &Backend, ctx: &Context<'_>) -> EffectivePolicy {
     let app_id = ctx.app_id.map(str::trim).filter(|s| !s.is_empty());
+    let browser_host = ctx.browser_host.and_then(extract_host);
+    let user_site_profile = browser_host.as_deref().and_then(|host| {
+        let candidates: Vec<AppProfile> = config.site_profiles.values().cloned().collect();
+        match_site_profile(host, &candidates).cloned()
+    });
+    let default_site_profile = match (&user_site_profile, browser_host.as_deref()) {
+        (None, Some(host)) => default_site_mapping(host).map(|(preset, style)| AppProfile {
+            app_id: host.to_string(),
+            preset,
+            style_override: style,
+            post_processors: Some(preset.default_post_processors()),
+            custom_preset: None,
+        }),
+        _ => None,
+    };
     let user_profile = app_id.and_then(|id| {
         let candidates: Vec<AppProfile> = config.app_profiles.values().cloned().collect();
         AppProfile::matches(id, &candidates).cloned()
@@ -273,12 +306,19 @@ pub fn resolve(config: &RulesConfig, backend: &Backend, ctx: &Context<'_>) -> Ef
         }),
         _ => None,
     };
-    let profile = user_profile.clone().or(default_profile);
+    let profile = user_site_profile
+        .clone()
+        .or(default_site_profile.clone())
+        .or(user_profile.clone())
+        .or(default_profile);
     let custom = profile
         .as_ref()
         .and_then(|p| p.custom_preset.as_ref())
         .and_then(|name| config.custom_presets.get(name));
-    let explicit = user_profile.is_some() || custom.is_some();
+    let explicit = user_site_profile.is_some()
+        || default_site_profile.is_some()
+        || user_profile.is_some()
+        || custom.is_some();
     let dynamic = dynamic_preset_override(app_id, ctx.raw_transcript, explicit);
     let preset = dynamic
         .or(custom.map(|c| c.base_preset))
@@ -325,6 +365,7 @@ pub fn resolve(config: &RulesConfig, backend: &Backend, ctx: &Context<'_>) -> Ef
         backend,
         post_processors,
         target_app_id: app_id.map(str::to_string),
+        browser_host,
         app_class: ctx.app_class,
     }
 }

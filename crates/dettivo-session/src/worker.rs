@@ -219,10 +219,12 @@ impl Worker {
         };
         let mode = Mode::parse(&self.policy.mode).unwrap_or(Mode::Raw);
         let app_id = self.target.as_ref().and_then(|t| t.app_id.as_deref());
-        let stepped = dettivo_language::pipeline::run(
+        let browser_host = self.target.as_ref().and_then(|t| t.browser_host.as_deref());
+        let stepped = dettivo_language::pipeline::run_for_site(
             mode,
             &raw_text,
             app_id,
+            browser_host,
             &Settings {
                 replacements: &self.policy.replacements,
                 spoken_punctuation: self.policy.spoken_punctuation,

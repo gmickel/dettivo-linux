@@ -297,6 +297,7 @@ mod tests {
             },
             post_processors: vec![PostProcessor::NormalizeSpokenLists],
             target_app_id: None,
+            browser_host: None,
             app_class: None,
         }
     }

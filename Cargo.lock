@@ -750,6 +750,7 @@ name = "dettivo-insert"
 version = "0.5.1"
 dependencies = [
  "ashpd",
+ "atspi",
  "dettivo-proto",
  "enumflags2",
  "futures-util",
@@ -760,6 +761,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "url",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",

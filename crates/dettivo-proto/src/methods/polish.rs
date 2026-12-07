@@ -118,6 +118,9 @@ pub struct TestParams {
     /// Linux addition: the app id the policy resolves for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle_id: Option<String>,
+    /// Linux addition: optional browser URL or host to resolve a site preset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// Linux addition: `raw`, `deterministic_polish` (the default) or
     /// `enhanced`; only `enhanced` reaches the provider layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,6 +155,12 @@ pub struct TestResult {
     /// Linux addition: the hash of the policy this ran under.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub policy_hash: Option<String>,
+    /// Linux addition: normalized host extracted from `url`, when provided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_host: Option<String>,
+    /// Linux addition: effective preset name resolved for the run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_preset: Option<String>,
 }
 
 /// Why an Enhanced pass inserted the deterministic Polish result (Linux
@@ -183,4 +192,23 @@ pub struct AppMapping {
 pub struct AppsListResult {
     /// Configured mappings.
     pub mappings: Vec<AppMapping>,
+}
+
+/// A site-to-preset mapping: one row of `polish.sites.list`, and both the
+/// params and result of `polish.sites.set` (Linux addition).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteMapping {
+    /// Host or wildcard pattern (for example `mail.google.com` or `outlook.*`).
+    pub site: String,
+    /// Preset id (`email`, `code`, `chat`, `notes`, `generic`).
+    pub preset: String,
+}
+
+/// `polish.sites.list` result (Linux addition).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SitesListResult {
+    /// Configured site mappings.
+    pub sites: Vec<SiteMapping>,
 }

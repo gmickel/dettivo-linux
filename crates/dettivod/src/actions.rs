@@ -65,7 +65,7 @@ pub fn capture_target(daemon: &Daemon) -> SessionTarget {
     let settings = daemon.insert_settings();
     let probed = blocking(|| {
         let session = daemon.insert.session();
-        daemon.insert.probe(&session, &settings)
+        daemon.insert.probe_context(&session, &settings)
     });
     session_target(probed)
 }
@@ -82,6 +82,7 @@ pub fn session_target(probed: dettivo_insert::service::Probed) -> SessionTarget 
                 app_id: Some(target.app_id),
                 pid: target.pid,
                 window: probed.window,
+                browser_host: target.browser_host,
                 unverified: false,
             }
         }
@@ -367,6 +368,9 @@ mod tests {
                 title_hash: "h".into(),
                 is_dettivo: false,
                 xwayland: false,
+                browser_host: None,
+                browser_url: None,
+                resolved_preset: None,
             }),
             window: Some("0x1".into()),
         });
@@ -376,6 +380,7 @@ mod tests {
                 app_id: Some("foot".into()),
                 pid: Some(42),
                 window: Some("0x1".into()),
+                browser_host: None,
                 unverified: false,
             }
         );
