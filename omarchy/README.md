@@ -11,11 +11,11 @@ This plugin is the bar side of [Dettivo for Linux](https://github.com/gmickel/de
 Install Dettivo and let it set up Omarchy for you:
 
 ```bash
-sudo pacman -U "$(curl -s https://api.github.com/repos/gmickel/dettivo-linux/releases/latest | grep -o 'https://[^"]*dettivo-bin-[^"]*x86_64\.pkg\.tar\.zst' | head -1)"
+curl -fsSL https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh | sh
 dettivo setup omarchy
 ```
 
-The package comes from the latest [Dettivo release](https://github.com/gmickel/dettivo-linux/releases). `yay -S dettivo-bin` replaces this once the AUR packages are published.
+The installer adds Dettivo's signed pacman repository after checking its key, listing every `sudo` command and asking once, so `pacman -Syu` keeps Dettivo updated. The same package is attached to every [Dettivo release](https://github.com/gmickel/dettivo-linux/releases) for a one-off `pacman -U`.
 
 `dettivo setup omarchy` enables the daemon, writes the Hyprland bindings (the same `F9` and `Super+Ctrl+X` chords Omarchy uses for dictation), installs this plugin in the bar's right section and reloads the shell.
 

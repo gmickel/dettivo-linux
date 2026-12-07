@@ -31,7 +31,7 @@ for engine in whisper parakeet llm nemotron; do
   PATH="$work/bin:$PATH" CARGO_TARGET_DIR=target bash scripts/package.sh --engine "$engine" dist >/dev/null
 done
 [ "$(tr '\n' ' ' <cargo-calls)" = "whisper parakeet llm nemotron " ]
-[ "$(cd dist/engines && LC_ALL=C ls | tr '\n' ' ')" = "dettivo-engine-llm dettivo-engine-nemotron dettivo-engine-parakeet dettivo-engine-whisper libnemo_speech_asr.so libnemo_speech_asr_c.so.1 " ]
+[ "$(cd dist/engines && find . -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort | tr '\n' ' ')" = "dettivo-engine-llm dettivo-engine-nemotron dettivo-engine-parakeet dettivo-engine-whisper libnemo_speech_asr.so libnemo_speech_asr_c.so.1 " ]
 grep -q '^selected ' dist/engines/libnemo_speech_asr.so
 if PATH="$work/bin:$PATH" bash scripts/package.sh --engine diarize dist 2>/dev/null; then echo "test-package-engine: accepted a bad argument" >&2; exit 1; fi
 if PATH="$work/bin:$PATH" bash scripts/package.sh --cuda --engine nemotron dist 2>/dev/null; then echo "test-package-engine: accepted a bad argument" >&2; exit 1; fi

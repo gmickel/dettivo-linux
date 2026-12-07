@@ -1,13 +1,16 @@
-# Distribution (ADR 0064): a published release reaches the AUR and the
-# Omarchy plugin mirror with no hand step. The release workflow calls this
+# Distribution (ADR 0064): a published release reaches the AUR, the
+# Omarchy plugin mirror and the signed pacman repository at
+# https://pkg.dettivo.dev (ADR 0113) with no hand step. The release workflow calls this
 # after its publish job has verified the uploaded tarball; a manual
 # dispatch re-runs it for a release that already exists, for instance the
 # first one or one whose distribution failed.
 #
 # Secrets: AUR_SSH_PRIVATE_KEY is a key registered with the AUR account
 # that maintains dettivo and dettivo-bin; OMARCHY_MIRROR_DEPLOY_KEY is a
-# write deploy key on gmickel/omarchy-dettivo. A missing secret fails its
-# job by name.
+# write deploy key on gmickel/omarchy-dettivo; GPG_PRIVATE_KEY and
+# GPG_PASSPHRASE are the release signing subkey, and R2_ENDPOINT,
+# R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY the package bucket's
+# credentials (docs/RELEASING.md). A missing secret fails its job by name.
 
 name: distribute
 
@@ -22,12 +25,26 @@ on:
         required: false
       OMARCHY_MIRROR_DEPLOY_KEY:
         required: false
+      GPG_PRIVATE_KEY:
+        required: false
+      GPG_PASSPHRASE:
+        required: false
+      R2_ENDPOINT:
+        required: false
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       version:
         description: A published release, without the v (for example 0.1.0)
         required: true
         type: string
+      allow_downgrade:
+        description: Roll the pacman repository back to this older release; the AUR and plugin mirror jobs are skipped
+        type: boolean
+        default: false
 
 concurrency:
   group: distribute
@@ -42,7 +59,8 @@ jobs:
   # of this workflow publishes the current release (ADR 0069).
   aur:
     name: aur
-    if: vars.AUR_PUBLISH == 'true'
+    # A pacman rollback (allow_downgrade) touches no other channel.
+    if: vars.AUR_PUBLISH == 'true' && !inputs.allow_downgrade
     timeout-minutes: 20
     runs-on: ubuntu-latest
     container:
@@ -87,6 +105,8 @@ jobs:
 
   plugin-mirror:
     name: plugin mirror
+    # A pacman rollback (allow_downgrade) leaves the mirror at its release.
+    if: ${{ !inputs.allow_downgrade }}
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -126,3 +146,58 @@ jobs:
         env:
           DEPLOY_KEY: ${{ secrets.OMARCHY_MIRROR_DEPLOY_KEY }}
           VERSION: ${{ inputs.version }}
+
+  # The signed pacman repository (ADR 0113): the release's dettivo-bin
+  # package, the one the rig installed and tested, signed with the release
+  # subkey and listed alone in a signed database under
+  # https://pkg.dettivo.dev/arch/x86_64/. The
+  # scripts check the key's fingerprint and expiry before signing, and the
+  # published KEY.gpg and every signature before uploading; the release
+  # assets on GitHub stay as they are. A dispatch publishes a release that
+  # already exists, so the repository can start from the current one.
+  pacman-repo:
+    name: pacman repo
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    container:
+      image: docker.io/library/archlinux:base-devel@sha256:84cd9ef000b3cff245ec028e87965b84724f4bf1cc63fc2741ba927b88515ed6
+    steps:
+      - run: pacman -Syu --noconfirm --needed git github-cli aws-cli-v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download and verify the release's pacman package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" \
+            --pattern "dettivo-bin-${VERSION}-*-x86_64.pkg.tar.zst" \
+            --pattern "dettivo-bin-${VERSION}-*-x86_64.pkg.tar.zst.sha256"
+          pkg="$(find . -maxdepth 1 -name "dettivo-bin-${VERSION}-*-x86_64.pkg.tar.zst" ! -name '*-debug-*' -printf '%f\n')"
+          test "$(echo "$pkg" | wc -l)" = 1 && test -n "$pkg"
+          # The checksum file must name this package, then match it.
+          test "$(awk '{ print $2 }' "$pkg.sha256" | sed 's/^\*//')" = "$pkg"
+          sha256sum --check --strict "$pkg.sha256"
+          echo "PACKAGE=$RUNNER_TEMP/release/$pkg" >>"$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+      - name: Sign the package and build the repository
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          scripts/packaging/signing-key.sh "$GNUPGHOME"
+          scripts/packaging/repo-arch.sh "$PACKAGE" "$RUNNER_TEMP/repo"
+          gpgconf --homedir "$GNUPGHOME" --kill all
+          rm -rf "$GNUPGHOME"
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Publish to pkg.dettivo.dev
+        run: scripts/packaging/repo-upload.sh "$RUNNER_TEMP/repo"
+        env:
+          # A dispatch publishes an older release over a newer one only
+          # when asked to (a rollback); otherwise repo-upload.sh refuses.
+          DETTIVO_ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade && '1' || '' }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

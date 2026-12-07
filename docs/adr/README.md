@@ -73,7 +73,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0066](0066-visual-checks-are-optional-not-a-gate.md) | Visual checks are optional tools; neither CI nor the release gate runs them | Accepted 2026-09-24 |
 | [0067](0067-the-engines-compile-ggml-for-one-x86-64-baseline.md) | The engines compile ggml for one x86-64 baseline, never for the build machine's CPU | Accepted 2026-09-24 |
 | [0068](0068-parakeet-ultra-is-a-catalogue-option.md) | Parakeet Ultra, Moondream's post-train of v3, is a catalogue option beside v2 and v3 | Accepted 2026-09-24 |
-| [0069](0069-releases-ship-the-pacman-package-until-the-aur-account-exists.md) | Releases ship the pacman package; the AUR job waits for an account (registration closed) | Accepted 2026-09-25 |
+| [0069](0069-releases-ship-the-pacman-package-until-the-aur-account-exists.md) | Releases ship the pacman package; the AUR job waits for an account (registration closed) | Accepted 2026-09-25; amended by 0113 |
 | [0070](0070-a-release-is-local-qa-and-a-tag.md) | A release is local QA and a tag; CI tests, packages, clean-installs and publishes, and the deep checks are optional | Accepted 2026-09-25; amended by 0079 |
 | [0071](0071-a-running-meeting-answers-its-transcript-so-far-with-a-cursor.md) | A running meeting answers its transcript so far through `meetings.segments`, with a cursor that holds from the first second to the stored row | Accepted 2026-09-26 |
 | [0072](0072-every-remote-line-takes-the-speaker-of-its-sentence.md) | Every remote line takes the speaker who holds most of its sentence, and a line outside every turn takes the nearest one within ten seconds | Accepted 2026-09-26, amends 0035; amended by 0074, 0075 and 0076 |
@@ -118,6 +118,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0110](0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md) | Polish runs a neural cleanup tagger in its own engine process, falls back to its rules, and is the default dictation mode | Accepted 2026-12-07, amends 0003 and 0023; amended by 0111 |
 | [0111](0111-a-speech-model-brings-the-cleanup-model-and-polish-settings-show-it.md) | A speech model's download brings the cleanup model, and one Settings / Polish row shows, fetches and switches it | Accepted 2026-12-07, amends 0110 |
 | [0112](0112-the-onnx-runtime-headers-and-speaker-embeddings-come-from-fixed-sources.md) | The ONNX Runtime headers come from a pinned zip checked header by header, and the speaker embeddings from a fixed Hugging Face revision, with every pin unchanged | Accepted 2026-12-07, amends 0105 |
+| [0113](0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md) | Releases publish a signed pacman repository at pkg.dettivo.dev, with a fingerprint-checking installer, the custody of the signing key and the supported distribution matrix | Accepted 2026-12-07, amends 0069 |
 
 ## Writing a record
 

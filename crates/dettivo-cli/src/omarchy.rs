@@ -3,7 +3,8 @@
 //! `hyprland` arm writes, puts the plugin folder shipped at
 //! `/usr/share/dettivo/omarchy` under `~/.config/omarchy/plugins/` (or
 //! clones the mirror with `--git`), enables it in the shell, then reloads
-//! Hyprland and the shell. `--check` reports each step's state as JSON,
+//! Hyprland and the shell. On Arch it then offers the signed pacman
+//! repository (`pacman_repo`, ADR 0113). `--check` reports each step's state as JSON,
 //! `--stdout` prints what the command would write and run, and
 //! `dettivo doctor` shows the same facts on one `omarchy` line.
 
@@ -170,12 +171,19 @@ pub fn run(
 ) -> Result<(), Failure> {
     let home = setup::config_home(|k| std::env::var_os(k));
     if check_only {
-        let report = check(&home);
+        let mut report = check(&home);
+        // The repository is reported, read only; it never fails the check.
+        report["repo"] = crate::pacman_repo::status();
         if cli.json {
             output::result(cli, "setup.omarchy.check", &report);
         } else if !cli.quiet {
             print!("{}", doctor_line(&report));
             print!("{}", setup::check_line(&report["snippet"]));
+            println!(
+                "repo      {}: {}",
+                report["repo"]["state"].as_str().unwrap_or("?"),
+                report["repo"]["detail"].as_str().unwrap_or("")
+            );
         }
         let failed = ["socket", "snippet", "plugin"]
             .iter()
@@ -207,6 +215,14 @@ pub fn run(
                 }
             }
             eprintln!("would run: hyprctl reload; omarchy-shell shell rescanPlugins");
+            if on_path("pacman-conf")
+                && crate::pacman_repo::repo(Path::new("/etc/pacman.conf"))
+                    == crate::pacman_repo::Repo::Absent
+            {
+                eprintln!(
+                    "would offer: the signed [dettivo] pacman repository, so pacman -Syu updates Dettivo"
+                );
+            }
         }
         return Ok(());
     }
@@ -276,6 +292,7 @@ pub fn run(
         step("skipped", "omarchy-shell is not on PATH", None)
     };
     steps.insert("shell".into(), shell);
+    steps.insert("repo".into(), crate::pacman_repo::step(cli));
     let report = Value::Object(steps);
     if cli.json {
         output::result(cli, "setup.omarchy", &report);
