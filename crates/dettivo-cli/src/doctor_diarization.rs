@@ -28,26 +28,26 @@ fn engine_for(model: &str) -> &'static str {
 
 /// The row from `speech.models.status` (`provider = "diarize"`) and the
 /// engine rows of the report (`engines`), for the model
-/// `[meetings.diarization] model` names.
+/// `[meetings.diarization] model` names. Explicit values are passed verbatim
+/// (matching the daemon's lookup); when `config.get` fails, readiness stays
+/// unknown rather than querying the default model.
 pub fn facts(engines: &Value, client: &Client) -> Value {
     let configured = client
         .call("config.get", json!({ "key": "meetings.diarization.model" }))
         .ok()
-        .and_then(|r| {
-            r["entries"][0]["value"]
-                .as_str()
-                .map(str::trim)
-                .map(str::to_string)
-        })
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| DEFAULT_MODEL.to_string());
-    let models = client
-        .call(
-            "speech.models.status",
-            json!({ "provider": PROVIDER, "model": configured }),
-        )
-        .unwrap_or(Value::Null);
-    row(&models, engines, &configured)
+        .and_then(|r| r["entries"][0]["value"].as_str().map(str::to_string));
+    match configured {
+        Some(id) => {
+            let models = client
+                .call(
+                    "speech.models.status",
+                    json!({ "provider": PROVIDER, "model": id }),
+                )
+                .unwrap_or(Value::Null);
+            row(&models, engines, &id)
+        }
+        None => row(&Value::Null, engines, DEFAULT_MODEL),
+    }
 }
 
 fn row(models: &Value, engines: &Value, configured: &str) -> Value {
@@ -96,5 +96,11 @@ mod tests {
         assert!(unknown["model_readiness"].is_null());
         let unlisted = row(&models, &engines, "not-in-catalogue");
         assert!(unlisted["model_readiness"].is_null());
+        let empty = row(&models, &engines, "");
+        assert_eq!(empty["model"], "diarize/");
+        assert!(empty["model_readiness"].is_null());
+        let padded = row(&models, &engines, " diarization-en ");
+        assert_eq!(padded["model"], "diarize/ diarization-en ");
+        assert!(padded["model_readiness"].is_null());
     }
 }
