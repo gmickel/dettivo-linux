@@ -272,6 +272,9 @@ speech_floor_rms = 0.0065
 # notes and the audio stay), transcript_and_audio (the takes go too, the
 # facts and the notes stay) or all (the row and the directory go).
 delete_artifact_policy = "all"
+# A dictation while a meeting records: "exclude" makes the meeting's
+# microphone track silence for its span, "keep" leaves the words in.
+dictation_overlap = "exclude"
 
 [meetings.analysis]
 # Analyse every meeting once it finalises (a summary, the decisions, the

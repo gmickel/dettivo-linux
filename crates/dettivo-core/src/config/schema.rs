@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::config::app_schema::{App, AppRenderer};
 pub use crate::config::audio_schema::{
-    Audio, Diarization, MeetingAnalysis, Meetings, WhileDictating,
+    Audio, Diarization, DictationOverlap, MeetingAnalysis, Meetings, WhileDictating,
 };
 pub use crate::config::import_schema::{Transcribe, Transfer};
 pub use crate::config::omarchy_schema::{Omarchy, OmarchyGlyph, OmarchyOsd};

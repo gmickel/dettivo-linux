@@ -687,6 +687,13 @@
           "section": "meetings.diarization"
         },
         {
+          "default": "exclude",
+          "doc": "A dictation while a meeting records: \"exclude\" makes the meeting's microphone track silence for its span, \"keep\" leaves the words in.",
+          "key": "meetings.dictation_overlap",
+          "kind": "text",
+          "section": "meetings"
+        },
+        {
           "default": true,
           "doc": "Keep microphone.wav (one per take) and system.wav under <data_dir>/meetings/<id>/ after the meeting; off removes them at stop.",
           "key": "meetings.keep_audio",

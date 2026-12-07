@@ -153,6 +153,7 @@ QJsonArray settingsEntries()
         entry("meetings.diarization.voice_match", 0.6, "default"),
         entry("meetings.diarization.voice_check", true, "default"),
         entry("meetings.delete_artifact_policy", QStringLiteral("all"), "default"),
+        entry("meetings.dictation_overlap", QStringLiteral("exclude"), "default"),
         entry("meetings.analysis.auto", true, "default"),
         entry("meetings.analysis.timeout_ms", 1800000, "default"),
         entry("meetings.analysis.chunk_chars", 12000, "default"),

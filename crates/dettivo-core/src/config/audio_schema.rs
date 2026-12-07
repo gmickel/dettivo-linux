@@ -41,6 +41,18 @@ pub enum WhileDictating {
     Mute,
 }
 
+/// `[meetings] dictation_overlap`: whether the words dictated while a
+/// meeting records stay out of the meeting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DictationOverlap {
+    /// The microphone track is silence for the dictation's span.
+    #[default]
+    Exclude,
+    /// The dictated words stay in the meeting recording.
+    Keep,
+}
+
 impl Default for Audio {
     fn default() -> Self {
         Self {
@@ -83,6 +95,9 @@ pub struct Meetings {
     /// The artifact policy `dettivo meetings delete` and the app use when
     /// none is named: `transcript_only`, `transcript_and_audio` or `all`.
     pub delete_artifact_policy: String,
+    /// What a dictation beside a recording meeting does to its
+    /// microphone track.
+    pub dictation_overlap: DictationOverlap,
     /// `[meetings.analysis]`: the analysis after finalisation (ADR 0036).
     pub analysis: MeetingAnalysis,
     /// `[meetings.diarization]`: the post-meeting speaker pass (ADR 0035).
@@ -103,6 +118,7 @@ impl Default for Meetings {
             cross_source_padding_ms: 800,
             speech_floor_rms: 0.0065,
             delete_artifact_policy: "all".into(),
+            dictation_overlap: DictationOverlap::Exclude,
             analysis: MeetingAnalysis::default(),
             diarization: Diarization::default(),
         }

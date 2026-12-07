@@ -145,6 +145,15 @@ SettingsPage {
         }
 
         SettingRow {
+            choices: ["exclude", "keep"]
+            hint: qsTr("whether words you dictate during a meeting stay out of its recording")
+            key: "meetings.dictation_overlap"
+            kind: "choice"
+            label: qsTr("Dictation")
+            settings: root.settings
+        }
+
+        SettingRow {
             hint: qsTr("seconds between two writes of live-checkpoint.json")
             key: "meetings.checkpoint_interval_seconds"
             label: qsTr("Checkpoint")
