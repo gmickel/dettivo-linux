@@ -5,8 +5,9 @@ import Dettivo
 
 // The dictation detail (history.png): the title with Copy transcript, Re-run
 // and Export, the when line, Enhanced first with the mode that produced
-// it, Raw in the light weight, Correct & teach for a misheard word, the audio strip with the played portion
-// in accent, the facts grid, and delete as text in the urgent colour.
+// it, Raw in the light weight with Correct & teach for a misheard word,
+// the audio strip with the played portion in accent, the facts grid, and
+// delete as text in the urgent colour.
 // Without an item the designed state says what to pick; a refused action
 // names the daemon's reason where the action sits.
 Item {
@@ -138,13 +139,6 @@ Item {
                     }
 
                     Button {
-                        enabled: root.actions !== null && !root.actions.busy && root.transcript.length > 0
-                        icon.name: "edit"
-                        text: qsTr("Correct & teach")
-                        onClicked: teachDialog.openFor(root.transcript)
-                    }
-
-                    Button {
                         enabled: root.detail !== null && root.detail.canRerun && root.actions !== null && !root.actions.busy
                         icon.name: "rerun"
                         text: qsTr("Re-run")
@@ -198,6 +192,13 @@ Item {
                 light: true
                 meta: root.detail ? root.detail.rawMeta : ""
                 width: parent.width
+            }
+
+            Button {
+                enabled: root.actions !== null && !root.actions.busy && root.transcript.length > 0
+                icon.name: "edit"
+                text: qsTr("Correct & teach")
+                onClicked: teachDialog.openFor(root.transcript)
             }
 
             AudioStrip {

@@ -60,6 +60,24 @@ impl Pauses {
     /// Judges the new windows of `take`; `true` when speech since the last
     /// decode has been followed by a [`PAUSE`] and a decode is due.
     pub(crate) fn due(&mut self, take: &[i16]) -> bool {
+        self.judge(take);
+        let paused = self.judged.saturating_sub(self.voice_end) >= samples(PAUSE);
+        if self.voice_end > self.decoded && paused {
+            self.decoded = self.voice_end;
+            return true;
+        }
+        false
+    }
+
+    /// Judges the new windows of `take`; `true` when speech came after the
+    /// first `at` samples, so a decode of them no longer hears the take's
+    /// last words.
+    pub(crate) fn spoke_after(&mut self, take: &[i16], at: usize) -> bool {
+        self.judge(take);
+        self.voice_end > at
+    }
+
+    fn judge(&mut self, take: &[i16]) {
         while self.judged + WINDOW <= take.len() {
             let window = &take[self.judged..self.judged + WINDOW];
             self.judged += WINDOW;
@@ -74,12 +92,6 @@ impl Pauses {
                 self.loudest = Some(self.loudest.map_or(db, |l| l.max(db)));
             }
         }
-        let paused = self.judged.saturating_sub(self.voice_end) >= samples(PAUSE);
-        if self.voice_end > self.decoded && paused {
-            self.decoded = self.voice_end;
-            return true;
-        }
-        false
     }
 }
 
@@ -127,9 +139,22 @@ impl StopWatch {
                     if !pauses.due(&pcm) || !hands_free.load(Ordering::Relaxed) {
                         continue;
                     }
-                    let from = pcm.len().saturating_sub(samples(SPAN));
+                    let (from, at) = (pcm.len().saturating_sub(samples(SPAN)), pcm.len());
                     let clip = pad_for_engine(pcm[from..].to_vec(), parakeet, SAMPLE_RATE);
-                    match engine.recognize(request(clip), Duration::from_secs(30)) {
+                    let heard = engine.recognize(request(clip), Duration::from_secs(30));
+                    // Speech that came while the engine worked means the
+                    // phrase is no longer the take's last words.
+                    while let Ok(chunk) = rx.try_recv() {
+                        pcm.extend_from_slice(&chunk);
+                    }
+                    let resumed = pauses.spoke_after(&pcm, at);
+                    match heard {
+                        Ok(r) if resumed => {
+                            tracing::debug!(
+                                matched = dettivo_language::phrase::ends_with(&r.text, &phrase),
+                                "stop phrase check outrun by new speech"
+                            );
+                        }
                         Ok(r) if dettivo_language::phrase::ends_with(&r.text, &phrase) => {
                             tracing::info!("dictation stop phrase heard");
                             found.store(true, Ordering::Relaxed);
@@ -221,6 +246,19 @@ mod tests {
         take.extend(speech(1_000));
         take.extend(hum(500, 104));
         assert!(p.due(&take));
+    }
+
+    #[test]
+    fn speech_after_a_decoded_pause_outruns_it() {
+        let mut p = Pauses::new(-50.0);
+        let mut take = speech(1_000);
+        take.extend(hum(500, 0));
+        assert!(p.due(&take));
+        let at = take.len();
+        take.extend(hum(200, 0));
+        assert!(!p.spoke_after(&take, at), "only silence since the decode");
+        take.extend(speech(300));
+        assert!(p.spoke_after(&take, at), "the user kept talking");
     }
 
     #[test]

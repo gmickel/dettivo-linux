@@ -210,15 +210,11 @@ impl Dictation {
         self.submits = submits;
     }
 
-    /// Drops the Return the last take still waits to send, when it is the
-    /// take `expected_job_id` names (any take without one); that take's
-    /// job id when one was dropped.
+    /// Drops the Return a take still waits to send, when it is the take
+    /// `expected_job_id` names (any take without one); that take's job id
+    /// when one was dropped.
     pub fn cancel_submit(&self, expected_job_id: Option<&str>) -> Option<String> {
-        let job = self.session.last().map(|t| t.job_id).unwrap_or_default();
-        if expected_job_id.is_some_and(|id| id != job) {
-            return None;
-        }
-        self.submits.cancel().then_some(job)
+        self.submits.cancel(expected_job_id)
     }
 
     /// Makes the take `job_id` hands-free: its stop phrase ends it.
@@ -320,6 +316,7 @@ impl Dictation {
         if let Some(joins) = &self.joins {
             joins.take_started(started.started);
         }
+        self.submits.take_started(&started.job_id);
         Ok(started)
     }
 

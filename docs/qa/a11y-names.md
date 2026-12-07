@@ -60,7 +60,7 @@ The list column and the dictation detail ([docs/app.md](../app.md)); a drive rea
 | `Clear search` | The glyph that empties the field | `components/SearchField.qml` |
 | `Kind filters` | The chips `All`, `Dictation`, `Meeting`, `Import`; `Accessible.checked` marks the chosen one | `app/history/FilterChips.qml` |
 | `Dictations` | The rows; each is named by its text, its description is the meta line (`ghostty · Enhanced · 4 s`), and `Accessible.selected` marks the open one | `app/history/HistoryList.qml`, `app/history/HistoryRow.qml` |
-| `Dictation detail` | The detail pane; its heading is `Dictation` with `Copy transcript`, `Correct & teach`, `Re-run` and `Export` beside it | `app/history/HistoryDetail.qml` |
+| `Dictation detail` | The detail pane; its heading is `Dictation` with `Copy transcript`, `Re-run` and `Export` beside it, and `Correct & teach` under the Raw text | `app/history/HistoryDetail.qml` |
 | `When` | `Fri 13 Feb · 16:00 · inserted into ghostty` under the heading | `app/history/HistoryDetail.qml` |
 | `Action outcome` | The line under it that names a refused action's reason, or what an action did | `app/history/HistoryDetail.qml` |
 | `Enhanced`, `Raw` | The two text blocks; each carries its text as a child | `app/history/DetailBlock.qml` |

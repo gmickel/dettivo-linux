@@ -262,11 +262,14 @@ pub fn on_hotkey(daemon: &Arc<Daemon>, event: HotkeyEvent, at: Instant) {
         HotkeyEvent::Press(Action::PushToTalk) => hold(daemon, Edge::Press, at),
         HotkeyEvent::Release(Action::PushToTalk) => hold(daemon, Edge::Release, at),
         HotkeyEvent::Press(Action::Toggle) => return toggle_detached(daemon, action, at),
-        // With no take to cancel, the chord drops a Return still waiting.
-        HotkeyEvent::Press(Action::Cancel) => match cancel(daemon) {
-            Err(_) if daemon.dictation().cancel_submit(None).is_some() => Ok("submit cancelled"),
-            other => other.map(|_| "cancelled"),
-        },
+        // The chord drops a Return still waiting first, then the take.
+        HotkeyEvent::Press(Action::Cancel) => {
+            let dropped = daemon.dictation().cancel_submit(None).is_some();
+            match cancel(daemon) {
+                Err(_) if dropped => Ok("submit cancelled"),
+                other => other.map(|_| "cancelled"),
+            }
+        }
         HotkeyEvent::Press(Action::ReinsertLast) => reinsert_last(daemon).map(|_| "reinserted"),
         HotkeyEvent::Release(_) => return,
     };

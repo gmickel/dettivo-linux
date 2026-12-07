@@ -287,6 +287,14 @@ impl Backend for VirtualKeyboard {
         Ok(Performed::typed(typed))
     }
 
+    fn press_return(&self, ctx: &Ctx<'_>) -> Result<(), String> {
+        // The keymap generated for the text binds a line break to the
+        // Return keysym (`keymap::keysym_name`).
+        self.insert("\n", ctx)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     fn paste_keystroke(&self, keys: PasteKeys, ctx: &Ctx<'_>) -> Result<(), String> {
         let mut typist = Typist::connect(ctx.key_delay().max(Duration::from_millis(5)))?;
         let (batch, control, shift) = named_keymap(&mut typist)?;

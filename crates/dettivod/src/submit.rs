@@ -34,6 +34,28 @@ pub fn with_clipboard<'a>(
     }
 }
 
+/// The text to type and the text as said, each with the clipboard's text in
+/// place of `phrase`: `joined` is `said` joined to the previous take, and
+/// the clipboard goes in after the join so a join never lowers its first
+/// letter. The clipboard is read at most once.
+pub fn with_clipboard_joined<'a>(
+    joined: &'a str,
+    said: &'a str,
+    phrase: &str,
+    read: impl FnOnce() -> Option<String>,
+) -> (Cow<'a, str>, Cow<'a, str>) {
+    let mut read = Some(read);
+    let mut clip: Option<Option<String>> = None;
+    let mut once = || {
+        clip.get_or_insert_with(|| read.take().and_then(|r| r()))
+            .clone()
+    };
+    (
+        with_clipboard(joined, phrase, &mut once),
+        with_clipboard(said, phrase, &mut once),
+    )
+}
+
 /// The window a Return goes to: the guards of the take it follows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Window {
@@ -48,13 +70,22 @@ pub struct Window {
 /// The Return waiting to be sent, one at a time.
 #[derive(Default)]
 pub struct Submits {
-    /// The id of the Return waiting; `None` once sent or dropped.
-    pending: Mutex<Option<u64>>,
+    /// The id of the Return waiting and the take it follows; `None` once
+    /// sent or dropped.
+    pending: Mutex<Option<(u64, String)>>,
     wake: Condvar,
     next: AtomicU64,
+    /// The take that started last: the one an insertion belongs to, since
+    /// one take runs at a time.
+    current: Mutex<String>,
 }
 
 impl Submits {
+    /// Notes the take `job_id` started, so its Return carries its job.
+    pub fn take_started(&self, job_id: &str) {
+        *self.current.lock().unwrap_or_else(|p| p.into_inner()) = job_id.to_string();
+    }
+
     /// Presses Return in `window` after `delay`, unless [`cancel`]
     /// (Self::cancel) comes first. A later schedule replaces one waiting.
     pub fn schedule(
@@ -65,7 +96,12 @@ impl Submits {
         delay: Duration,
     ) {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
-        *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = Some(id);
+        let job = self
+            .current
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = Some((id, job));
         self.wake.notify_all();
         let me = self.clone();
         let spawned = std::thread::Builder::new()
@@ -95,7 +131,7 @@ impl Submits {
     fn wait_out(&self, id: u64, deadline: Instant) -> bool {
         let mut g = self.pending.lock().unwrap_or_else(|p| p.into_inner());
         loop {
-            if *g != Some(id) {
+            if g.as_ref().map(|(i, _)| *i) != Some(id) {
                 return false;
             }
             let left = deadline.saturating_duration_since(Instant::now());
@@ -111,14 +147,15 @@ impl Submits {
         }
     }
 
-    /// Drops the Return waiting; true when there was one.
-    pub fn cancel(&self) -> bool {
-        let dropped = self
-            .pending
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-            .is_some();
+    /// Drops the Return waiting, when it follows the take `expected_job_id`
+    /// names (any take without one); that take's job id when one was dropped.
+    pub fn cancel(&self, expected_job_id: Option<&str>) -> Option<String> {
+        let mut g = self.pending.lock().unwrap_or_else(|p| p.into_inner());
+        if expected_job_id.is_some_and(|id| g.as_ref().is_none_or(|(_, job)| job != id)) {
+            return None;
+        }
+        let dropped = g.take().map(|(_, job)| job);
+        drop(g);
         self.wake.notify_all();
         dropped
     }
@@ -149,6 +186,23 @@ mod tests {
             with_clipboard("Open my clipboard.", "my clipboard", || Some(String::new())),
             "Open my clipboard."
         );
+    }
+
+    #[test]
+    fn a_joined_take_keeps_the_clipboard_verbatim_and_reads_it_once() {
+        let reads = std::cell::Cell::new(0);
+        let read = || {
+            reads.set(reads.get() + 1);
+            Some("The Client".to_string())
+        };
+        let (typed, said) =
+            with_clipboard_joined(" my clipboard", "My clipboard", "my clipboard", read);
+        assert_eq!(
+            typed, " The Client",
+            "the join lowered the phrase, not the clipboard"
+        );
+        assert_eq!(said, "The Client");
+        assert_eq!(reads.get(), 1);
     }
 
     fn mock_service() -> (Arc<Service>, std::path::PathBuf, tempfile::TempDir) {
@@ -189,6 +243,7 @@ mod tests {
     fn the_return_follows_the_delay_unless_cancelled() {
         let (service, file, _dir) = mock_service();
         let submits = Arc::new(Submits::default());
+        submits.take_started("job_dict_1");
         let w = window(&service);
         submits.schedule(
             service.clone(),
@@ -198,16 +253,26 @@ mod tests {
         );
         assert_eq!(
             wait_for(&file).as_deref(),
-            Some("\n\n"),
-            "the mock types a Return as an empty line"
+            Some("\n"),
+            "the mock writes a Return as an empty line"
         );
-        assert!(!submits.cancel(), "nothing waits once it was sent");
+        assert_eq!(submits.cancel(None), None, "nothing waits once it was sent");
 
         let (service, file, _dir) = mock_service();
         let submits = Arc::new(Submits::default());
+        submits.take_started("job_dict_2");
         submits.schedule(service, Settings::default(), w, Duration::from_millis(300));
-        assert!(submits.cancel());
-        assert!(!submits.cancel());
+        submits.take_started("job_dict_3");
+        assert_eq!(
+            submits.cancel(Some("job_dict_3")),
+            None,
+            "another take's Return stays"
+        );
+        assert_eq!(
+            submits.cancel(Some("job_dict_2")).as_deref(),
+            Some("job_dict_2")
+        );
+        assert_eq!(submits.cancel(None), None);
         std::thread::sleep(Duration::from_millis(500));
         assert!(!file.exists(), "a cancelled Return is never sent");
     }

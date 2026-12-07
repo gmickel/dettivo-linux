@@ -26,7 +26,7 @@ dettivo  Talk to the Dettivo daemon
 ├─ dictation  dictation.* methods: start, stop, cancel, status, toggle, press, release, reinsert-last, pause, resume
 │  ├─ start --language --mode --expected-target-bundle-id --expected-target-pid  dictation.start
 │  ├─ stop --print  dictation.stop: finish the take, transcribe and insert
-│  ├─ cancel  dictation.cancel: drop the session
+│  ├─ cancel  dictation.cancel: drop the session, and a Return [insert] submit_apps still waits to send
 │  ├─ status  dictation.status
 │  ├─ toggle*  Start when idle, stop when a session runs (Linux addition)
 │  ├─ press*  dictation.press: the hold key went down; it also finishes a take whose release was lost (Linux addition)

@@ -70,9 +70,9 @@ fn a_take_into_a_submit_app_gets_a_return_unless_cancelled() {
     take(&daemon);
     std::thread::sleep(Duration::from_millis(2500));
     let after_submit = lines();
-    // The mock writes "\n" plus its own line end: two empty lines.
-    assert_eq!(after_submit.len(), 5, "{after_submit:?}");
+    // The mock writes a Return as an empty line.
+    assert_eq!(after_submit.len(), 4, "{after_submit:?}");
     assert!(!after_submit[1].is_empty(), "the second take's text");
-    assert_eq!(after_submit[2..], ["", "", ""], "then the Return");
+    assert_eq!(after_submit[2..], ["", ""], "then the Return");
     daemon.stop();
 }

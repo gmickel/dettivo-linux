@@ -67,10 +67,7 @@ impl Service {
             keystroke: Some(sender),
             recheck: Some(&recheck),
         };
-        sender
-            .insert("\n", &ctx)
-            .map(|_| sender.name())
-            .map_err(|e| e.reason().to_string())
+        sender.press_return(&ctx).map(|()| sender.name())
     }
 }
 
@@ -113,11 +110,11 @@ mod tests {
     #[test]
     fn return_goes_only_to_the_window_the_text_went_to() {
         let settings = Settings::default();
-        // The mock types "\n" as one more line: an empty line is a Return.
+        // The mock writes a Return as an empty line.
         let (service, file, _dir) =
             scripted_service(vec![window("foot", 42, "0x1"), window("foot", 42, "0x1")]);
         assert_eq!(service.press_return(&settings, &guards("0x1")), Ok("mock"));
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "\n\n");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "\n");
 
         let (service, file, _dir) = scripted_service(vec![window("foot", 42, "0x2")]);
         assert_eq!(

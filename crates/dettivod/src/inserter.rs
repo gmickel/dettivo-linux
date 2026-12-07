@@ -20,7 +20,7 @@ use dettivo_proto::runtime::{InsertionMethod, InsertionOutcome, InsertionResult,
 use dettivo_session::{Inserter, SessionTarget, no_context_pack};
 
 use crate::self_target::{APP_IDS, SelfTargetAllowance};
-use crate::submit::{Submits, Window, with_clipboard};
+use crate::submit::{Submits, Window, with_clipboard_joined};
 
 /// The bridge.
 pub struct ChainInserter {
@@ -95,9 +95,11 @@ fn place_of(target: Option<&SessionTarget>) -> Option<Place> {
 }
 
 /// The window a take's Return goes to: the verified window it was typed
-/// into, when its app is one of `submit_apps`.
+/// into, when its app is one of `submit_apps`. Without the window's own
+/// identity no Return is sent, since another window of the same app would
+/// pass the app id and the pid.
 fn submit_window(target: Option<&SessionTarget>, submit_apps: &[String]) -> Option<Window> {
-    let t = target.filter(|t| !t.unverified)?;
+    let t = target.filter(|t| !t.unverified && t.window.is_some())?;
     let app_id = t.app_id.clone()?;
     dettivo_insert::service::submit::matches(submit_apps, &app_id).then(|| Window {
         app_id,
@@ -162,16 +164,17 @@ impl Inserter for ChainInserter {
             )
         };
         let place = place_of(target);
-        // Read before a paste puts the text on the clipboard.
-        let spoken = with_clipboard(text, &phrase, || {
+        let said = text;
+        let joined = if join {
+            self.joins.text_for(place.as_ref(), said)
+        } else {
+            Cow::Borrowed(said)
+        };
+        // Read before a paste puts the dictation on the clipboard.
+        let (text, spoken) = with_clipboard_joined(&joined, said, &phrase, || {
             dettivo_insert::clip::text(&self.service.session())
         });
         let dictated = spoken.as_ref();
-        let text = if join {
-            self.joins.text_for(place.as_ref(), dictated)
-        } else {
-            Cow::Borrowed(dictated)
-        };
         let pid = target.and_then(|t| t.pid).map(|p| p.to_string());
         // The allowance covers the app's own window ids only: a take whose
         // key went down over the pill or the sheet is refused as ever.

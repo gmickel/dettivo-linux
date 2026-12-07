@@ -62,6 +62,11 @@ impl Backend for MockBackend {
     fn paste_keystroke(&self, _keys: PasteKeys, _ctx: &Ctx<'_>) -> Result<(), String> {
         Ok(())
     }
+
+    /// A Return is an empty line in the file.
+    fn press_return(&self, ctx: &Ctx<'_>) -> Result<(), String> {
+        self.insert("", ctx).map(|_| ()).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]

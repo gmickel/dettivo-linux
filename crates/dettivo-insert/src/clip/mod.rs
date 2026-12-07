@@ -109,13 +109,18 @@ const TEXT_TYPES: &[&str] = &[
     "TEXT",
 ];
 
-/// The text a snapshot holds, from the first text type it offers.
+/// The text a snapshot holds, from the first text type it offers; X11's
+/// `STRING` is ISO-8859-1, every other type UTF-8.
 pub fn text_of(snap: &ClipboardSnapshot) -> Option<String> {
     TEXT_TYPES.iter().find_map(|mime| {
-        snap.offers
+        let (_, bytes) = snap
+            .offers
             .iter()
-            .find(|(m, _)| m.eq_ignore_ascii_case(mime))
-            .and_then(|(_, bytes)| String::from_utf8(bytes.clone()).ok())
+            .find(|(m, _)| m.eq_ignore_ascii_case(mime))?;
+        match *mime {
+            "STRING" => Some(bytes.iter().map(|&b| char::from(b)).collect()),
+            _ => String::from_utf8(bytes.clone()).ok(),
+        }
     })
 }
 
@@ -196,5 +201,10 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(text_of(&image), None);
+        let latin1 = ClipboardSnapshot {
+            offers: vec![offer("STRING", b"caf\xe9")],
+            ..Default::default()
+        };
+        assert_eq!(text_of(&latin1).as_deref(), Some("caf\u{e9}"));
     }
 }
