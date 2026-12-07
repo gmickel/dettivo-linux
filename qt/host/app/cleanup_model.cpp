@@ -16,6 +16,9 @@ CleanupModel::CleanupModel(DaemonLink *link, QObject *parent) : QObject(parent),
 {
     if (m_link != nullptr) {
         connect(m_link, &DaemonLink::connectedChanged, this, [this](bool connected) {
+            // A restarted daemon has no queue, so nothing asked for here
+            // is waiting any longer.
+            m_requested = false;
             if (connected)
                 refresh();
         });
@@ -25,7 +28,10 @@ CleanupModel::CleanupModel(DaemonLink *link, QObject *parent) : QObject(parent),
 
 QString CleanupModel::readiness() const
 {
-    return m_requested && m_readiness == QStringLiteral("missing") ? QStringLiteral("queued") : m_readiness;
+    // The daemon reports a transfer waiting for a slot by what is on disk.
+    const bool waiting = m_readiness == QStringLiteral("missing") || m_readiness == QStringLiteral("partial")
+                         || m_readiness == QStringLiteral("quarantined");
+    return m_requested && waiting ? QStringLiteral("queued") : m_readiness;
 }
 
 bool CleanupModel::ready() const
@@ -82,9 +88,9 @@ void CleanupModel::applyStatus(const QJsonObject &result)
         return;
     }
     // The catalogue does not list the id: nothing to fetch.
-    m_readiness.clear();
+    m_readiness = QStringLiteral("unlisted");
     m_size.clear();
-    m_error = tr("no catalogue model %1/%2").arg(kProvider, m_modelId);
+    m_error.clear();
     emit changed();
 }
 

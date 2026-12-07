@@ -84,6 +84,10 @@ TestCase {
         compare(p.row.caption, "downloading, 40 %");
         p.row.actionClicked();
         compare(p.cleanup.cancels, 1);
+        // An id the catalogue does not list has nothing to fetch.
+        p.cleanup.readiness = "unlisted";
+        compare(p.row.actionLabel, "");
+        verify(p.row.caption.includes("not a catalogue model"), p.row.caption);
     }
 
     function test_a_ready_model_shows_ready_and_the_switch_writes_the_key() {

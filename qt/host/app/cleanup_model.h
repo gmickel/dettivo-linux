@@ -19,8 +19,8 @@ class CleanupModel : public QObject {
     Q_PROPERTY(QString modelId READ modelId WRITE setModelId NOTIFY changed)
     // `ready`, `unverified`, `missing`, `partial`, `downloading`,
     // `quarantined`, `queued` (asked for here and waiting for a download
-    // slot, which the daemon reports as missing), or empty while unknown
-    // or switched off.
+    // slot, which the daemon reports by what is on disk), `unlisted` (the
+    // catalogue has no such id), or empty while unknown or switched off.
     Q_PROPERTY(QString readiness READ readiness NOTIFY changed)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
     Q_PROPERTY(bool downloading READ downloading NOTIFY changed)

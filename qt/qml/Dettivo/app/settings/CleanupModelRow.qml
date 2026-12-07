@@ -35,6 +35,8 @@ SettingRow {
             return qsTr("runs on your CPU in tens of milliseconds");
         if (root.readiness === "downloading")
             return qsTr("downloading, %1 %").arg(Math.round((root.cleanup ? root.cleanup.progress : 0) * 100));
+        if (root.readiness === "unlisted")
+            return qsTr("%1 is not a catalogue model; Polish runs its rules").arg(root.valueText.trim());
         if (root.readiness === "queued")
             return qsTr("queued behind another download; Polish runs its rules until it lands");
         if (root.failure.length > 0)

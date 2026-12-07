@@ -117,6 +117,15 @@ private slots:
                                 {QStringLiteral("model"), QStringLiteral("dettivo-cleanup-v1")},
                                 {QStringLiteral("state"), QStringLiteral("running")}});
         QCOMPARE(row.readiness(), QStringLiteral("downloading"));
+
+        // A partial file asked to resume waits the same way, and a
+        // reconnect (a restarted daemon keeps no queue) forgets the wait.
+        link.answers.insert(QStringLiteral("speech.models.status"), statusOf(QStringLiteral("partial")));
+        row.refresh();
+        row.download();
+        QCOMPARE(row.readiness(), QStringLiteral("queued"));
+        link.setConnected(true);
+        QCOMPARE(row.readiness(), QStringLiteral("partial"));
     }
 
     void aStaleAnswerOrARefusalNeverShowsAsReady()
@@ -130,7 +139,7 @@ private slots:
         row.setModelId(QStringLiteral("other-model"));
         link.answerPending();
         QVERIFY(!row.ready());
-        QVERIFY(!row.error().isEmpty());
+        QCOMPARE(row.readiness(), QStringLiteral("unlisted"));
 
         link.defer = false;
         link.errors.insert(QStringLiteral("speech.models.download"),
