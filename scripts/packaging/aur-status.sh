@@ -6,7 +6,8 @@
 #
 # The register page often answers with a proof-of-work challenge a script
 # cannot pass; registration is then reported as unknown and the page is
-# named so a person can look. The names come from the AUR RPC (v5 info).
+# named so a person can look. The names come from the AUR RPC (v5 info),
+# read with jq; only a "multiinfo" answer counts.
 #
 # Usage: scripts/packaging/aur-status.sh
 # Prints one line each for registration, dettivo and dettivo-bin; exits 0,
@@ -37,9 +38,13 @@ curl -fsSL --max-time 30 -o "$info" "$info_url" 2>/dev/null || {
   echo "aur-status: the AUR RPC did not answer ($info_url)" >&2
   exit 2
 }
-grep -q '"resultcount"' "$info" || { echo "aur-status: the AUR RPC answer has no resultcount" >&2; exit 2; }
+command -v jq >/dev/null || { echo "aur-status: jq is not installed (pacman -S jq)" >&2; exit 2; }
+jq -e '.type == "multiinfo" and (.results | type == "array")' "$info" >/dev/null 2>&1 || {
+  echo "aur-status: the AUR RPC did not answer with package info: $(jq -r '.error // .type // "unreadable"' "$info" 2>/dev/null || echo unreadable)" >&2
+  exit 2
+}
 for name in dettivo dettivo-bin; do
-  if grep -q "\"Name\":\"$name\"" "$info"; then
+  if jq -e --arg name "$name" 'any(.results[]; .Name == $name)' "$info" >/dev/null; then
     echo "$name: taken"
   else
     echo "$name: free"

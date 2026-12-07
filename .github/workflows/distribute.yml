@@ -41,6 +41,10 @@ on:
         description: A published release, without the v (for example 0.1.0)
         required: true
         type: string
+      allow_downgrade:
+        description: Publish this release to the pacman repository even if it is older than the one there (a rollback)
+        type: boolean
+        default: false
 
 concurrency:
   group: distribute
@@ -143,7 +147,7 @@ jobs:
   # The signed pacman repository (ADR 0113): the release's dettivo-bin
   # package, the one the rig installed and tested, signed with the release
   # subkey and listed alone in a signed database under
-  # https://pkg.dettivo.dev/arch/x86_64/, with install.sh beside it. The
+  # https://pkg.dettivo.dev/arch/x86_64/. The
   # scripts check the key's fingerprint and expiry before signing, and the
   # published KEY.gpg and every signature before uploading; the release
   # assets on GitHub stay as they are. A dispatch publishes a release that
@@ -167,6 +171,8 @@ jobs:
             --pattern "dettivo-bin-${VERSION}-*-x86_64.pkg.tar.zst.sha256"
           pkg="$(find . -maxdepth 1 -name "dettivo-bin-${VERSION}-*-x86_64.pkg.tar.zst" ! -name '*-debug-*' -printf '%f\n')"
           test "$(echo "$pkg" | wc -l)" = 1 && test -n "$pkg"
+          # The checksum file must name this package, then match it.
+          test "$(awk '{ print $2 }' "$pkg.sha256" | sed 's/^\*//')" = "$pkg"
           sha256sum --check --strict "$pkg.sha256"
           echo "PACKAGE=$RUNNER_TEMP/release/$pkg" >>"$GITHUB_ENV"
         env:
@@ -178,7 +184,6 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           scripts/packaging/signing-key.sh "$GNUPGHOME"
           scripts/packaging/repo-arch.sh "$PACKAGE" "$RUNNER_TEMP/repo"
-          cp install.sh "$RUNNER_TEMP/repo/install.sh"
           gpgconf --homedir "$GNUPGHOME" --kill all
           rm -rf "$GNUPGHOME"
         env:
@@ -187,6 +192,9 @@ jobs:
       - name: Publish to pkg.dettivo.dev
         run: scripts/packaging/repo-upload.sh "$RUNNER_TEMP/repo"
         env:
+          # A dispatch publishes an older release over a newer one only
+          # when asked to (a rollback); otherwise repo-upload.sh refuses.
+          DETTIVO_ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade && '1' || '' }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

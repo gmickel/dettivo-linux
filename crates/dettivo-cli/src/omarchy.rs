@@ -171,12 +171,19 @@ pub fn run(
 ) -> Result<(), Failure> {
     let home = setup::config_home(|k| std::env::var_os(k));
     if check_only {
-        let report = check(&home);
+        let mut report = check(&home);
+        // The repository is reported, read only; it never fails the check.
+        report["repo"] = crate::pacman_repo::status();
         if cli.json {
             output::result(cli, "setup.omarchy.check", &report);
         } else if !cli.quiet {
             print!("{}", doctor_line(&report));
             print!("{}", setup::check_line(&report["snippet"]));
+            println!(
+                "repo      {}: {}",
+                report["repo"]["state"].as_str().unwrap_or("?"),
+                report["repo"]["detail"].as_str().unwrap_or("")
+            );
         }
         let failed = ["socket", "snippet", "plugin"]
             .iter()
@@ -208,7 +215,10 @@ pub fn run(
                 }
             }
             eprintln!("would run: hyprctl reload; omarchy-shell shell rescanPlugins");
-            if on_path("pacman") && !crate::pacman_repo::configured(Path::new("/etc/pacman.conf")) {
+            if on_path("pacman-conf")
+                && crate::pacman_repo::repo(Path::new("/etc/pacman.conf"))
+                    == crate::pacman_repo::Repo::Absent
+            {
                 eprintln!(
                     "would offer: the signed [dettivo] pacman repository, so pacman -Syu updates Dettivo"
                 );

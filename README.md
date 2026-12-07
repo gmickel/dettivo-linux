@@ -29,13 +29,14 @@ It is built for Omarchy and Hyprland first. It lives in the Omarchy bar, follows
 On Arch Linux, Omarchy and other Arch-based distributions (x86_64):
 
 ```bash
-curl -fsSL https://pkg.dettivo.dev/install.sh | sh   # adds the signed [dettivo] repository and installs Dettivo; asks before each sudo step
-systemctl --user enable --now dettivod.socket       # the daemon starts on the first request
-dettivo setup omarchy                               # keys, bar plugin and recording pill on Omarchy
-dettivo doctor                                      # what is installed, what is missing, which tier this machine is
+# adds the signed [dettivo] repository and installs Dettivo, after one yes
+curl -fsSL https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh | sh
+systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
+dettivo setup omarchy                           # keys, bar plugin and recording pill on Omarchy
+dettivo doctor                                  # what is installed, what is missing, which tier this machine is
 ```
 
-From then on `pacman -Syu` updates Dettivo with the rest of your system. The installer checks that the repository's key is Dettivo's release key, fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`, shows the commands and asks before it runs them; `--dry-run` only prints them. [docs/install.md](docs/install.md) has the same steps by hand. Every release on the [Releases page](https://github.com/gmickel/dettivo-linux/releases) also carries the package, `dettivo-bin-<version>-1-x86_64.pkg.tar.zst`, with its checksum, for a one-off `pacman -U`. It is the package CI installs and tests in a clean Arch container before the release goes out.
+From then on `pacman -Syu` updates Dettivo with the rest of your system. The installer checks that the repository's key is Dettivo's release key, fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`, lists every command it will run with `sudo` and asks once before running them. `--dry-run` fetches and checks the key and prints the plan without changing anything. [docs/install.md](docs/install.md) has the same steps by hand. Every release on the [Releases page](https://github.com/gmickel/dettivo-linux/releases) also carries the package, `dettivo-bin-<version>-1-x86_64.pkg.tar.zst`, with its checksum, for a one-off `pacman -U`. It is the package CI installs and tests in a clean Arch container before the release goes out.
 
 **Why not the AUR yet:** Dettivo belongs on the AUR as `dettivo-bin` and `dettivo`, and the recipes and the publishing job are ready. In September 2026 the AUR paused new account registration while its team deals with a wave of automated sign-ups, so the account that publishes Dettivo can't be created yet. The signed repository above brings updates in the meantime. Packages for Debian, Ubuntu, Fedora and openSUSE and a Nix flake are planned; the installer says so on those systems.
 

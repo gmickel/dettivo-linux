@@ -66,7 +66,7 @@ The `aur` job runs only when the repository variable `AUR_PUBLISH` is `true` ([A
 
 ## The signed package repository
 
-`distribute.yml`'s `pacman-repo` job publishes each release to `https://pkg.dettivo.dev/arch/x86_64/`, the Cloudflare R2 bucket `dettivo-packages`, with `install.sh` at the site's root ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). It needs five repository secrets:
+`distribute.yml`'s `pacman-repo` job publishes each release to `https://pkg.dettivo.dev/arch/x86_64/`, the Cloudflare R2 bucket `dettivo-packages` ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). The installer is not in the bucket: users run `install.sh` from this repository on GitHub. The job needs five repository secrets:
 
 | Secret | What |
 |---|---|
@@ -78,7 +78,14 @@ The `aur` job runs only when the repository variable `AUR_PUBLISH` is `true` ([A
 The key's master fingerprint is `1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB`. The master key certifies only, stays offline, and is backed up in the password manager. CI holds only the Ed25519 signing subkey, which expires on 2028-12-06. The public key at `https://pkg.dettivo.dev/KEY.gpg` is uploaded by hand and the job never writes it; it refuses to publish if that file is not the release key.
 
 - **First publish.** The repository starts from the current release with `gh workflow run distribute.yml -f version=<current>`. The job takes the release's tested package, so no new release is needed. The plugin mirror job in the same run finds nothing to change.
-- **Rotation**, before the subkey expires (the job refuses to sign with 30 days or fewer left) or after a leak: on the machine holding the master, add a new signing subkey (`gpg --quick-add-key <fingerprint> ed25519 sign 2y`), revoke the old one after a leak, upload the re-exported public key to `KEY.gpg`, and replace `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`. The fingerprint users trusted stays the same, so nobody re-adds the key.
+- **Rollback.** The job refuses to publish a release older than the one the repository lists. `gh workflow run distribute.yml -f version=<older> -f allow_downgrade=true` publishes it on purpose.
+- **Rotation.** The job refuses to sign once the subkey has 30 days or fewer left. pacman checks signatures against the public key in each client's own keyring, so a new subkey, or a later expiry for the current one, reaches clients only when they fetch the key again. The order:
+  1. On the machine holding the master, add the new signing subkey (`gpg --quick-add-key <fingerprint> ed25519 sign 2y`), or extend the current one (`gpg --quick-set-expire <fingerprint> 2y <subkey>`).
+  2. Upload the re-exported public key to `KEY.gpg`, and keep releasing with the old subkey.
+  3. Tell users, in the release notes and the docs, to refresh the key: `curl -fsSL https://pkg.dettivo.dev/KEY.gpg | sudo pacman-key --add -`, or run the installer again. The trust they gave the fingerprint stays.
+  4. Once users have had at least one release cycle to refresh, replace `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` with the new subkey.
+
+  After a leak, revoke the old subkey in step 1 and shorten the wait in step 4 to what the leak demands; until a client refreshes, it still trusts the revoked subkey. Delivering the key through the package, so a normal upgrade refreshes it, is follow-up work due well before 2028-12-06.
 - **Narrower secrets, optional.** The five secrets are repository-wide. Moving them into a GitHub Environment, for example `pkg-publish`, that only `v*` tags and `main` may use, and adding `environment: pkg-publish` to the `pacman-repo` job, keeps them from any other workflow.
 - **Checking a release by hand.** `curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db.sig -o db.sig && curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db -o db && gpg --verify db.sig db` with the release key imported.
 

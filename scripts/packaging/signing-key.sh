@@ -8,9 +8,11 @@
 # without a prompt, which repo-add's own gpg calls need.
 #
 # Usage: scripts/packaging/signing-key.sh <gnupg-home>
-# Prints the master fingerprint. DETTIVO_SIGNING_FINGERPRINT names another
-# expected fingerprint (the packaging tests' throwaway key);
-# DETTIVO_SIGNING_MIN_DAYS changes the 30-day margin.
+# Prints the master fingerprint and records the chosen signing key, as
+# <fingerprint>!, in <gnupg-home>/signing-key for repo-arch.sh.
+# DETTIVO_SIGNING_FINGERPRINT names another expected fingerprint (the
+# packaging tests' throwaway key); DETTIVO_SIGNING_MIN_DAYS changes the
+# 30-day margin.
 set -euo pipefail
 
 home="${1:?usage: signing-key.sh <gnupg-home>}"
@@ -34,14 +36,28 @@ printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --quiet --import 2>/dev/null || fail "GPG
 fingerprint="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
 [ "$fingerprint" = "$expected" ] || fail "the imported key is ${fingerprint:-none}, not the release key $expected"
 
-# A sec or ssb record with the sign capability, neither expired nor
-# revoked, whose expiry (field 7, empty for none) is past the margin.
+# The signing key to use, chosen here rather than by gpg: among the sec
+# or ssb records with the sign capability, neither expired nor revoked,
+# whose secret part is present (field 15 is not #), the one that expires
+# last (field 7, empty for never), and only if that is past the margin.
 limit=$(($(date +%s) + min_days * 86400))
-gpg --list-secret-keys --with-colons |
-  awk -F: -v limit="$limit" '($1 == "sec" || $1 == "ssb") && $12 ~ /s/ && $2 != "e" && $2 != "r" && ($7 == "" || $7 > limit) { found = 1 } END { exit !found }' ||
-  fail "no signing key of $expected has more than $min_days days left; rotate it (docs/RELEASING.md)"
+signing="$(gpg --list-secret-keys --with-colons | awk -F: -v limit="$limit" '
+  $1 == "sec" || $1 == "ssb" {
+    usable = $12 ~ /s/ && $2 != "e" && $2 != "r" && $15 != "#"
+    expires = ($7 == "" ? 4102444800 : $7)
+    next_fpr = 1
+    next
+  }
+  $1 == "fpr" && next_fpr {
+    next_fpr = 0
+    if (usable && expires > best) { best = expires; chosen = $10 }
+  }
+  END { if (best > limit) print chosen }')"
+[ -n "$signing" ] || fail "no signing key of $expected has more than $min_days days left; rotate it (docs/RELEASING.md)"
+# The trailing ! makes gpg use exactly this key, never another subkey.
+printf '%s!\n' "$signing" >>"$home/signing-key"
 
 # The passphrase works: a throwaway signature, discarded.
-printf 'dettivo' | gpg --quiet --detach-sign --local-user "$fingerprint" >/dev/null 2>&1 ||
+printf 'dettivo' | gpg --quiet --detach-sign --local-user "$signing!" >/dev/null 2>&1 ||
   fail "the key does not sign; check GPG_PASSPHRASE"
 echo "$fingerprint"

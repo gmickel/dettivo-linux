@@ -9,16 +9,18 @@
 # symlinks.
 #
 # Usage: scripts/packaging/repo-arch.sh <dettivo-bin-*-x86_64.pkg.tar.zst> <out-dir>
-# GNUPGHOME is the home scripts/packaging/signing-key.sh prepared;
-# DETTIVO_SIGNING_FINGERPRINT names the key as it does there. Prints the
-# repository directory.
+# GNUPGHOME is the home scripts/packaging/signing-key.sh prepared, and
+# the signing key is the one it recorded there. Prints the repository
+# directory.
 set -euo pipefail
 
 package="${1:?usage: repo-arch.sh <package> <out-dir>}"
 out="${2:?usage: repo-arch.sh <package> <out-dir>}"
-key="${DETTIVO_SIGNING_FINGERPRINT:-1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB}"
 fail() { echo "repo-arch: $1" >&2; exit 1; }
 [ -n "${GNUPGHOME:-}" ] || fail "GNUPGHOME is not set; run scripts/packaging/signing-key.sh first"
+# The exact signing key signing-key.sh chose, never one gpg picks.
+[ -s "$GNUPGHOME/signing-key" ] || fail "$GNUPGHOME/signing-key is missing; run scripts/packaging/signing-key.sh first"
+key="$(head -n 1 "$GNUPGHOME/signing-key")"
 command -v repo-add >/dev/null || fail "repo-add is not installed (pacman -S pacman)"
 name="$(basename "$package")"
 case "$name" in

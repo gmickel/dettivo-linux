@@ -2,21 +2,22 @@
 # Install Dettivo for Linux from its signed package repository, so the
 # system's package manager keeps it updated (docs/install.md, ADR 0113).
 #
-#   curl -fsSL https://pkg.dettivo.dev/install.sh | sh
-#   sh install.sh --dry-run     print every command, run none
-#   sh install.sh --yes         run the privileged commands without asking
+#   curl -fsSL https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh | sh
+#   sh install.sh --dry-run     fetch and check the key, print the plan, change nothing
+#   sh install.sh --yes         run the plan without asking
 #
-# It detects the distribution from /etc/os-release and adds the matching
-# repository after checking that the signing key's fingerprint is
-# Dettivo's. It never builds from source. Every command that needs root is
-# shown first and runs through sudo only after you agree, or with --yes;
-# without a terminal to ask on it prints the commands and stops.
+# It detects the distribution from /etc/os-release, downloads the
+# repository's key and checks that it is Dettivo's release key, then shows
+# the repository block and every command it will run as root and asks
+# once before running them through sudo. It never builds from source.
+# Without a terminal to ask on, and without --yes, it changes nothing.
 # Supported today: Arch Linux and distributions built on it, Omarchy
-# included, on x86_64. Others are refused with the reason.
+# included, on x86_64, with Qt 6.8 or newer. Others are refused with the
+# reason.
 #
 # For tests and mirrors: DETTIVO_PKG_BASE (the repository host),
-# DETTIVO_INSTALL_KEY_FINGERPRINT, DETTIVO_OS_RELEASE, DETTIVO_PACMAN_CONF
-# and DETTIVO_ARCH override what the script reads.
+# DETTIVO_INSTALL_KEY_FINGERPRINT, DETTIVO_OS_RELEASE, DETTIVO_PACMAN_CONF,
+# DETTIVO_ARCH and DETTIVO_QT_VERSION override what the script reads.
 set -eu
 
 BASE="${DETTIVO_PKG_BASE:-https://pkg.dettivo.dev}"
@@ -32,7 +33,7 @@ for arg in "$@"; do
     case "$arg" in
         --dry-run) dry_run=1 ;;
         --yes | -y) yes=1 ;;
-        -h | --help) sed -n '2,20p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) echo "usage: install.sh [--dry-run] [--yes]; see $DOCS"; exit 0 ;;
         *) echo "install.sh: unknown option $arg (--dry-run, --yes)" >&2; exit 2 ;;
     esac
 done
@@ -47,7 +48,7 @@ field() {
     sed -n "s/^$1=//p" "$OS_RELEASE" | head -n 1 | tr -d "\"'"
 }
 
-# Whether a version a.b is at least c.d.
+# Whether version a.b[.c] is at least c.d.
 at_least() {
     awk -v have="$1" -v want="$2" 'BEGIN { split(have, h, "."); split(want, w, "."); exit !((h[1] + 0 > w[1] + 0) || (h[1] + 0 == w[1] + 0 && h[2] + 0 >= w[2] + 0)) }'
 }
@@ -62,15 +63,16 @@ name="${name:-$id}"
 
 # Dettivo needs Qt 6.8 or newer (ADR 0013). A distribution whose Qt is
 # older is refused for good; one with a new enough Qt but no repository
-# yet is refused until its packages are published.
+# yet is refused until its packages are published. Each family gets its
+# own branch here as its repository arrives.
 case " $id $like " in
-    *" arch "*) ;; # supported: the pacman repository below
+    *" arch "*) ;; # the signed pacman repository below
     *" nixos "*) refuse "$name is not supported by this script; a Nix flake is planned." ;;
     *" ubuntu "*)
-        if at_least "${version:-0}" 25.10; then
+        if at_least "${version:-0}" 25.04; then
             refuse "Dettivo's packages for $name are not published yet; they are planned."
         fi
-        refuse "$name ships a Qt older than 6.8, which Dettivo needs; Ubuntu 25.10 or newer will be supported." ;;
+        refuse "$name ships a Qt older than 6.8, which Dettivo needs." ;;
     *" debian "*)
         if at_least "${version:-0}" 13; then
             refuse "Dettivo's packages for $name are not published yet; they are planned."
@@ -81,73 +83,102 @@ case " $id $like " in
     *) refuse "$name is not supported: Dettivo publishes packages for Arch Linux and distributions built on it." ;;
 esac
 
+need curl "install curl with pacman"
+need gpg "install gnupg with pacman"
+need pacman-conf "this is not an Arch system"
+
+# The Qt the distribution's repositories offer (an Arch derivative can
+# lag behind Arch).
+qt="${DETTIVO_QT_VERSION:-}"
+if [ -z "$qt" ] && command -v pacman >/dev/null 2>&1; then
+    qt="$(LC_ALL=C pacman -Si qt6-base 2>/dev/null | awk '$1 == "Version" { print $3; exit }')"
+fi
+qt="${qt#*:}"
+if [ -n "$qt" ] && ! at_least "${qt%%-*}" 6.8; then
+    refuse "$name offers Qt ${qt%%-*}; Dettivo needs Qt 6.8 or newer."
+fi
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
-need curl "install curl with your package manager"
-need gpg "install gnupg with your package manager"
+key="$work/KEY.gpg"
 say "Fetching the signing key from $BASE/KEY.gpg"
-curl -fsSL --retry 3 -o "$work/KEY.gpg" "$BASE/KEY.gpg" || refuse "$BASE/KEY.gpg did not download."
+curl -fsSL --retry 3 -o "$key" "$BASE/KEY.gpg" || refuse "$BASE/KEY.gpg did not download."
 mkdir -m 700 "$work/gnupg"
-have="$(gpg --homedir "$work/gnupg" --with-colons --show-keys "$work/KEY.gpg" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')"
+listing="$(gpg --homedir "$work/gnupg" --with-colons --show-keys "$key" 2>/dev/null || true)"
+keys="$(printf '%s\n' "$listing" | grep -c '^pub:' || true)"
+have="$(printf '%s\n' "$listing" | awk -F: '$1 == "fpr" { print $10; exit }')"
+[ "$keys" = 1 ] || refuse "$BASE/KEY.gpg holds $keys keys, not just Dettivo's release key. Nothing was changed."
 [ "$have" = "$FINGERPRINT" ] || refuse "the key at $BASE/KEY.gpg is ${have:-not a key}, not Dettivo's release key $FINGERPRINT. Nothing was changed."
 say "The key is Dettivo's release key ($FINGERPRINT)."
 
-# The commands, as root runs them; sudo prefixes them for everyone else.
-sudo_=""
-if [ "$(id -u)" != 0 ]; then
-    sudo_="sudo "
-fi
-key="$work/KEY.gpg"
-commands="${sudo_}pacman-key --add $key
-${sudo_}pacman-key --lsign-key $FINGERPRINT"
-block="[dettivo]
-SigLevel = Required DatabaseRequired
-Server = $BASE/arch/\$arch"
+# The repository as pacman resolves its configuration, includes and all.
+server="$BASE/arch/\$arch"
 configured=0
-if [ -r "$PACMAN_CONF" ] && grep -q '^\[dettivo\]' "$PACMAN_CONF"; then
+if [ -r "$PACMAN_CONF" ] && pacman-conf --config "$PACMAN_CONF" --repo-list 2>/dev/null | grep -qx dettivo; then
+    have_server="$(pacman-conf --config "$PACMAN_CONF" --repo dettivo Server 2>/dev/null | head -n 1)"
+    # The repository's own SigLevel, else the global one it inherits.
+    have_sig="$(pacman-conf --config "$PACMAN_CONF" --repo dettivo SigLevel 2>/dev/null | tr '\n' ' ')"
+    if [ -z "${have_sig% }" ]; then
+        have_sig="$(pacman-conf --config "$PACMAN_CONF" SigLevel 2>/dev/null | tr '\n' ' ')"
+    fi
+    case "$have_server" in
+        "$BASE/arch/$ARCH" | "$server") ;;
+        *) refuse "$PACMAN_CONF already has a [dettivo] repository at ${have_server:-no server}, not $server. Remove that entry, then run this again." ;;
+    esac
+    case " $have_sig " in
+        *" PackageRequired "*) ;;
+        *) refuse "$PACMAN_CONF's [dettivo] repository does not require signed packages (${have_sig:-no SigLevel}); Dettivo's needs SigLevel = Required DatabaseRequired. Fix that entry, then run this again." ;;
+    esac
     configured=1
-else
-    commands="$commands
-printf '\\n[dettivo]\\nSigLevel = Required DatabaseRequired\\nServer = $BASE/arch/\$arch\\n' | ${sudo_}tee -a $PACMAN_CONF >/dev/null"
+fi
+
+prefix=""
+if [ "$(id -u)" != 0 ]; then
+    prefix="sudo "
 fi
 noconfirm=""
 if [ "$yes" = 1 ]; then
     noconfirm=" --noconfirm"
 fi
-commands="$commands
-${sudo_}pacman -Syu --needed${noconfirm} dettivo-bin"
 
 say ""
 if [ "$configured" = 1 ]; then
-    say "$PACMAN_CONF already lists the [dettivo] repository."
+    say "$PACMAN_CONF already lists the signed [dettivo] repository."
 else
     say "This adds the signed [dettivo] repository to $PACMAN_CONF:"
     say ""
-    say "$block"
+    say "[dettivo]"
+    say "SigLevel = Required DatabaseRequired"
+    say "Server = $server"
 fi
 say ""
-say "These commands run:"
-printf '%s\n' "$commands" | sed 's/^/  /' >&2
+say "These commands run as root:"
+say "  ${prefix}pacman-key --add KEY.gpg          # the key checked above"
+say "  ${prefix}pacman-key --lsign-key $FINGERPRINT"
+if [ "$configured" = 0 ]; then
+    say "  ${prefix}tee -a $PACMAN_CONF             # the block above"
+fi
+say "  ${prefix}pacman -Syu --needed${noconfirm} dettivo/dettivo-bin"
 say ""
 
 if [ "$dry_run" = 1 ]; then
     say "Dry run: nothing was changed."
     exit 0
 fi
-[ "$configured" = 1 ] || need pacman "this is not an Arch system"
-if [ -n "$sudo_" ]; then
-    need sudo "run the commands above as root instead"
+if [ -n "$prefix" ]; then
+    need sudo "run this script as root instead"
 fi
-# Input for the commands themselves (sudo's password, pacman's prompts):
-# the terminal when there is one; a piped script's stdin is the script.
+
+# Input for the commands themselves (pacman's prompts): the terminal when
+# there is one, since a piped script's stdin is the script. A subshell,
+# because a failed redirection would end a POSIX shell.
 input=/dev/null
-# A subshell, because a failed redirection would end a POSIX shell.
 if (exec </dev/tty) 2>/dev/null; then
     input=/dev/tty
 fi
 if [ "$yes" = 0 ]; then
     if [ "$input" = /dev/null ]; then
-        say "No terminal to ask on: run the commands above yourself, or run this script again with --yes."
+        say "No terminal to ask on: run this again with --yes, or follow the steps by hand in $DOCS#from-the-signed-repository"
         exit 1
     fi
     printf 'Run them now? [y/N] ' >&2
@@ -158,10 +189,30 @@ if [ "$yes" = 0 ]; then
     esac
 fi
 
-printf '%s\n' "$commands" | while IFS= read -r command; do
-    say "+ $command"
-    sh -c "$command" <"$input" || exit 1
-done || refuse "a command failed; the ones above it ran."
+as_root() {
+    if [ -n "$prefix" ]; then
+        sudo "$@"
+    else
+        "$@"
+    fi
+}
+step() { # step <shown> <command...>
+    say "+ $1"
+    shift
+    "$@" <"$input" || refuse "\"$*\" failed; the steps before it ran."
+}
+step "${prefix}pacman-key --add KEY.gpg" as_root pacman-key --add "$key"
+step "${prefix}pacman-key --lsign-key $FINGERPRINT" as_root pacman-key --lsign-key "$FINGERPRINT"
+if [ "$configured" = 0 ]; then
+    say "+ ${prefix}tee -a $PACMAN_CONF"
+    printf '\n[dettivo]\nSigLevel = Required DatabaseRequired\nServer = %s\n' "$server" |
+        as_root tee -a "$PACMAN_CONF" >/dev/null || refuse "appending to $PACMAN_CONF failed; the key steps before it ran."
+fi
+if [ "$yes" = 1 ]; then
+    step "${prefix}pacman -Syu --needed --noconfirm dettivo/dettivo-bin" as_root pacman -Syu --needed --noconfirm dettivo/dettivo-bin
+else
+    step "${prefix}pacman -Syu --needed dettivo/dettivo-bin" as_root pacman -Syu --needed dettivo/dettivo-bin
+fi
 
 say ""
 say "Dettivo is installed and pacman -Syu keeps it updated. In your session, once:"

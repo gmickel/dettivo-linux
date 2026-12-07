@@ -5,13 +5,14 @@ Hold a key, talk, let go, and the words land in the window you were typing in. T
 ## Install
 
 ```
-curl -fsSL https://pkg.dettivo.dev/install.sh | sh   # adds the signed [dettivo] repository and installs Dettivo
-systemctl --user enable --now dettivod.socket       # the daemon starts on the first request
-dettivo setup omarchy                               # the bindings, the bar plugin and the pill on Omarchy
-dettivo doctor                                      # what is installed, what is missing, which tier this machine is
+# adds the signed [dettivo] repository and installs Dettivo, after one yes
+curl -fsSL https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh | sh
+systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
+dettivo setup omarchy                           # the bindings, the bar plugin and the pill on Omarchy
+dettivo doctor                                  # what is installed, what is missing, which tier this machine is
 ```
 
-The installer checks the repository's signing key, shows each `sudo` command and asks before it runs them; from then on `pacman -Syu` updates Dettivo ([docs/install.md](../install.md#from-the-signed-repository), which also has the steps by hand and the one-off package from the latest [GitHub release](https://github.com/gmickel/dettivo-linux/releases)). [docs/install.md](../install.md) names what lands where and how the daemon finds its engines; on plain Hyprland, Sway or Niri, `dettivo setup <compositor>` writes the binding snippet and prints the one include line ([docs/hotkeys.md](../hotkeys.md)). A machine with a Vulkan driver runs the engines on the GPU; one without runs them on the CPU with the smaller default models, and `dettivo doctor` says which tier you are on ([docs/engines.md](../engines.md)).
+The installer checks the repository's signing key, lists every `sudo` command and asks once before it runs them; from then on `pacman -Syu` updates Dettivo ([docs/install.md](../install.md#from-the-signed-repository), which also has the steps by hand and the one-off package from the latest [GitHub release](https://github.com/gmickel/dettivo-linux/releases)). [docs/install.md](../install.md) names what lands where and how the daemon finds its engines; on plain Hyprland, Sway or Niri, `dettivo setup <compositor>` writes the binding snippet and prints the one include line ([docs/hotkeys.md](../hotkeys.md)). A machine with a Vulkan driver runs the engines on the GPU; one without runs them on the CPU with the smaller default models, and `dettivo doctor` says which tier you are on ([docs/engines.md](../engines.md)).
 
 ## First run
 

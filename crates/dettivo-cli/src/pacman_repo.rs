@@ -1,12 +1,16 @@
 //! The signed pacman repository `dettivo setup omarchy` offers (ADR 0113):
-//! with `[dettivo]` in `/etc/pacman.conf`, `pacman -Syu` updates Dettivo.
-//! The step reports the repository as configured, offers to add it on a
-//! terminal (each `sudo` command shown, nothing run without a yes), and
-//! otherwise names the installer that adds it. Adding it checks the
-//! published key's fingerprint before pacman trusts it; it never runs
-//! `pacman -Syu` itself.
+//! with `[dettivo]` in pacman's configuration, `pacman -Syu` updates
+//! Dettivo. The repository is read as pacman resolves it (`pacman-conf`,
+//! includes and all): an entry that is Dettivo's is reported as
+//! configured, one that points elsewhere or does not require signed
+//! packages as a failure to fix by hand. When there is none, a terminal
+//! is offered the repository (each `sudo` command shown, nothing run
+//! without a yes) and anything else is told about the installer. Adding
+//! it checks that the published key file is the release key alone; it
+//! never runs `pacman -Syu` itself.
 
 use std::io::{BufRead, IsTerminal, Write};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -19,6 +23,9 @@ use crate::omarchy::on_path;
 pub const BASE: &str = "https://pkg.dettivo.dev";
 /// The release key's master fingerprint, as `install.sh` pins it.
 pub const FINGERPRINT: &str = "1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB";
+/// The installer, from the repository rather than the package host.
+pub const INSTALLER: &str =
+    "https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh";
 /// The system pacman configuration.
 const PACMAN_CONF: &str = "/etc/pacman.conf";
 
@@ -27,61 +34,62 @@ pub fn block() -> String {
     format!("[dettivo]\nSigLevel = Required DatabaseRequired\nServer = {BASE}/arch/$arch\n")
 }
 
-/// Whether `conf`, or a file it includes, has a `[dettivo]` section.
-pub fn configured(conf: &Path) -> bool {
-    configured_in(conf, 2)
+/// The `[dettivo]` repository in a pacman configuration.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Repo {
+    /// No such repository.
+    Absent,
+    /// Dettivo's, requiring signed packages.
+    Ours,
+    /// Another server, or no signature requirement: why.
+    Conflicting(String),
 }
 
-fn configured_in(conf: &Path, depth: u8) -> bool {
-    let Ok(text) = std::fs::read_to_string(conf) else {
-        return false;
+/// How `conf` resolves `[dettivo]`, through `pacman-conf`.
+pub fn repo(conf: &Path) -> Repo {
+    let query = |args: &[&str]| -> String {
+        Command::new("pacman-conf")
+            .arg("--config")
+            .arg(conf)
+            .args(args)
+            .stderr(Stdio::null())
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default()
     };
-    text.lines().map(str::trim).any(|line| {
-        if line == "[dettivo]" {
-            return true;
-        }
-        let Some(target) = line
-            .strip_prefix("Include")
-            .map(str::trim_start)
-            .and_then(|rest| rest.strip_prefix('='))
-        else {
-            return false;
-        };
-        depth > 0
-            && included(target.trim())
-                .iter()
-                .any(|path| configured_in(path, depth - 1))
-    })
+    if !query(&["--repo-list"]).lines().any(|l| l == "dettivo") {
+        return Repo::Absent;
+    }
+    let server = query(&["--repo", "dettivo", "Server"]);
+    let server = server.lines().next().unwrap_or("");
+    if !server.starts_with(&format!("{BASE}/arch/")) {
+        return Repo::Conflicting(format!(
+            "[dettivo] points at {}, not {BASE}/arch/$arch",
+            if server.is_empty() {
+                "no server"
+            } else {
+                server
+            }
+        ));
+    }
+    let mut level = query(&["--repo", "dettivo", "SigLevel"]);
+    if level.trim().is_empty() {
+        level = query(&["SigLevel"]);
+    }
+    if !level.lines().any(|l| l.trim() == "PackageRequired") {
+        return Repo::Conflicting(
+            "[dettivo] does not require signed packages; it needs SigLevel = Required DatabaseRequired".into(),
+        );
+    }
+    Repo::Ours
 }
 
-/// The files an `Include` names: one path, or a `*` pattern in its last
-/// component.
-fn included(pattern: &str) -> Vec<PathBuf> {
-    let path = Path::new(pattern);
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let Some((prefix, suffix)) = name.split_once('*') else {
-        return vec![path.to_path_buf()];
-    };
-    let dir = path.parent().unwrap_or(Path::new("/"));
-    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                n.len() >= prefix.len() + suffix.len()
-                    && n.starts_with(prefix)
-                    && n.ends_with(suffix)
-            })
-        })
-        .collect();
-    found.sort();
-    found
-}
-
-/// The master fingerprint in `gpg --with-colons --show-keys` output.
-pub fn fingerprint_of(colons: &str) -> Option<String> {
+/// The master fingerprint in `gpg --with-colons --show-keys` output, when
+/// the output holds exactly one key.
+pub fn sole_fingerprint(colons: &str) -> Option<String> {
+    if colons.lines().filter(|l| l.starts_with("pub:")).count() != 1 {
+        return None;
+    }
     colons
         .lines()
         .find_map(|line| line.strip_prefix("fpr:"))
@@ -90,27 +98,39 @@ pub fn fingerprint_of(colons: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// The `repo` step of `dettivo setup omarchy`.
+/// The read-only state, for `--check` and for a session that cannot ask.
+pub fn status() -> Value {
+    if !on_path("pacman-conf") {
+        return json!({ "state": "skipped", "detail": "pacman-conf is not on PATH; the signed repository is for Arch" });
+    }
+    match repo(Path::new(PACMAN_CONF)) {
+        Repo::Ours => {
+            json!({ "state": "ok", "detail": "the signed [dettivo] repository is configured; pacman -Syu updates Dettivo" })
+        }
+        Repo::Conflicting(why) => {
+            json!({ "state": "failed", "detail": format!("{why}; fix it in {PACMAN_CONF} (docs/install.md)") })
+        }
+        Repo::Absent => json!({ "state": "skipped", "detail": format!(
+            "the signed repository is not configured, so pacman -Syu does not update Dettivo; `curl -fsSL {INSTALLER} | sh` adds it (docs/install.md)"
+        ) }),
+    }
+}
+
+/// The `repo` step of `dettivo setup omarchy`: the state, or the offer on
+/// a terminal when the repository is absent.
 pub fn step(cli: &Cli) -> Value {
-    if !on_path("pacman") {
-        return json!({ "state": "skipped", "detail": "pacman is not on PATH; the signed repository is for Arch" });
-    }
-    if configured(Path::new(PACMAN_CONF)) {
-        return json!({ "state": "ok", "detail": "the signed [dettivo] repository is configured; pacman -Syu updates Dettivo" });
-    }
-    let hint = format!(
-        "the signed repository is not configured, so pacman -Syu does not update Dettivo; `curl -fsSL {BASE}/install.sh | sh` adds it (docs/install.md)"
-    );
+    let state = status();
+    let absent = state["state"] == "skipped" && on_path("pacman-conf");
     let interactive = !cli.json
         && !cli.quiet
         && std::io::stdin().is_terminal()
         && std::io::stderr().is_terminal();
-    if !interactive {
-        return json!({ "state": "skipped", "detail": hint });
+    if !absent || !interactive {
+        return state;
     }
     let sudo = if is_root() { "" } else { "sudo " };
     eprintln!(
-        "\nDettivo has a signed pacman repository, so pacman -Syu updates it. Adding it appends\n\n{}\nto {PACMAN_CONF} and trusts the key {FINGERPRINT} after checking it. It runs:\n  {sudo}pacman-key --add <key>\n  {sudo}pacman-key --lsign-key {FINGERPRINT}\n  {sudo}tee -a {PACMAN_CONF}",
+        "\nDettivo has a signed pacman repository, so pacman -Syu updates it. Adding it appends\n\n{}\nto {PACMAN_CONF} and trusts the key {FINGERPRINT} after checking it. It runs:\n  {sudo}pacman-key --add KEY.gpg\n  {sudo}pacman-key --lsign-key {FINGERPRINT}\n  {sudo}tee -a {PACMAN_CONF}",
         block()
     );
     eprint!("Add it now? [y/N] ");
@@ -118,7 +138,7 @@ pub fn step(cli: &Cli) -> Value {
     let mut answer = String::new();
     let _ = std::io::stdin().lock().read_line(&mut answer);
     if !matches!(answer.trim(), "y" | "Y" | "yes" | "YES") {
-        return json!({ "state": "skipped", "detail": format!("declined; {hint}") });
+        return json!({ "state": "skipped", "detail": format!("declined; {}", state["detail"].as_str().unwrap_or("")) });
     }
     match add(sudo) {
         Ok(()) => {
@@ -135,11 +155,32 @@ fn is_root() -> bool {
         .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
 }
 
-/// Fetches the key, checks its fingerprint, then trusts it and adds the
-/// section with each command printed before it runs.
+/// A fresh directory only this user can enter, under a name no one could
+/// have prepared: creation fails rather than reuse one that exists.
+fn private_dir() -> Result<PathBuf, String> {
+    let base = std::env::temp_dir();
+    for attempt in 0..8u32 {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = base.join(format!(
+            "dettivo-repo-{}-{nanos:x}-{attempt}",
+            std::process::id()
+        ));
+        match std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("{}: {e}", dir.display())),
+        }
+    }
+    Err(format!("no private directory under {}", base.display()))
+}
+
+/// Fetches the key, checks it is the release key alone, then trusts it
+/// and adds the section with each command printed before it runs.
 fn add(sudo: &str) -> Result<(), String> {
-    let work = std::env::temp_dir().join(format!("dettivo-repo-{}", std::process::id()));
-    std::fs::create_dir_all(work.join("gnupg")).map_err(|e| format!("{}: {e}", work.display()))?;
+    let work = private_dir()?;
     let result = add_in(&work, sudo);
     let _ = std::fs::remove_dir_all(&work);
     result
@@ -155,17 +196,23 @@ fn add_in(work: &Path, sudo: &str) -> Result<(), String> {
     if !fetched.is_ok_and(|s| s.success()) {
         return Err(format!("{url} did not download"));
     }
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(work.join("gnupg"))
+        .map_err(|e| format!("{}: {e}", work.display()))?;
     let shown = Command::new("gpg")
         .arg("--homedir")
         .arg(work.join("gnupg"))
         .args(["--with-colons", "--show-keys", &key_arg])
         .output()
         .map_err(|e| format!("gpg: {e}"))?;
-    let have = fingerprint_of(&String::from_utf8_lossy(&shown.stdout));
+    if !shown.status.success() {
+        return Err(format!("gpg could not read {url}; nothing was changed"));
+    }
+    let have = sole_fingerprint(&String::from_utf8_lossy(&shown.stdout));
     if have.as_deref() != Some(FINGERPRINT) {
         return Err(format!(
-            "{url} is {}, not the release key {FINGERPRINT}; nothing was changed",
-            have.unwrap_or_else(|| "not a key".into())
+            "{url} is not the release key {FINGERPRINT} alone; nothing was changed"
         ));
     }
     run(sudo, &["pacman-key", "--add", &key_arg], None)?;
@@ -210,46 +257,59 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_section_is_found_in_the_file_or_an_include() {
+    fn the_repository_is_read_as_pacman_resolves_it() {
+        if !on_path("pacman-conf") {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         let conf = dir.path().join("pacman.conf");
-        std::fs::write(
-            &conf,
-            "[options]\n#[dettivo]\n[core]\nInclude = /etc/pacman.d/mirrorlist\n",
-        )
-        .unwrap();
-        assert!(!configured(&conf), "a commented section is not one");
-        std::fs::write(&conf, format!("[options]\n\n{}", block())).unwrap();
-        assert!(configured(&conf));
+        let write = |text: &str| std::fs::write(&conf, text).unwrap();
+        write("[options]\nArchitecture = x86_64\n#[dettivo]\n");
+        assert_eq!(repo(&conf), Repo::Absent, "a commented section is not one");
+        write(&format!("[options]\nArchitecture = x86_64\n\n{}", block()));
+        assert_eq!(repo(&conf), Repo::Ours);
         let repos = dir.path().join("repos");
         std::fs::create_dir(&repos).unwrap();
         std::fs::write(repos.join("10-dettivo.conf"), block()).unwrap();
-        std::fs::write(
-            &conf,
-            format!("[options]\nInclude = {}/*.conf\n", repos.display()),
-        )
-        .unwrap();
-        assert!(configured(&conf), "a section in an included file counts");
-        std::fs::write(
-            &conf,
-            format!("[options]\nInclude = {}/*.list\n", repos.display()),
-        )
-        .unwrap();
-        assert!(!configured(&conf));
-        assert!(!configured(&dir.path().join("missing.conf")));
+        write(&format!(
+            "[options]\nArchitecture = x86_64\nInclude = {}/*.conf\n",
+            repos.display()
+        ));
+        assert_eq!(repo(&conf), Repo::Ours, "a section in an include counts");
+        write(
+            "[options]\nArchitecture = x86_64\n\n[dettivo]\nServer = https://elsewhere.invalid/arch/$arch\n",
+        );
+        assert!(matches!(repo(&conf), Repo::Conflicting(why) if why.contains("elsewhere.invalid")));
+        write(&format!(
+            "[options]\nArchitecture = x86_64\n\n[dettivo]\nSigLevel = Never\nServer = {BASE}/arch/$arch\n"
+        ));
+        assert!(matches!(repo(&conf), Repo::Conflicting(why) if why.contains("signed packages")));
     }
 
     #[test]
-    fn the_fingerprint_is_the_master_key_s_and_the_block_keeps_pacman_s_arch() {
-        let colons = "pub:-:255:22:082ECD68BFF54DDB:1765065600:::-:::cC:::::ed25519:::0:\n\
-                      fpr:::::::::1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB:\n\
-                      sub:-:255:22:AAAABBBBCCCCDDDD:1765065600:1859673600:::::s:::::ed25519::\n\
-                      fpr:::::::::0000000000000000000000000000AAAABBBBCCCCDDDD:\n";
-        assert_eq!(fingerprint_of(colons).as_deref(), Some(FINGERPRINT));
-        assert_eq!(fingerprint_of("pub:-:255:22:x\n"), None);
+    fn the_key_file_must_hold_the_release_key_alone() {
+        let one = "pub:-:255:22:082ECD68BFF54DDB:1765065600:::-:::cC:::::ed25519:::0:\n\
+                   fpr:::::::::1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB:\n\
+                   sub:-:255:22:AAAABBBBCCCCDDDD:1765065600:1859673600:::::s:::::ed25519::\n\
+                   fpr:::::::::0000000000000000000000000000AAAABBBBCCCCDDDD:\n";
+        assert_eq!(sole_fingerprint(one).as_deref(), Some(FINGERPRINT));
+        let two = format!(
+            "{one}pub:-:255:22:1111222233334444:1765065600:::-:::cC:::::ed25519:::0:\nfpr:::::::::99991111222233334444:\n"
+        );
+        assert_eq!(sole_fingerprint(&two), None);
+        assert_eq!(sole_fingerprint("pub:-:255:22:x\n"), None);
         assert_eq!(
             block(),
             "[dettivo]\nSigLevel = Required DatabaseRequired\nServer = https://pkg.dettivo.dev/arch/$arch\n"
         );
+    }
+
+    #[test]
+    fn a_private_directory_is_new_and_closed_to_others() {
+        let dir = private_dir().unwrap();
+        let mode = std::fs::metadata(&dir).unwrap().permissions();
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(mode.mode() & 0o777, 0o700);
+        std::fs::remove_dir(&dir).unwrap();
     }
 }
