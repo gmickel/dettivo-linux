@@ -26,22 +26,18 @@ It is built for Omarchy and Hyprland first. It lives in the Omarchy bar, follows
 
 ## Install
 
-On Arch Linux, Omarchy and other Arch-based distributions:
+On Arch Linux, Omarchy and other Arch-based distributions (x86_64):
 
 ```bash
-# the pacman package from the latest release
-url="$(curl -s https://api.github.com/repos/gmickel/dettivo-linux/releases/latest | grep -o 'https://[^"]*dettivo-bin-[^"]*x86_64\.pkg\.tar\.zst' | head -1)"
-curl -LO "$url" && curl -LO "$url.sha256"             # the package and its checksum
-sha256sum --check "${url##*/}.sha256"                # the file CI installed and tested
-sudo pacman -U "./${url##*/}"                        # a local file: pacman needs no signature
-systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
-dettivo setup omarchy                           # keys, bar plugin and recording pill on Omarchy
-dettivo doctor                                  # what is installed, what is missing, which tier this machine is
+curl -fsSL https://pkg.dettivo.dev/install.sh | sh   # adds the signed [dettivo] repository and installs Dettivo; asks before each sudo step
+systemctl --user enable --now dettivod.socket       # the daemon starts on the first request
+dettivo setup omarchy                               # keys, bar plugin and recording pill on Omarchy
+dettivo doctor                                      # what is installed, what is missing, which tier this machine is
 ```
 
-Every release on the [Releases page](https://github.com/gmickel/dettivo-linux/releases) carries that package, `dettivo-bin-<version>-1-x86_64.pkg.tar.zst`, with its checksum beside it. It is the same package CI installs and tests in a clean Arch container before the release goes out.
+From then on `pacman -Syu` updates Dettivo with the rest of your system. The installer checks that the repository's key is Dettivo's release key, fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`, shows the commands and asks before it runs them; `--dry-run` only prints them. [docs/install.md](docs/install.md) has the same steps by hand. Every release on the [Releases page](https://github.com/gmickel/dettivo-linux/releases) also carries the package, `dettivo-bin-<version>-1-x86_64.pkg.tar.zst`, with its checksum, for a one-off `pacman -U`. It is the package CI installs and tests in a clean Arch container before the release goes out.
 
-**Why not the AUR yet:** Dettivo belongs on the AUR as `dettivo-bin` and `dettivo`, and the recipes and the publishing job are ready. In September 2026 the AUR paused new account registration while its team deals with a wave of automated sign-ups, so the account that publishes Dettivo can't be created yet. Until registration reopens, pacman won't update Dettivo for you, so install each new release with the same command. Once the AUR packages are up, `yay -S dettivo-bin` takes over and updates arrive with the rest of your system.
+**Why not the AUR yet:** Dettivo belongs on the AUR as `dettivo-bin` and `dettivo`, and the recipes and the publishing job are ready. In September 2026 the AUR paused new account registration while its team deals with a wave of automated sign-ups, so the account that publishes Dettivo can't be created yet. The signed repository above brings updates in the meantime. Packages for Debian, Ubuntu, Fedora and openSUSE and a Nix flake are planned; the installer says so on those systems.
 
 On plain Hyprland, Sway or Niri, run `dettivo setup hyprland` (or `sway`, `niri`) in place of the Omarchy line. It writes the binding snippet and prints the one include line to add. [docs/install.md](docs/install.md) lists every installed file and the optional CUDA engine for speaker detection on NVIDIA.
 

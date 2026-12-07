@@ -1,6 +1,6 @@
 # 0069. Releases ship the pacman package until the AUR account exists
 
-Status: Accepted 2026-09-25, amends 0064 (the AUR job runs only when switched on)
+Status: Accepted 2026-09-25, amends 0064 (the AUR job runs only when switched on); amended by 0113 (the signed pacman repository brings updates)
 
 ## What this gives you
 

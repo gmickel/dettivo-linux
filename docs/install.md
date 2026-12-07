@@ -2,21 +2,39 @@
 
 One command puts Dettivo for Linux on an Omarchy or Arch machine, and one more enables it in your session. Nothing here needs a GPU: the engines run on Vulkan when a device is installed and on the CPU otherwise, and models download on first run ([docs/models.md](models.md)).
 
-## From a GitHub release
+## From the signed repository
+
+```
+curl -fsSL https://pkg.dettivo.dev/install.sh | sh   # adds the signed [dettivo] repository and installs Dettivo
+systemctl --user enable --now dettivod.socket       # the daemon starts on the first request
+dettivo setup omarchy                               # the bindings, the bar plugin and the pill on Omarchy
+dettivo doctor                                      # what is installed, what is missing, which tier this machine is
+```
+
+From then on `pacman -Syu` updates Dettivo; after an update, `systemctl --user restart dettivod` makes the new version answer. The installer reads `/etc/os-release` and runs on Arch Linux and distributions built on it, Omarchy included, on x86_64. It downloads the repository's key, checks that its fingerprint is Dettivo's release key, shows the repository block and every command it will run with `sudo`, and runs them only after you answer yes. `--dry-run` prints them and changes nothing, `--yes` skips the question. It never builds from source. Elsewhere it stops and says why: Debian 12, Ubuntu 24.04 and older ship a Qt older than 6.8, which Dettivo needs; packages for Debian 13, Ubuntu 25.10 and newer, Fedora and openSUSE, and a Nix flake, are planned; aarch64 comes later ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). `dettivo setup omarchy` offers the same repository when it is not configured yet.
+
+The same steps by hand, after checking that `gpg --show-keys KEY.gpg` prints the fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`:
+
+```
+curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
+sudo pacman-key --add KEY.gpg
+sudo pacman-key --lsign-key 1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB
+printf '\n[dettivo]\nSigLevel = Required DatabaseRequired\nServer = https://pkg.dettivo.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu dettivo-bin
+```
+
+## From a GitHub release, once
 
 ```
 url="$(curl -s https://api.github.com/repos/gmickel/dettivo-linux/releases/latest | grep -o 'https://[^"]*dettivo-bin-[^"]*x86_64\.pkg\.tar\.zst' | head -1)"
 curl -LO "$url" && curl -LO "$url.sha256"             # the package and its checksum
 sha256sum --check "${url##*/}.sha256"                # the file CI installed and tested
 sudo pacman -U "./${url##*/}"                        # a local file: pacman needs no signature
-systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
-dettivo setup omarchy                           # the bindings, the bar plugin and the pill on Omarchy
-dettivo doctor                                  # what is installed, what is missing, which tier this machine is
 ```
 
-Every release carries `dettivo-bin-<version>-1-x86_64.pkg.tar.zst` and its `.sha256` beside the tarball. It is the package the rig installed and tested in a clean Arch container before the release went out, and the commands above check it against that checksum before installing it. They install the downloaded file rather than the URL because pacman asks for a detached signature when it fetches a package itself, and the releases publish a checksum instead. pacman does not update a package installed this way, so install each new release with the same commands, then restart the daemon with `systemctl --user restart dettivod` so the new version answers.
+Every release carries `dettivo-bin-<version>-1-x86_64.pkg.tar.zst` and its `.sha256` beside the tarball. It is the package the rig installed and tested in a clean Arch container before the release went out, and the same file the repository serves. pacman does not update a package installed this way; adding the repository later turns the next release into an ordinary upgrade of the same package.
 
-This is the install path until the AUR packages are published. The AUR paused new account registration in September 2026 because of automated sign-ups, so Dettivo's publishing account can't be created until it reopens. The recipes, the key and the release job are ready ([ADR 0069](adr/0069-releases-ship-the-pacman-package-until-the-aur-account-exists.md)).
+The AUR paused new account registration in September 2026 because of automated sign-ups, so Dettivo's publishing account can't be created until it reopens. The recipes, the key and the release job are ready ([ADR 0069](adr/0069-releases-ship-the-pacman-package-until-the-aur-account-exists.md)); `scripts/packaging/aur-status.sh` reports whether registration is open and the names are free.
 
 ## From the AUR (once published)
 

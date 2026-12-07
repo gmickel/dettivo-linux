@@ -56,12 +56,31 @@ To check that every channel carries the latest release:
 ```bash
 gh release view -R gmickel/dettivo-linux --json tagName --jq .tagName       # the release
 gh api repos/gmickel/omarchy-dettivo/tags --jq '.[0].name'                  # the mirror
+curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db | tar -tz | head -1  # the pacman repository
 curl -s 'https://aur.archlinux.org/rpc/v5/info?arg[]=dettivo-bin&arg[]=dettivo' | jq -r '.results[] | "\(.Name) \(.Version)"'
 ```
 
 A channel that lags gets the release again with `gh workflow run distribute.yml -f version=<version>`.
 
-The `aur` job runs only when the repository variable `AUR_PUBLISH` is `true` ([ADR 0069](adr/0069-releases-ship-the-pacman-package-until-the-aur-account-exists.md)). Until the AUR account exists, every release carries the pacman package `dettivo-bin-<version>-<pkgrel>-x86_64.pkg.tar.zst` and its `.sha256`, and the install docs point there. Once the key is registered on the account, `gh variable set AUR_PUBLISH -b true -R gmickel/dettivo-linux` switches the job on.
+The `aur` job runs only when the repository variable `AUR_PUBLISH` is `true` ([ADR 0069](adr/0069-releases-ship-the-pacman-package-until-the-aur-account-exists.md)). Until the AUR account exists, every release carries the pacman package `dettivo-bin-<version>-<pkgrel>-x86_64.pkg.tar.zst` and its `.sha256`, and the signed repository serves the same package. `scripts/packaging/aur-status.sh` reports whether registration is open and whether `dettivo` and `dettivo-bin` are free. Once the key is registered on the account, `gh variable set AUR_PUBLISH -b true -R gmickel/dettivo-linux` switches the job on.
+
+## The signed package repository
+
+`distribute.yml`'s `pacman-repo` job publishes each release to `https://pkg.dettivo.dev/arch/x86_64/`, the Cloudflare R2 bucket `dettivo-packages`, with `install.sh` at the site's root ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). It needs five repository secrets:
+
+| Secret | What |
+|---|---|
+| `GPG_PRIVATE_KEY` | The armoured signing subkey of `Dettivo Release Signing <releases@dettivo.dev>` (export with `gpg --armor --export-secret-subkeys <fingerprint>!`, never the master) |
+| `GPG_PASSPHRASE` | Its passphrase |
+| `R2_ENDPOINT` | The bucket account's S3 endpoint, `https://<account>.r2.cloudflarestorage.com` |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | An R2 API token with write access to `dettivo-packages` only |
+
+The key's master fingerprint is `1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB`. The master key certifies only, stays offline, and is backed up in the password manager. CI holds only the Ed25519 signing subkey, which expires on 2028-12-06. The public key at `https://pkg.dettivo.dev/KEY.gpg` is uploaded by hand and the job never writes it; it refuses to publish if that file is not the release key.
+
+- **First publish.** The repository starts from the current release with `gh workflow run distribute.yml -f version=<current>`. The job takes the release's tested package, so no new release is needed. The plugin mirror job in the same run finds nothing to change.
+- **Rotation**, before the subkey expires (the job refuses to sign with 30 days or fewer left) or after a leak: on the machine holding the master, add a new signing subkey (`gpg --quick-add-key <fingerprint> ed25519 sign 2y`), revoke the old one after a leak, upload the re-exported public key to `KEY.gpg`, and replace `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`. The fingerprint users trusted stays the same, so nobody re-adds the key.
+- **Narrower secrets, optional.** The five secrets are repository-wide. Moving them into a GitHub Environment, for example `pkg-publish`, that only `v*` tags and `main` may use, and adding `environment: pkg-publish` to the `pacman-repo` job, keeps them from any other workflow.
+- **Checking a release by hand.** `curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db.sig -o db.sig && curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db -o db && gpg --verify db.sig db` with the release key imported.
 
 ## The optional deep gate
 
