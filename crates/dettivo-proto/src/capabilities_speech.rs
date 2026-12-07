@@ -94,6 +94,8 @@ impl MeetingCaps {
                 "meetings.analysis.get",
                 "meetings.rename",
                 "meetings.segments",
+                "meetings.dismiss",
+                "meetings.auto.status",
             ]
             .iter()
             .map(|s| s.to_string())

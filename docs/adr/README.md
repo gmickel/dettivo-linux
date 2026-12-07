@@ -114,6 +114,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0106](0106-a-dictation-runs-beside-a-recording-meeting-and-stays-out-of-it.md) | A dictation runs beside a recording meeting on a separate engine, and the meeting's microphone track is silence for its span by default | Accepted 2026-12-07, amends 0046 and 0092 |
 | [0107](0107-custom-speech-models-join-the-catalogue-under-the-checksum-taken-when-added.md) | Custom speech models join the catalogue under the checksum taken when they are added | Accepted 2026-12-07 |
 | [0108](0108-spoken-phrases-teach-and-submit-ease-daily-dictation.md) | A spoken stop phrase and clipboard phrase, a Return after the text in listed apps, and one-step vocabulary teaching ease daily dictation | Accepted 2026-12-07 |
+| [0109](0109-meetings-auto-detect-calls-from-pipewire-and-browser-context.md) | Meetings auto-detect calls from PipeWire microphone streams and browser context, honouring the disclosure gate | Accepted 2026-12-07, amends 0027 |
 
 ## Writing a record
 

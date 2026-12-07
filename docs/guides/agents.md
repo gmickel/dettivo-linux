@@ -65,7 +65,8 @@ dettivo  Talk to the Dettivo daemon
 │  ├─ start --title --language --no-system-audio --acknowledge-disclosure  meetings.start: record the microphone and the default sink's monitor
 │  ├─ stop <id>  meetings.stop: close the takes (answers stopping, then stopped)
 │  ├─ cancel <id>  meetings.cancel: drop the meeting and its takes
-│  ├─ status <id>  meetings.status: the state, the capture facts and the recoverable meetings
+│  ├─ status [id]  meetings.status: the state, capture facts, recoverable meetings and call detection.
+│  ├─ dismiss* <offer-id>  meetings.dismiss: dismiss an active call offer and snooze that call
 │  ├─ list --limit  meetings.list: the newest meetings first
 │  ├─ get <id>  meetings.get: one meeting with its transcript and segments
 │  ├─ segments* <id> --since --follow  The transcript so far as lines: side, span on the meeting clock, text, provisional lines marked ~; --since prints only what is new, --follow streams

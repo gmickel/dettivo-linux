@@ -322,9 +322,9 @@ impl Meetings {
             .start(Self::policy(&loaded), sources, engine, row)
     }
 
-    /// Asks the meeting to stop; answers the stopping snapshot at once.
-    pub fn stop(&self) -> Result<Snapshot, MeetingError> {
-        self.session.stop()
+    /// Stops the active meeting only if its id matches `meeting_id`.
+    pub fn stop_if(&self, meeting_id: &str) -> Result<Option<Snapshot>, MeetingError> {
+        self.session.stop_if(meeting_id)
     }
 
     /// Cancels the meeting and waits for its worker.

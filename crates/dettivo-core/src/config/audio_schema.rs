@@ -3,6 +3,8 @@
 //! (`[meetings.diarization]`, ADR 0035) and the analysis that follows the
 //! finalisation (`[meetings.analysis]`, ADR 0036).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// `[audio]`.
@@ -102,6 +104,8 @@ pub struct Meetings {
     pub analysis: MeetingAnalysis,
     /// `[meetings.diarization]`: the post-meeting speaker pass (ADR 0035).
     pub diarization: Diarization,
+    /// `[meetings.auto]`: automatic call detection and lifecycle (ADR 0107).
+    pub auto: MeetingAuto,
 }
 
 impl Default for Meetings {
@@ -121,6 +125,55 @@ impl Default for Meetings {
             dictation_overlap: DictationOverlap::Exclude,
             analysis: MeetingAnalysis::default(),
             diarization: Diarization::default(),
+            auto: MeetingAuto::default(),
+        }
+    }
+}
+
+/// `[meetings.auto] mode`: how Dettivo responds when a call holds the mic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AutoMode {
+    /// Disabled: never offer or auto-start recordings.
+    Off,
+    /// Publish `meeting.call_detected` so the bar or OSD offers Record / Dismiss.
+    #[default]
+    Offer,
+    /// Start recording automatically once meeting disclosure is acknowledged;
+    /// downgrades to `offer` until disclosure is acknowledged.
+    Auto,
+}
+
+impl AutoMode {
+    /// Wire and config spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Offer => "offer",
+            Self::Auto => "auto",
+        }
+    }
+}
+
+/// `[meetings.auto]`: automatic call detection and lifecycle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MeetingAuto {
+    /// `off`, `offer` (default) or `auto` (requires meeting disclosure).
+    pub mode: AutoMode,
+    /// Seconds a call app must stay off the microphone before an auto-started
+    /// or offer-started meeting stops itself.
+    pub end_grace_seconds: u64,
+    /// Per-app or per-host mode overrides (`{ zoom = "auto", discord = "off" }`).
+    pub apps: BTreeMap<String, AutoMode>,
+}
+
+impl Default for MeetingAuto {
+    fn default() -> Self {
+        Self {
+            mode: AutoMode::Offer,
+            end_grace_seconds: 30,
+            apps: BTreeMap::new(),
         }
     }
 }

@@ -292,8 +292,9 @@ fn drift_is_rejected_with_the_field_named() {
 #[test]
 fn event_snapshots_round_trip_their_typed_payloads() {
     use dettivo_proto::events::{
-        AudioLevelPayload, DictationStatePayload, EngineStatePayload, MeetingSegmentPayload,
-        ModelDownloadPayload, NOTIFY_METHOD, NotifyParams, Topic,
+        AudioLevelPayload, DictationStatePayload, EngineStatePayload, MeetingCallDetectedPayload,
+        MeetingCallEndedPayload, MeetingSegmentPayload, ModelDownloadPayload, NOTIFY_METHOD,
+        NotifyParams, Topic,
     };
     let snapshots = load_where(is_event_snapshot);
     assert!(
@@ -320,6 +321,12 @@ fn event_snapshots_round_trip_their_typed_payloads() {
         let back = match topic {
             Topic::MeetingSegment => serde_json::to_value(
                 serde_json::from_value::<MeetingSegmentPayload>(payload.clone()).unwrap(),
+            ),
+            Topic::MeetingCallDetected => serde_json::to_value(
+                serde_json::from_value::<MeetingCallDetectedPayload>(payload.clone()).unwrap(),
+            ),
+            Topic::MeetingCallEnded => serde_json::to_value(
+                serde_json::from_value::<MeetingCallEndedPayload>(payload.clone()).unwrap(),
             ),
             Topic::AudioLevel => serde_json::to_value(
                 serde_json::from_value::<AudioLevelPayload>(payload.clone()).unwrap(),

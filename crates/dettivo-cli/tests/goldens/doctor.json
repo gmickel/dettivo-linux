@@ -3,14 +3,14 @@
     "renderer": null,
     "renderer_reason": null,
     "running": false,
-    "socket": "/home/user/run/dettivo/app.sock"
+    "socket": "/tmp/dtcGzjlJz/run/dettivo/app.sock"
   },
   "audio": {
     "default_sink": null,
     "default_source": null,
     "devices": [],
     "microphone_ready": {
-      "lock_signal": "compositor",
+      "lock_signal": "logind",
       "reason": null,
       "state": "off"
     },
@@ -21,6 +21,13 @@
     "ipc_mode": "peer",
     "rest_token_required": true
   },
+  "call_detection": {
+    "active": false,
+    "disclosure_acknowledged": false,
+    "effective_mode": "offer",
+    "end_grace_seconds": 30,
+    "mode": "offer"
+  },
   "compositor": {
     "name": "Hyprland",
     "source": "daemon"
@@ -28,7 +35,7 @@
   "config": {
     "errors": [],
     "ok": true,
-    "path": "/home/user/cfg/dettivo/config.toml"
+    "path": "/tmp/dtcGzjlJz/cfg/dettivo/config.toml"
   },
   "daemon": {
     "health": {
@@ -40,7 +47,7 @@
     "reachable": true,
     "version": {
       "api_version": "1.0.0",
-      "app_version": "0.1.0",
+      "app_version": "0.5.1",
       "build": "dev"
     }
   },
@@ -50,15 +57,15 @@
       "binary": "dettivo-engine-diarize",
       "crashes": 0,
       "degraded": false,
-      "directory": "/usr/bin",
+      "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
-      "path": "/usr/bin/dettivo-engine-diarize",
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-diarize",
       "reason": null,
       "running": false,
       "warm": false
     },
-    "model": "diarize/diarization",
+    "model": "diarize/diarization-en",
     "model_readiness": null
   },
   "engines": [
@@ -67,10 +74,10 @@
       "binary": "dettivo-engine-whisper",
       "crashes": 0,
       "degraded": false,
-      "directory": "/usr/bin",
+      "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
-      "path": "/usr/bin/dettivo-engine-whisper",
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-whisper",
       "reason": null,
       "running": false,
       "warm": false
@@ -80,10 +87,10 @@
       "binary": "dettivo-engine-parakeet",
       "crashes": 0,
       "degraded": false,
-      "directory": "/usr/bin",
+      "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
-      "path": "/usr/bin/dettivo-engine-parakeet",
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-parakeet",
       "reason": null,
       "running": false,
       "warm": false
@@ -93,10 +100,10 @@
       "binary": "dettivo-engine-llm",
       "crashes": 0,
       "degraded": false,
-      "directory": "/usr/bin",
+      "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
-      "path": "/usr/bin/dettivo-engine-llm",
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-llm",
       "reason": null,
       "running": false,
       "warm": false
@@ -106,10 +113,23 @@
       "binary": "dettivo-engine-diarize",
       "crashes": 0,
       "degraded": false,
-      "directory": "/usr/bin",
+      "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
-      "path": "/usr/bin/dettivo-engine-diarize",
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-diarize",
+      "reason": null,
+      "running": false,
+      "warm": false
+    },
+    {
+      "backend": null,
+      "binary": "dettivo-engine-nemotron",
+      "crashes": 0,
+      "degraded": false,
+      "directory": "/usr/lib/dettivo/engines",
+      "memory_bytes": null,
+      "model": null,
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-nemotron",
       "reason": null,
       "running": false,
       "warm": false
@@ -126,10 +146,10 @@
   "history": {
     "audio_items": 0,
     "item_count": 0,
-    "last_migration": "0006-speakers",
-    "path": "/home/user/data/dettivo/dettivo.db",
-    "schema_version": 6,
-    "size_bytes": 140088
+    "last_migration": "0008-analysis-queued",
+    "path": "/tmp/dtcGzjlJz/data/dettivo/dettivo.db",
+    "schema_version": 8,
+    "size_bytes": 251328
   },
   "hotkeys": {
     "backend": "none",
@@ -137,7 +157,7 @@
     "error": null,
     "evdev": {
       "available": false,
-      "reason": "cannot open 21 input device(s): reading /dev/input/event* needs the `input` group: run `sudo usermod -aG input $USER` and log in again"
+      "reason": "cannot open 23 input device(s): reading /dev/input/event* needs the `input` group: run `sudo usermod -aG input $USER` and log in again"
     },
     "last_press_at": null,
     "portal": {
@@ -194,7 +214,7 @@
       "loaded": false,
       "memory_bytes": null,
       "model": null,
-      "path": "/usr/bin/dettivo-engine-llm",
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-llm",
       "reason": null,
       "running": false
     },
@@ -224,18 +244,18 @@
       "name": "dettivo-mcp",
       "version": "1.0.0"
     },
-    "tools": 19
+    "tools": 20
   },
   "models": {
     "catalogue_version": 1,
-    "dir": "/home/user/data/dettivo/models",
+    "dir": "/tmp/dtcGzjlJz/data/dettivo/models",
     "providers": [
       {
         "provider": "parakeet",
         "quarantined": 0,
         "ready": 0,
         "selected": null,
-        "total": 2
+        "total": 3
       },
       {
         "provider": "whisper",
@@ -284,7 +304,7 @@
       "git": false,
       "id": "gmickel.dettivo",
       "installed": false,
-      "path": "/home/user/cfg/omarchy/plugins/gmickel.dettivo",
+      "path": "/tmp/dtcGzjlJz/cfg/omarchy/plugins/gmickel.dettivo",
       "state": "failed",
       "version": null
     },
@@ -297,11 +317,11 @@
       "include_line": "dofile(os.getenv(\"HOME\") .. \"/.config/hypr/dettivo.lua\")",
       "main_config": {
         "exists": false,
-        "path": "/home/user/cfg/hypr/hyprland.lua",
+        "path": "/tmp/dtcGzjlJz/cfg/hypr/hyprland.lua",
         "sourced": false
       },
       "snippet": {
-        "path": "/home/user/cfg/hypr/dettivo.lua",
+        "path": "/tmp/dtcGzjlJz/cfg/hypr/dettivo.lua",
         "written": false
       },
       "state": "failed"
@@ -314,7 +334,7 @@
   },
   "osd": {
     "host": "absent",
-    "socket": "/home/user/run/dettivo/osd.sock"
+    "socket": "/tmp/dtcGzjlJz/run/dettivo/osd.sock"
   },
   "platform": {
     "compositor": "Hyprland",
@@ -358,18 +378,18 @@
     "include_line": "source = ~/.config/hypr/dettivo.conf",
     "main_config": {
       "exists": false,
-      "path": "/home/user/cfg/hypr/hyprland.conf",
+      "path": "/tmp/dtcGzjlJz/cfg/hypr/hyprland.conf",
       "sourced": false
     },
     "snippet": {
-      "path": "/home/user/cfg/hypr/dettivo.conf",
+      "path": "/tmp/dtcGzjlJz/cfg/hypr/dettivo.conf",
       "written": false
     }
   },
   "socket": {
     "exists": true,
     "override": false,
-    "path": "/home/user/run/dettivo/dettivo.sock"
+    "path": "/tmp/dtcGzjlJz/run/dettivo/dettivo.sock"
   },
   "tier": {
     "reason": "a Vulkan device is installed; no engine has loaded yet",

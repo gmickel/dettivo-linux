@@ -7,7 +7,7 @@
 //! service then connects a new graph.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -17,11 +17,14 @@ use pipewire as pw;
 use pw::context::ContextRc;
 use pw::core::{CoreRc, PW_ID_CORE};
 use pw::metadata::{Metadata, MetadataListener};
+use pw::node::{Node as PwNode, NodeListener, NodeState};
 use pw::registry::{Listener, RegistryRc};
 use pw::thread_loop::ThreadLoopRc;
 use pw::types::ObjectType;
 
 use crate::CaptureError;
+pub use crate::mic_activity::{ActiveMicApp, MicStream};
+use crate::mic_activity::{active_apps, classify_input_stream, is_monitor_source};
 
 /// What a capture whose PipeWire went away ends with.
 pub const LOST: &str = "PipeWire went away";
@@ -42,6 +45,8 @@ pub struct Node {
     pub is_source: bool,
     /// `Audio/Sink` (its monitor can be captured).
     pub is_sink: bool,
+    /// Monitor source (captures desktop/sink output rather than a microphone).
+    pub is_monitor: bool,
 }
 
 /// Shared state the loop callbacks write and the daemon reads.
@@ -49,6 +54,10 @@ pub struct Node {
 pub struct State {
     /// Nodes by object id.
     pub nodes: BTreeMap<u32, Node>,
+    /// Qualifying external input streams by PipeWire object id.
+    pub mic_streams: BTreeMap<u32, MicStream>,
+    /// Active PipeWire links (`link_id -> (output_node, input_node)`).
+    pub links: BTreeMap<u32, (u32, u32)>,
     /// The node name `default.audio.source` names, when any.
     pub default_source: Option<String>,
     /// The node name `default.audio.sink` names, when any.
@@ -58,12 +67,14 @@ pub struct State {
 /// Who wants to hear about default-source changes.
 type DefaultWatcher = Sender<Option<String>>;
 
-/// Who wants to hear about default-source, default-sink and node removals.
+/// Who wants to hear about default-source, default-sink, node removals and
+/// active microphone streams.
 #[derive(Default)]
 struct Watchers {
     source: Vec<DefaultWatcher>,
     sink: Vec<DefaultWatcher>,
     removed: Vec<Sender<String>>,
+    mic_apps: Vec<Sender<Vec<ActiveMicApp>>>,
 }
 
 /// The live graph.
@@ -77,6 +88,7 @@ pub struct Graph {
     /// True from the connection until PipeWire went away.
     pub(crate) alive: Arc<AtomicBool>,
     _metadata: Rc<RefCell<Option<(Metadata, MetadataListener)>>>,
+    _stream_proxies: Rc<RefCell<HashMap<u32, (PwNode, NodeListener)>>>,
     state: Arc<Mutex<State>>,
     watchers: Arc<Mutex<Watchers>>,
 }
@@ -120,12 +132,18 @@ impl Graph {
         let watchers: Arc<Mutex<Watchers>> = Arc::new(Mutex::new(Watchers::default()));
         let metadata: Rc<RefCell<Option<(Metadata, MetadataListener)>>> =
             Rc::new(RefCell::new(None));
+        let stream_proxies: Rc<RefCell<HashMap<u32, (PwNode, NodeListener)>>> =
+            Rc::new(RefCell::new(HashMap::new()));
 
         let state_add = state.clone();
+        let watchers_add = watchers.clone();
         let state_remove = state.clone();
         let watchers_remove = watchers.clone();
+        let self_pid = std::process::id();
         let registry_for_bind = registry.clone();
         let metadata_slot = metadata.clone();
+        let stream_proxies_add = stream_proxies.clone();
+        let stream_proxies_remove = stream_proxies.clone();
         let state_meta = state.clone();
         let watchers_meta = watchers.clone();
         let listener = registry
@@ -139,29 +157,107 @@ impl Graph {
                         let class = props.get("media.class").unwrap_or("");
                         let is_source = class == "Audio/Source";
                         let is_sink = class == "Audio/Sink";
-                        if !(is_source || is_sink) {
-                            return;
-                        }
-                        let name = props.get("node.name").unwrap_or("").to_string();
-                        let description = props
-                            .get("node.description")
-                            .or_else(|| props.get("node.nick"))
-                            .unwrap_or(&name)
-                            .to_string();
-                        state_add
-                            .lock()
-                            .unwrap_or_else(|p| p.into_inner())
-                            .nodes
-                            .insert(
-                                global.id,
-                                Node {
-                                    id: global.id,
-                                    name,
-                                    description,
-                                    is_source,
-                                    is_sink,
-                                },
+                        if is_source || is_sink {
+                            let name = props.get("node.name").unwrap_or("").to_string();
+                            let description = props
+                                .get("node.description")
+                                .or_else(|| props.get("node.nick"))
+                                .unwrap_or(&name)
+                                .to_string();
+                            let is_monitor = is_monitor_source(
+                                &name,
+                                props.get("device.class"),
+                                props.get("media.role"),
+                                props.get("stream.monitor"),
                             );
+                            state_add
+                                .lock()
+                                .unwrap_or_else(|p| p.into_inner())
+                                .nodes
+                                .insert(
+                                    global.id,
+                                    Node {
+                                        id: global.id,
+                                        name,
+                                        description,
+                                        is_source,
+                                        is_sink,
+                                        is_monitor,
+                                    },
+                                );
+                        } else if let Some(app) = classify_input_stream(
+                            class,
+                            props.get("node.name").unwrap_or(""),
+                            props.get("application.name"),
+                            props.get("application.process.binary"),
+                            props.get("application.process.id"),
+                            props.get("stream.capture.sink"),
+                            self_pid,
+                        ) {
+                            let id = global.id;
+                            state_add
+                                .lock()
+                                .unwrap_or_else(|p| p.into_inner())
+                                .mic_streams
+                                .insert(
+                                    id,
+                                    MicStream {
+                                        app,
+                                        running: false,
+                                    },
+                                );
+                            if let Ok(proxy) = registry_for_bind.bind::<PwNode, _>(global) {
+                                let st = state_add.clone();
+                                let ws = watchers_add.clone();
+                                let nl = proxy
+                                    .add_listener_local()
+                                    .info(move |info| {
+                                        let running = matches!(info.state(), NodeState::Running);
+                                        let snapshot = {
+                                            let mut s =
+                                                st.lock().unwrap_or_else(|p| p.into_inner());
+                                            let Some(entry) = s.mic_streams.get_mut(&id) else {
+                                                return;
+                                            };
+                                            if entry.running == running {
+                                                return;
+                                            }
+                                            entry.running = running;
+                                            active_apps(&s.mic_streams, &s.nodes, &s.links)
+                                        };
+                                        ws.lock()
+                                            .unwrap_or_else(|p| p.into_inner())
+                                            .mic_apps
+                                            .retain(|w| w.send(snapshot.clone()).is_ok());
+                                    })
+                                    .register();
+                                stream_proxies_add.borrow_mut().insert(id, (proxy, nl));
+                            }
+                        }
+                    }
+                    ObjectType::Link => {
+                        let out_n = props
+                            .get("link.output.node")
+                            .and_then(|v| v.parse::<u32>().ok());
+                        let in_n = props
+                            .get("link.input.node")
+                            .and_then(|v| v.parse::<u32>().ok());
+                        if let (Some(o), Some(i)) = (out_n, in_n) {
+                            let snapshot = {
+                                let mut s = state_add.lock().unwrap_or_else(|p| p.into_inner());
+                                s.links.insert(global.id, (o, i));
+                                s.mic_streams
+                                    .contains_key(&i)
+                                    .then(|| active_apps(&s.mic_streams, &s.nodes, &s.links))
+                            };
+                            if let Some(snapshot) = snapshot {
+                                watchers_add
+                                    .lock()
+                                    .unwrap_or_else(|p| p.into_inner())
+                                    .mic_apps
+                                    .retain(|w| w.send(snapshot.clone()).is_ok());
+                            }
+                        }
                     }
                     ObjectType::Metadata => {
                         if props.get("metadata.name") != Some("default") {
@@ -215,14 +311,27 @@ impl Graph {
                 }
             })
             .global_remove(move |id| {
-                let removed = state_remove
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .nodes
-                    .remove(&id);
-                if let Some(node) = removed {
+                stream_proxies_remove.borrow_mut().remove(&id);
+                let (removed_node, mic_snapshot) = {
+                    let mut s = state_remove.lock().unwrap_or_else(|p| p.into_inner());
+                    let node = s.nodes.remove(&id);
+                    let removed_stream = s.mic_streams.remove(&id).is_some();
+                    let removed_link = s
+                        .links
+                        .remove(&id)
+                        .is_some_and(|(_, in_n)| s.mic_streams.contains_key(&in_n));
+                    let mic = (removed_stream || removed_link)
+                        .then(|| active_apps(&s.mic_streams, &s.nodes, &s.links));
+                    (node, mic)
+                };
+                if removed_node.is_some() || mic_snapshot.is_some() {
                     let mut ws = watchers_remove.lock().unwrap_or_else(|p| p.into_inner());
-                    ws.removed.retain(|w| w.send(node.name.clone()).is_ok());
+                    if let Some(node) = removed_node {
+                        ws.removed.retain(|w| w.send(node.name.clone()).is_ok());
+                    }
+                    if let Some(snapshot) = mic_snapshot {
+                        ws.mic_apps.retain(|w| w.send(snapshot.clone()).is_ok());
+                    }
                 }
             })
             .register();
@@ -240,19 +349,28 @@ impl Graph {
             _core_listener: core_listener,
             alive,
             _metadata: metadata,
+            _stream_proxies: stream_proxies,
             state,
             watchers,
         })
     }
 
-    /// A snapshot of the nodes and the default source.
+    /// A snapshot of the nodes, active mic streams, links and defaults.
     pub fn snapshot(&self) -> State {
         let s = self.state.lock().unwrap_or_else(|p| p.into_inner());
         State {
             nodes: s.nodes.clone(),
+            mic_streams: s.mic_streams.clone(),
+            links: s.links.clone(),
             default_source: s.default_source.clone(),
             default_sink: s.default_sink.clone(),
         }
+    }
+
+    /// External applications actively capturing from a microphone.
+    pub fn active_mic_apps(&self) -> Vec<ActiveMicApp> {
+        let s = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        active_apps(&s.mic_streams, &s.nodes, &s.links)
     }
 
     /// The node the default sink resolves to (its monitor is the system
@@ -311,6 +429,17 @@ impl Graph {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .removed
+            .push(tx);
+        rx
+    }
+    /// A channel that receives the updated external mic-app list whenever
+    /// an input stream enters or leaves the PipeWire graph.
+    pub fn watch_mic_apps(&self) -> Receiver<Vec<ActiveMicApp>> {
+        let (tx, rx) = mpsc::channel();
+        self.watchers
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .mic_apps
             .push(tx);
         rx
     }

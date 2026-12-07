@@ -81,11 +81,13 @@ mod tests {
                             description: "first".into(),
                             is_source: true,
                             is_sink: true,
+                            is_monitor: false,
                         },
                     )]
                     .into(),
                     default_source: Some("first".into()),
                     default_sink: Some("first".into()),
+                    ..State::default()
                 },
                 || {
                     subscribed.set(true);

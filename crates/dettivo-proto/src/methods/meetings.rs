@@ -5,6 +5,8 @@
 //! and analysis additions live in `meetings_notes`.
 
 use crate::id::Id;
+use crate::methods::meetings_auto::AutoDetectStatus;
+pub use crate::methods::meetings_auto::DisclosureResult;
 use crate::methods::meetings_notes::{Analysis, AnalysisStatus, NotesSource};
 use crate::runtime::{HistoryStatus, JobStatus, TranscriptRef};
 use serde::{Deserialize, Serialize};
@@ -121,6 +123,9 @@ pub struct StatusResult {
     /// omitted when there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recoverable: Vec<Recoverable>,
+    /// Linux addition: automatic call-detection state and any open offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_detect: Option<AutoDetectStatus>,
 }
 
 /// Linux addition on `meetings.status`: what the capture has written.
@@ -230,20 +235,6 @@ pub struct DeleteResult {
     pub reference: TranscriptRef,
     /// Always true on success.
     pub deleted: bool,
-}
-
-/// `meetings.disclosure.get` and `meetings.disclosure.acknowledge` result
-/// (Linux additions): the recording disclosure and whether it was
-/// acknowledged.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DisclosureResult {
-    /// True once the acknowledgement is recorded in the state file.
-    pub acknowledged: bool,
-    /// ISO 8601 time of the acknowledgement, when any.
-    pub acknowledged_at: Option<String>,
-    /// The disclosure text the user acknowledges (the macOS message).
-    pub message: String,
 }
 
 /// `meetings.list` params.

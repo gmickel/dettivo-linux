@@ -5,9 +5,9 @@
 //! methods with `NOT_IMPLEMENTED` before it knows anything else.
 
 use crate::methods::{
-    audio, automation, config, dictation, hotkeys, insert, llm, meetings, meetings_notes,
-    meetings_segments, polish, speakers, speech, speech_models, speech_vocabulary, system,
-    transcripts, transfer,
+    audio, automation, config, dictation, hotkeys, insert, llm, meetings, meetings_auto,
+    meetings_notes, meetings_segments, polish, speakers, speech, speech_models, speech_vocabulary,
+    system, transcripts, transfer,
 };
 use crate::{events, reserved};
 use serde::de::DeserializeOwned;
@@ -184,6 +184,8 @@ catalog! {
         "meetings.analysis.get" => (meetings_notes::AnalysisGetParams, meetings_notes::AnalysisGetResult), linux: true;
         "meetings.rename" => (meetings_notes::MeetingRenameParams, meetings_notes::MeetingRenameResult), linux: true;
         "meetings.segments" => (meetings_segments::SegmentsParams, meetings_segments::SegmentsResult), linux: true;
+        "meetings.dismiss" => (meetings_auto::DismissParams, meetings_auto::DismissResult), linux: true;
+        "meetings.auto.status" => (NoParams, meetings_auto::AutoDetectStatus), linux: true;
         "transcripts.list" => (transcripts::ListParams, transcripts::ListResult);
         "transcripts.get" => (transcripts::GetParams, transcripts::GetResult);
         "transcripts.latest" => (transcripts::LatestParams, transcripts::LatestResult);

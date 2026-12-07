@@ -140,6 +140,8 @@ constexpr RouteKey kRouteKeys[] = {
     {"meetings", "meetings.analysis.timeout_ms"},
     {"meetings", "meetings.analysis.chunk_chars"},
     {"meetings", "meetings.analysis.provider"},
+    {"meetings", "meetings.auto.mode"},
+    {"meetings", "meetings.auto.end_grace_seconds"},
     {"meetings", "transfer.max_upload_bytes"},
     {"agents", "ipc.auth_mode"},
     {"agents", "ipc.socket"},
@@ -173,6 +175,7 @@ constexpr Excluded kExcluded[] = {
     {"dictation.clipboard_phrase", "a spoken phrase, off when empty; set in the file or with `dettivo config set` (docs/dictation.md)"},
     {"insert.submit_apps", "app ids that get a Return after a dictation, off when empty; set in the file or with `dettivo config set` (docs/insertion.md)"},
     {"insert.submit_delay_ms", "the wait before that Return; set in the file or with `dettivo config set` (docs/insertion.md)"},
+    {"meetings.auto.apps", "per-app call-detection overrides (off, offer, auto); edited in config.toml"},
 };
 // excluded:end
 

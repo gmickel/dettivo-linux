@@ -43,10 +43,16 @@ pub enum MeetingsCmd {
         /// The meeting id.
         id: String,
     },
-    /// meetings.status: the state, the capture facts and the recoverable meetings.
+    /// meetings.status: the state, capture facts, recoverable meetings and call detection.
+    /// Without an id, prints call-detection status and any open offer.
     Status {
-        /// The meeting id.
-        id: String,
+        /// The meeting id (optional: omit to inspect call-detection status).
+        id: Option<String>,
+    },
+    /// meetings.dismiss: dismiss an active call offer and snooze that call.
+    Dismiss {
+        /// The active offer id (`offer_1`, ...).
+        offer_id: String,
     },
     /// meetings.list: the newest meetings first.
     List {
@@ -255,7 +261,9 @@ pub fn run(cli: &Cli, client: &Client, what: &MeetingsCmd) -> Result<(), Failure
         ),
         MeetingsCmd::Stop { id } => ("meetings.stop", json!({"meeting_id": id})),
         MeetingsCmd::Cancel { id } => ("meetings.cancel", json!({"meeting_id": id})),
-        MeetingsCmd::Status { id } => ("meetings.status", json!({"meeting_id": id})),
+        MeetingsCmd::Status { id: Some(id) } => ("meetings.status", json!({"meeting_id": id})),
+        MeetingsCmd::Status { id: None } => ("meetings.auto.status", json!({})),
+        MeetingsCmd::Dismiss { offer_id } => ("meetings.dismiss", json!({"offer_id": offer_id})),
         MeetingsCmd::List { limit } => ("meetings.list", json!({"limit": limit, "cursor": null})),
         MeetingsCmd::Get { id } => ("meetings.get", json!({"meeting_id": id})),
         MeetingsCmd::Search { query, limit } => {
@@ -315,6 +323,19 @@ pub fn run(cli: &Cli, client: &Client, what: &MeetingsCmd) -> Result<(), Failure
                 print!("{}", speaker_lines(&result));
                 return Ok(());
             }
+            "meetings.auto.status" => {
+                print!("{}", auto_status_lines(&result));
+                return Ok(());
+            }
+            "meetings.dismiss" => {
+                let id = result["offer_id"].as_str().unwrap_or("-");
+                if result["dismissed"] == true {
+                    println!("dismissed {id}");
+                } else {
+                    println!("no active offer {id}");
+                }
+                return Ok(());
+            }
             _ => {}
         }
     }
@@ -345,6 +366,36 @@ pub fn speaker_lines(result: &Value) -> String {
             .map(|e| format!(": {e}"))
             .unwrap_or_default()
     ));
+    out
+}
+
+/// Human summary for `meetings.auto.status` (`dettivo meetings status`).
+pub fn auto_status_lines(result: &Value) -> String {
+    let active = if result["active"] == true {
+        "active"
+    } else {
+        "inactive"
+    };
+    let mode = result["mode"].as_str().unwrap_or("off");
+    let effective = result["effective_mode"].as_str().unwrap_or(mode);
+    let mut out = if effective != mode {
+        format!(
+            "call detection: {active}, mode {mode} (effective {effective}, disclosure pending)\n"
+        )
+    } else {
+        format!("call detection: {active}, mode {mode}\n")
+    };
+    if let Some(offer) = result["active_offer"].as_object() {
+        out.push_str(&format!(
+            "active offer: {} ({}, title: {})\n",
+            offer.get("offer_id").and_then(Value::as_str).unwrap_or("-"),
+            offer.get("app_name").and_then(Value::as_str).unwrap_or("-"),
+            offer
+                .get("inferred_title")
+                .and_then(Value::as_str)
+                .unwrap_or("-"),
+        ));
+    }
     out
 }
 

@@ -291,10 +291,30 @@ impl Session {
     /// once; the worker closes the takes, reports `stopped` and
     /// finalises. A second call while stopping answers the same snapshot.
     pub fn stop(&self) -> Result<Snapshot, MeetingError> {
+        self.stop_matching(None)
+    }
+
+    /// Stops the active meeting only when its id equals `meeting_id`, checked
+    /// under the same lock that sets the stop flag. Returns `Ok(None)` when
+    /// no meeting is active or another meeting holds the slot.
+    pub fn stop_if(&self, meeting_id: &str) -> Result<Option<Snapshot>, MeetingError> {
+        match self.stop_matching(Some(meeting_id)) {
+            Ok(s) => Ok(Some(s)),
+            Err(MeetingError::NoSession) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn stop_matching(&self, expected_id: Option<&str>) -> Result<Snapshot, MeetingError> {
         let mut g = self.active.lock().unwrap_or_else(|p| p.into_inner());
         let Some(a) = g.as_mut() else {
             return Err(MeetingError::NoSession);
         };
+        if let Some(id) = expected_id {
+            if a.snapshot.meeting_id != id {
+                return Err(MeetingError::NoSession);
+            }
+        }
         if a.snapshot.state == State::Recording {
             a.snapshot.state = State::Stopping;
             a.snapshot.duration_ms = a.snapshot.started.elapsed().as_millis() as u64;

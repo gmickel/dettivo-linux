@@ -589,6 +589,27 @@
           "section": "meetings"
         },
         {
+          "default": {},
+          "doc": "Per-app or per-host mode overrides (off, offer, auto), for example { zoom = \"auto\", discord = \"off\" }.",
+          "key": "meetings.auto.apps",
+          "kind": "table",
+          "section": "meetings.auto"
+        },
+        {
+          "default": 30,
+          "doc": "Seconds a call app must stay off the microphone before an auto-started or offer-started meeting stops and finalises automatically (1 to 600).",
+          "key": "meetings.auto.end_grace_seconds",
+          "kind": "integer",
+          "section": "meetings.auto"
+        },
+        {
+          "default": "offer",
+          "doc": "Automatic call detection from external PipeWire microphone streams and browser meeting hosts: off, offer (publish meeting.call_detected for Record or Dismiss), or auto (starts recording only once meeting disclosure is acknowledged; otherwise downgrades to offer).",
+          "key": "meetings.auto.mode",
+          "kind": "text",
+          "section": "meetings.auto"
+        },
+        {
           "default": 1200,
           "doc": "A live segment this far behind the newest audio is final; nearer ones stay provisional and the next window may replace them.",
           "key": "meetings.boundary_merge_gap_ms",

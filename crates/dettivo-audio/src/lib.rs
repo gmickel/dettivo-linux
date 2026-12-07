@@ -9,6 +9,7 @@ pub mod capture;
 pub mod decode;
 pub mod graph;
 pub mod level;
+pub mod mic_activity;
 pub mod mock;
 pub mod playback;
 pub mod resample;
