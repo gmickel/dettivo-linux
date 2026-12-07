@@ -45,8 +45,13 @@ pub struct EngineProcess {
 /// The reserved drop-in for a later `dettivo-engines-cuda` package: an
 /// engine here wins over the default install (ADR 0034).
 pub const CUDA_DROP_IN_DIR: &str = "/usr/lib/dettivo/engines-cuda";
-/// Where the package installs the engine binaries.
-pub const SYSTEM_ENGINE_DIR: &str = "/usr/lib/dettivo/engines";
+/// Where the package installs the engine binaries: `/usr/lib/dettivo/engines`,
+/// or `DETTIVO_ENGINE_DIR` when set at build time, as the Nix flake sets it
+/// to its own store path (ADR 0114).
+pub const SYSTEM_ENGINE_DIR: &str = match option_env!("DETTIVO_ENGINE_DIR") {
+    Some(dir) => dir,
+    None => "/usr/lib/dettivo/engines",
+};
 
 /// The directories searched for an engine, in order: `directory` when
 /// set, the CUDA drop-in, the package's engine directory, the directory of
