@@ -4,7 +4,7 @@ Status: Accepted 2026-12-07
 
 ## What this gives you
 
-NixOS users install Dettivo with `nix profile add github:gmickel/dettivo-linux`, or as an input of their system flake. The flake builds the daemon, the CLI, the engines on Vulkan and the Qt apps from the same pinned sources as the release, and installs the same files as the pacman package. A nightly job and every release tag prove that it still builds.
+NixOS users install Dettivo with `nix profile add github:gmickel/dettivo-linux` (with flakes enabled), or as an input of their system flake. The flake builds the daemon, the CLI, the engines on Vulkan and the Qt apps from the same pinned sources as the release, and installs the files the pacman package installs. A nightly job and every release tag prove that it still builds.
 
 ## Situation
 
@@ -33,7 +33,7 @@ The repository root carries `flake.nix` and `flake.lock`, with the package in `n
 - The build sets `DETTIVO_PACKAGE=1`, so the engines carry `$ORIGIN` run paths and no build directory.
 - The Qt apps and the QML module go through CMake with `$out` as the prefix. Their import path and run paths therefore point into the store.
 
-**Parity with the pacman package.** The install ends by running `check-manifest.sh` over a `usr/` view of `$out`. The flake ships exactly the files `packaging/manifest.txt` lists, and a file added to the release but not to the flake fails the Nix build.
+**Parity with the pacman package.** The install ends by running `check-manifest.sh` over a `usr/` view of `$out`. The flake ships the files `packaging/manifest.txt` lists, and a file added to the release but not to the flake fails the Nix build. The check runs before the fixup phase, so the only files beyond the manifest are the hidden `.<app>-wrapped` binaries Qt's wrapper adds for the five Qt apps.
 
 **Finding the engines.** `DETTIVO_ENGINE_DIR`, set at build time, takes the place of `/usr/lib/dettivo/engines` in the daemon's engine search. The flake points it at `$out/lib/dettivo/engines`. No wrapper sits in front of `dettivod` or `dettivo`, so the systemd units and the desktop portal see the real binaries. Only the five Qt apps get Qt's wrapper. The user units' `/usr/bin` paths are rewritten to the store.
 
@@ -51,11 +51,12 @@ It runs on pull requests that touch the flake's inputs, nightly, on release tags
 
 ## Consequences
 
+- **The driver probe.** It still counts any driver file as a Vulkan device, as it does on Arch. On a NixOS machine without a GPU, Mesa's software driver can satisfy it; the engines' own backend report stays the authority.
 - **Build time.** Nothing is cached ahead of the user, so a first install compiles Dettivo on the user's machine: the engines, the workspace and the Qt apps. Nixpkgs' binary cache supplies every dependency. A binary cache for Dettivo itself, such as Cachix, needs an account and its signing key, and is left for a later decision.
 - **Nix's own libraries.** The Nix build runs nixpkgs' Qt, compilers and libraries, not Arch's, so it is a second configuration to keep green. The nightly job catches drift there, and a red Nix job never blocks a pull request or a release.
 - **Bumping sherpa-onnx.** Moving the sherpa-onnx pin also means updating `nix/sources.json` with the archives its CMake pins. The lint catches the crate pins; the offline build catches the CMake ones.
 - **Outside the flake for now:**
-  - a NixOS or home-manager module: the user enables the units with `systemd.packages` and `systemctl --user enable`;
+  - a NixOS or home-manager module: the guide enables the units declaratively with `systemd.packages` and their `wantedBy`;
   - the CUDA diarization engines;
   - `aarch64-linux`;
   - non-NixOS hosts, where the store's Qt and Vulkan loader need host graphics drivers through a tool such as nixGL. On Arch, the signed repository of ADR 0113 is the way.

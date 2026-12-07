@@ -59,10 +59,11 @@ The systemd preset enables `dettivod.socket` and `dettivo-osd.service` for sessi
 ## On NixOS, from the Nix flake
 
 ```
-nix profile add github:gmickel/dettivo-linux   # builds and installs Dettivo for your user
+# builds and installs Dettivo for your user; the flag is only needed while flakes are not enabled
+nix --extra-experimental-features 'nix-command flakes' profile add github:gmickel/dettivo-linux
 ```
 
-Or add it to your system's flake, which also brings the units and the Vulkan drivers:
+Or add it to your system's flake, which also brings and enables the units and installs the Vulkan drivers:
 
 ```nix
 # flake.nix
@@ -71,12 +72,14 @@ inputs.dettivo.url = "github:gmickel/dettivo-linux";
 # configuration.nix, with inputs passed in through specialArgs
 environment.systemPackages = [ inputs.dettivo.packages.x86_64-linux.default ];
 systemd.packages = [ inputs.dettivo.packages.x86_64-linux.default ];
+systemd.user.sockets.dettivod.wantedBy = [ "sockets.target" ];              # the daemon starts on the first request
+systemd.user.services.dettivo-osd.wantedBy = [ "graphical-session.target" ];  # the pill
 hardware.graphics.enable = true;   # the Vulkan driver the engines run on
 ```
 
-Then enable the daemon once with `systemctl --user enable --now dettivod.socket`, and set up the bindings with `dettivo setup hyprland` (or `sway`, `niri`). A `nix profile` install puts the units under `~/.nix-profile/lib/systemd/user`, outside systemd's search path, so `systemctl --user link` each of them before enabling it.
+The two `wantedBy` lines enable the units the way the pacman package's preset does, and they follow each upgrade, so nothing points at an old store path. Set up the bindings with `dettivo setup hyprland` (or `sway`, `niri`). A `nix profile` install puts the units under `~/.nix-profile/lib/systemd/user`, outside systemd's search path; there, start `dettivod` yourself or `systemctl --user link` the units, whose links follow the profile.
 
-The flake builds the daemon, the CLI, the engines on Vulkan and the Qt apps from the same pinned sources as the release. It installs the same files as the pacman package, under its store path instead of `/usr`. Dettivo itself is not in a binary cache yet, so the first install compiles it on your machine, while every dependency comes from the NixOS cache. The engines run on the GPU when `hardware.graphics.enable` provides a Vulkan driver, and on the CPU otherwise. The flake is for NixOS; on another distribution with Nix, the store's Qt and Vulkan loader need the host's graphics drivers through a tool such as nixGL ([ADR 0114](adr/0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md)).
+The flake builds the daemon, the CLI, the engines on Vulkan and the Qt apps from the same pinned sources as the release. It installs the files the pacman package installs, under its store path instead of `/usr`, plus the small wrappers Nix puts in front of the Qt apps. Dettivo itself is not in a binary cache yet, so the first install compiles it on your machine, while every dependency comes from the NixOS cache. The engines use Vulkan when `hardware.graphics.enable` provides a Vulkan driver for your GPU, and run on the CPU when there is none; `dettivo doctor` names the backend each engine loaded. The flake is for NixOS; on another distribution with Nix, the store's Qt and Vulkan loader need the host's graphics drivers through a tool such as nixGL ([ADR 0114](adr/0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md)).
 
 ## Optional NVIDIA diarization
 

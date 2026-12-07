@@ -3,9 +3,10 @@
 # sources alone, with no network inside the build, and that its CLI, engines
 # and libraries start.
 #
-# The build takes most of an hour, so it runs when a pull request touches
-# what the flake builds from (the flake, the pinned downloads, the lock
-# file, the build scripts, the manifest), nightly, and for a release tag,
+# The build compiles every engine and the Qt apps, so it runs when a pull request touches
+# what the flake builds from or installs (the flake, the pinned downloads,
+# the lock file, the build scripts, the units, the plugin, the packaging
+# files and the manifest), nightly, and for a release tag,
 # never on every pull request. A machine with Nix reproduces the job with
 # the two commands on its `run:` lines.
 
@@ -24,7 +25,9 @@ on:
       - crates/*-sys/**
       - third_party/**
       - qt/**/CMakeLists.txt
-      - packaging/manifest.txt
+      - systemd/**
+      - omarchy/**
+      - packaging/**
       - scripts/packaging/check-manifest.sh
       - .github/workflows/nix.yml
   push:
