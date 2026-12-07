@@ -457,3 +457,36 @@ fn allows_auto_start_honors_browser_slug_host_alias_and_downgrade_overrides() {
     );
     assert!(det2.allows_auto_start("teams.microsoft.com", Some("teams.live.com"), &alias_cfg));
 }
+
+#[test]
+fn browser_host_change_replaces_identity_and_resets_trigger_timer() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Auto,
+        ..CallDetectConfig::default()
+    };
+    let t0 = Instant::now();
+    let chrome = |h| [browser_app(5001, "Google Chrome", "chrome", Some(h))];
+    let (meet, docs) = (chrome("meet.google.com"), chrome("docs.example.com"));
+    assert!(det.tick(t0, &meet, None, false, &cfg, true).is_empty());
+    // Switch at t=1s: no stale Meet at t=2s, and still under 20s at t=20s.
+    for dt in [1, 2, 20] {
+        assert!(
+            det.tick(t0 + s(dt), &docs, None, false, &cfg, true)
+                .is_empty(),
+            "unexpected event at t={dt}s"
+        );
+    }
+    // Triggers unknown browser 20s after host switch (t=21s) with new identity.
+    let ev = det.tick(t0 + s(21), &docs, None, false, &cfg, true);
+    assert!(
+        matches!(
+            &ev[..],
+            [CallEvent::AutoStart { app_key, app_name, browser_host, .. }]
+                if app_key == "browser:chrome"
+                    && app_name == "docs.example.com"
+                    && browser_host.as_deref() == Some("docs.example.com")
+        ),
+        "expected AutoStart for docs.example.com at t=21s, got {ev:?}"
+    );
+}

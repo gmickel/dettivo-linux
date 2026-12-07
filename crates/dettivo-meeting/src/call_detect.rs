@@ -353,7 +353,12 @@ impl CallDetector {
             match self.candidates.get_mut(&info.stream) {
                 Some(existing) => {
                     existing.last_seen = now;
-                    if info.trigger < existing.trigger {
+                    let host_changed = existing.browser_host.is_some()
+                        && info.browser_host.is_some()
+                        && existing.browser_host != info.browser_host;
+                    let host_learned =
+                        existing.browser_host.is_none() && info.browser_host.is_some();
+                    if host_changed || host_learned || info.trigger < existing.trigger {
                         existing.app_key = info.app_key;
                         existing.app_name = info.app_name;
                         existing.inferred_title = info.inferred_title;
@@ -362,6 +367,9 @@ impl CallDetector {
                         existing.mode = info.mode;
                         existing.override_keys = info.override_keys;
                         existing.requires_override = info.requires_override;
+                        if host_changed {
+                            existing.first_seen = now;
+                        }
                     } else if existing.browser_host.is_some() && info.browser_host.is_none() {
                         let fb = if existing.requires_override {
                             AutoMode::Off
