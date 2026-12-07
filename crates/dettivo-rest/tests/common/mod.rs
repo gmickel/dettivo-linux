@@ -24,8 +24,7 @@ pub fn daemon_binary() -> PathBuf {
     DAEMON
         .get_or_init(|| {
             let exe = std::env::current_exe().unwrap();
-            let deps = exe.parent().unwrap();
-            let candidate = deps.parent().unwrap().join("dettivod");
+            let candidate = target_profile_dir(&exe).join("dettivod");
             if !candidate.is_file() {
                 let status =
                     Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
@@ -37,6 +36,27 @@ pub fn daemon_binary() -> PathBuf {
             candidate
         })
         .clone()
+}
+
+/// The profile directory (`target/debug`, `target/release`) a test binary
+/// was built for, where cargo puts the workspace's binaries. Cargo has kept
+/// integration test binaries in `<profile>/deps/`, and its newer build-dir
+/// layout keeps them in `<profile>/build/<crate>/<hash>/out/`, so this is
+/// the parent of the nearest `deps` or `build` ancestor; a binary in
+/// neither falls back to its grandparent.
+pub fn target_profile_dir(exe: &Path) -> PathBuf {
+    exe.ancestors()
+        .skip(1)
+        .find(|dir| {
+            matches!(
+                dir.file_name().and_then(|n| n.to_str()),
+                Some("deps" | "build")
+            )
+        })
+        .and_then(Path::parent)
+        .or_else(|| exe.parent().and_then(Path::parent))
+        .unwrap_or_else(|| panic!("{} has no profile directory", exe.display()))
+        .to_path_buf()
 }
 
 /// A private tree for one daemon.
@@ -247,4 +267,46 @@ pub fn link_test_models(models: &Path, data: &Path) {
         std::fs::copy(&manifest, tiny.join("manifest.json")).unwrap();
     }
     std::os::unix::fs::symlink(models.join("fixtures"), tree.join("fixtures")).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::target_profile_dir;
+    use std::path::Path;
+
+    #[test]
+    fn target_profile_dir_finds_the_deps_layout() {
+        let exe = Path::new("/w/target/debug/deps/harness-0123abcd");
+        assert_eq!(target_profile_dir(exe), Path::new("/w/target/debug"));
+    }
+
+    #[test]
+    fn target_profile_dir_finds_the_build_dir_layout() {
+        let exe = Path::new("/w/target/debug/build/dettivo-rest/0123abcd/out/harness-0123abcd");
+        assert_eq!(target_profile_dir(exe), Path::new("/w/target/debug"));
+    }
+
+    #[test]
+    fn target_profile_dir_finds_the_release_profile() {
+        let old = Path::new("/w/target/release/deps/harness-0123abcd");
+        let new = Path::new("/w/target/release/build/dettivo-rest/0123abcd/out/harness-0123abcd");
+        assert_eq!(target_profile_dir(old), Path::new("/w/target/release"));
+        assert_eq!(target_profile_dir(new), Path::new("/w/target/release"));
+    }
+
+    #[test]
+    fn target_profile_dir_takes_the_nearest_match() {
+        // A checkout under a directory named `build` keeps its own profile.
+        let exe = Path::new("/home/u/build/repo/target/debug/deps/harness-0123abcd");
+        assert_eq!(
+            target_profile_dir(exe),
+            Path::new("/home/u/build/repo/target/debug")
+        );
+    }
+
+    #[test]
+    fn target_profile_dir_falls_back_to_the_grandparent() {
+        let exe = Path::new("/opt/tests/bin/harness");
+        assert_eq!(target_profile_dir(exe), Path::new("/opt/tests"));
+    }
 }
