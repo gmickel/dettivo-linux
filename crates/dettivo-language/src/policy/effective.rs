@@ -151,7 +151,7 @@ impl EffectivePolicy {
             .join(",");
         let mut processors: Vec<&str> = self.post_processors.iter().map(|p| p.as_str()).collect();
         processors.sort_unstable();
-        let mut description = format!(
+        let description = format!(
             "{}|{}|{}|{}|{}|{}|{}|off|||{}",
             self.preset.as_str(),
             self.style.as_str(),
@@ -162,10 +162,6 @@ impl EffectivePolicy {
             self.target_app_id.as_deref().unwrap_or(""),
             self.app_class.map(AppClass::as_str).unwrap_or("")
         );
-        if let Some(host) = self.browser_host.as_deref() {
-            description.push('|');
-            description.push_str(host);
-        }
         let digest = Sha256::digest(description.as_bytes());
         digest
             .iter()

@@ -1,42 +1,38 @@
 //! Per-website polish host parsing, glob matching, and built-in site presets.
 
+use url::Url;
+
 use super::AppProfile;
 use crate::polish::{Preset, Style};
 
 /// Extracts a sanitized lowercase host from a full `http`/`https` URL or a
-/// bare host/host+path string. Rejects non-HTTP schemes, strips userinfo,
-/// ports, paths, query strings, and fragments so secrets never enter matching
-/// or logs.
+/// bare host/host+path string using WHATWG URL parsing (matching `dettivo-insert`
+/// on IDNA/punycode, IPv6 brackets, backslashes, userinfo, and query stripping).
 pub fn extract_host(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
     }
-    let after_scheme = if let Some((scheme, rest)) = trimmed.split_once("://") {
-        let scheme = scheme.to_ascii_lowercase();
-        if scheme != "http" && scheme != "https" {
+    let parsed = if trimmed.contains("://") {
+        let u = Url::parse(trimmed).ok()?;
+        if !matches!(u.scheme(), "http" | "https") {
             return None;
         }
-        rest
-    } else if trimmed.contains(':')
-        && !trimmed.starts_with('[')
+        u
+    } else if !trimmed.starts_with('[')
         && trimmed.split_once(':').is_some_and(|(lhs, rhs)| {
             !lhs.contains('.') && !rhs.chars().all(|c| c.is_ascii_digit())
         })
     {
-        // Reject scheme-without-slashes forms such as `about:blank` or `javascript:...`.
+        // Reject scheme-without-slashes forms (`about:blank`, `javascript:...`).
         return None;
     } else {
-        trimmed
+        Url::parse(&format!("http://{trimmed}")).ok()?
     };
-    let authority = after_scheme.split(['/', '?', '#']).next()?;
-    let host_port = authority.rsplit('@').next()?;
-    let host = if let Some(inner) = host_port.strip_prefix('[') {
-        inner.split(']').next()?
-    } else {
-        host_port.split(':').next()?
-    };
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    let host = parsed
+        .host_str()?
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
     if host.is_empty() || host.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return None;
     }
@@ -44,11 +40,37 @@ pub fn extract_host(raw: &str) -> Option<String> {
 }
 
 /// Normalizes a `[polish] sites` key or `polish.sites.set` pattern: accepts
-/// exact hosts (`mail.google.com`) and `*` globs (`outlook.*`, `*.slack.com`),
-/// stripping scheme/path/query if a full URL was supplied.
+/// exact hosts (`mail.google.com`, `[::1]`) and `*` globs (`outlook.*`,
+/// `*.slack.com`), stripping scheme/path/query if a full URL was supplied.
 pub fn normalize_site_pattern(raw: &str) -> Option<String> {
-    let host = extract_host(raw)?;
-    if host.chars().all(|c| c == '*' || c == '.') {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if !trimmed.contains('*') {
+        return extract_host(trimmed);
+    }
+    // Wildcard glob pattern: strip optional http/https scheme, path, query, fragment, userinfo, port.
+    let after_scheme = if let Some((scheme, rest)) = trimmed.split_once("://") {
+        let scheme = scheme.to_ascii_lowercase();
+        if scheme != "http" && scheme != "https" {
+            return None;
+        }
+        rest
+    } else {
+        trimmed
+    };
+    let authority = after_scheme.split(['/', '\\', '?', '#']).next()?;
+    let host_port = authority.rsplit('@').next()?;
+    let host = host_port
+        .split(':')
+        .next()?
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if host.is_empty()
+        || host.chars().all(|c| c == '*' || c == '.')
+        || host.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
         return None;
     }
     Some(host)
@@ -175,7 +197,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extract_host_strips_query_fragment_userinfo_and_port() {
+    fn extract_host_matches_url_crate_on_idna_ipv6_and_backslashes() {
         assert_eq!(
             extract_host("https://user:pw@Mail.Google.com:443/mail/u/0/?token=abc#inbox"),
             Some("mail.google.com".into())
@@ -184,6 +206,17 @@ mod tests {
             extract_host("github.com/gmickel/dettivo-linux?tab=readme"),
             Some("github.com".into())
         );
+        assert_eq!(
+            extract_host(r"https://example.com\@github.com/"),
+            Some("example.com".into())
+        );
+        assert_eq!(
+            extract_host("https://bücher.example/"),
+            Some("xn--bcher-kva.example".into())
+        );
+        let ipv6 = normalize_site_pattern("http://[::1]:3000").unwrap();
+        assert_eq!(ipv6, "[::1]");
+        assert_eq!(normalize_site_pattern(&ipv6).as_deref(), Some("[::1]"));
         assert_eq!(extract_host("chrome://extensions"), None);
         assert_eq!(extract_host("about:blank"), None);
         assert_eq!(extract_host("file:///tmp/a.html"), None);

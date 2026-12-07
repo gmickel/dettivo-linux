@@ -1,6 +1,6 @@
 # 0023. The Polish layers are ported verbatim from macOS and sit behind one provider interface with a trust gate
 
-Status: Accepted 2026-09-04, amended 2026-09-05 (the raw layer's token rule) and 2026-09-06 by 0048 (Polish hides protected tokens; the numeric guard compares numbers), amended 2026-09-06 by 0049 (a redirect is never followed and a preset's model binds the request)
+Status: Accepted 2026-09-04, amended 2026-09-05 (the raw layer's token rule), 2026-09-06 by 0048 (Polish hides protected tokens; the numeric guard compares numbers), 2026-09-06 by 0049 (a redirect is never followed and a preset's model binds the request), and 2026-12-07 (per-website presets via bounded AT-SPI browser URL context)
 
 ## What this gives you
 
@@ -43,3 +43,13 @@ The whole Enhanced pass is bounded by `[llm] timeout_ms` (8000 by default): when
 The cost of verbatim porting is that the canonical-token table in `polish/post.rs` still names macOS paths (`SettingsView.swift`, `Dettivo/Services/Polish/PolishRewriteEngine.swift`). They are harmless on Linux and they keep the goldens honest; a later spec may retire them together with their cases.
 
 `dettivo-session` now depends on `dettivo-language` and `dettivo-core`, and `dettivo-language` on `dettivo-core`: the mode step reads `[polish]` and `[llm]` straight from the schema rather than through a second vocabulary. `tools/xtask/src/edges.rs` records both edges.
+
+## Amendment (2026-12-07): per-website presets via bounded AT-SPI browser URL context
+
+Dictating into browser tabs previously resolved every site to the browser's app id and fell back to `generic`. Policy resolution in `crates/dettivo-language/src/policy/` now checks website rules ahead of app profiles:
+
+1. User `[polish] sites` host or wildcard glob (`mail.google.com`, `outlook.*`, `*.internal.example`) — exact match first, then longest literal glob.
+2. Built-in site mapping (`mail.google.com`/`outlook.*` to `email`, `app.slack.com`/`discord.com` to `chat`, `github.com`/`gitlab.com`/`linear.app` to `code`, `notion.so`/`docs.google.com` to `notes`).
+3. User `[polish] apps`, built-in app mapping, app class, then `[polish] default_preset`.
+
+On Linux, `crates/dettivo-insert/src/probe/browser.rs` exposes a platform-agnostic `BrowserProbe` trait backed by `AtspiBrowserProbe`, which reads only the focused window's visible `Role::DocumentWeb` `DocURL`/`URI` attribute on a detached worker thread with hard budgets (150 ms per D-Bus call, 350 ms total). Credentials, query strings and fragments are stripped immediately; non-browser windows and sessions without an active AT-SPI bus incur zero delay; `system.diagnostics` omits browser URL fields; and neither daemon logs, policy hashes nor history rows record visited URLs or hosts.

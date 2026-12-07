@@ -3,9 +3,10 @@
 //! When the focused window belongs to a web browser, this probe asks the
 //! accessibility bus (`org.a11y.Bus`) for the active `Role::DocumentWeb`
 //! node's URL attribute (`DocURL` / `URI`). It never descends into document
-//! children and never reads page body text or password fields. Every D-Bus
-//! call and the whole walk run under hard timeouts so an unresponsive
-//! browser cannot stall hotkey capture or insertion.
+//! children, never calls `GetAttributes`, and never reads page body text or
+//! password fields. Every D-Bus call and the whole walk run on a detached
+//! worker thread under hard timeouts so an unresponsive browser or stalled
+//! bus teardown can never stall hotkey capture or insertion.
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -150,20 +151,13 @@ fn session_bus_present() -> bool {
         .unwrap_or(false)
 }
 
+/// Runs `fut` on a detached single-threaded Tokio runtime with a strict wall-clock
+/// channel timeout on the caller thread, so neither D-Bus stalls nor runtime
+/// teardown can block hotkey capture past `total`.
 fn run_bounded<F>(total: Duration, fut: F) -> Option<BrowserPage>
 where
     F: Future<Output = Option<BrowserPage>> + Send + 'static,
 {
-    if tokio::runtime::Handle::try_current().is_err() {
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .ok()?;
-        return rt
-            .block_on(async move { tokio::time::timeout(total, fut).await })
-            .ok()
-            .flatten();
-    }
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let _ = std::thread::Builder::new()
         .name("browser-atspi-probe".into())
@@ -193,6 +187,30 @@ where
     tokio::time::timeout(per_call.min(remaining), fut)
         .await
         .ok()
+}
+
+/// Selects the frames belonging to the focused browser window: active frames
+/// or frames whose title matches `window_title`. When there are multiple
+/// windows and none match, returns empty so unfocused windows cannot bleed in.
+fn select_focused_indices(frames: &[(bool, String)], window_title: &str) -> Vec<usize> {
+    let matched: Vec<usize> = frames
+        .iter()
+        .enumerate()
+        .filter(|(_, (active, name))| *active || (!window_title.is_empty() && name == window_title))
+        .map(|(i, _)| i)
+        .collect();
+    if !matched.is_empty() {
+        return matched;
+    }
+    if frames.len() == 1 {
+        vec![0]
+    } else {
+        Vec::new()
+    }
+}
+
+fn is_visible_document(states: atspi::StateSet) -> bool {
+    states.contains(State::Showing) || states.contains(State::Visible)
 }
 
 async fn query_atspi(raw: &RawWindow, per_call: Duration, total: Duration) -> Option<BrowserPage> {
@@ -240,13 +258,25 @@ async fn query_atspi(raw: &RawWindow, per_call: Duration, total: Duration) -> Op
         }
     }
 
+    let require_explicit_match = pid_matches.is_empty() && raw.pid.is_some();
     let candidates = if !pid_matches.is_empty() {
         pid_matches
     } else {
+        // Sandboxed browsers (e.g. Flatpak) can report a namespaced PID; allow
+        // browser-named apps only when a focused/title-matched frame exists.
         name_matches
     };
     for app in candidates {
-        if let Some(page) = find_document_url(&zbus, app, &raw.title, deadline, per_call).await {
+        if let Some(page) = find_document_url(
+            &zbus,
+            app,
+            &raw.title,
+            require_explicit_match,
+            deadline,
+            per_call,
+        )
+        .await
+        {
             return Some(page);
         }
     }
@@ -277,16 +307,19 @@ async fn find_document_url(
     zbus: &zbus::Connection,
     app: AccessibleProxy<'_>,
     window_title: &str,
+    require_explicit_match: bool,
     deadline: Instant,
     per_call: Duration,
 ) -> Option<BrowserPage> {
-    let mut queue: VecDeque<(AccessibleProxy<'_>, usize)> = VecDeque::new();
     let frames = bounded(deadline, per_call, app.get_children())
         .await?
         .ok()?;
-    let mut prioritized = Vec::new();
-    let mut others = Vec::new();
-    for child in frames {
+    let mut nodes = Vec::new();
+    let mut meta = Vec::new();
+    for child in frames.into_iter().take(MAX_NODES) {
+        if Instant::now() >= deadline {
+            return None;
+        }
         let Some(Ok(node)) = bounded(deadline, per_call, child.into_accessible_proxy(zbus)).await
         else {
             continue;
@@ -299,19 +332,29 @@ async fn find_document_url(
             .await
             .and_then(Result::ok)
             .unwrap_or_default();
-        let active =
-            states.contains(State::Active) || (!window_title.is_empty() && name == window_title);
-        if active {
-            prioritized.push(node);
-        } else {
-            others.push(node);
-        }
-    }
-    for node in prioritized.into_iter().chain(others) {
-        queue.push_back((node, 1));
+        meta.push((states.contains(State::Active), name));
+        nodes.push(node);
     }
 
-    let mut fallback: Option<BrowserPage> = None;
+    let selected = if require_explicit_match {
+        meta.iter()
+            .enumerate()
+            .filter(|(_, (active, name))| {
+                *active || (!window_title.is_empty() && name == window_title)
+            })
+            .map(|(i, _)| i)
+            .collect()
+    } else {
+        select_focused_indices(&meta, window_title)
+    };
+
+    let mut queue: VecDeque<(AccessibleProxy<'_>, usize)> = VecDeque::new();
+    for (idx, node) in nodes.into_iter().enumerate() {
+        if selected.contains(&idx) {
+            queue.push_back((node, 1));
+        }
+    }
+
     let mut visited = 0usize;
     while let Some((node, depth)) = queue.pop_front() {
         if visited >= MAX_NODES || Instant::now() >= deadline {
@@ -322,26 +365,25 @@ async fn find_document_url(
             continue;
         };
         if role == Role::DocumentWeb {
+            // Check visibility before reading any URL so hidden background tabs
+            // are never queried or returned. Never descend into DOM children.
             let states = bounded(deadline, per_call, node.get_state())
                 .await
                 .and_then(Result::ok)
                 .unwrap_or_default();
-            if let Some(page) = read_document_url(zbus, &node, deadline, per_call).await {
-                if states.contains(State::Showing) || states.contains(State::Visible) {
+            if is_visible_document(states) {
+                if let Some(page) = read_document_url(zbus, &node, deadline, per_call).await {
                     return Some(page);
                 }
-                if fallback.is_none() {
-                    fallback = Some(page);
-                }
             }
-            // Never descend into document children (no page body or inputs).
             continue;
         }
-        if depth >= MAX_DEPTH {
+        if depth >= MAX_DEPTH || visited + queue.len() >= MAX_NODES {
             continue;
         }
         if let Some(Ok(children)) = bounded(deadline, per_call, node.get_children()).await {
-            for child in children {
+            let budget = MAX_NODES.saturating_sub(visited + queue.len());
+            for child in children.into_iter().take(budget) {
                 if Instant::now() >= deadline {
                     break;
                 }
@@ -353,7 +395,7 @@ async fn find_document_url(
             }
         }
     }
-    fallback
+    None
 }
 
 async fn read_document_url(
@@ -384,95 +426,9 @@ async fn read_document_url(
             }
         }
     }
-    if let Some(Ok(attrs)) = bounded(deadline, per_call, doc.get_attributes()).await {
-        for key in ["DocURL", "URI", "url"] {
-            if let Some(raw) = attrs.get(key) {
-                if let Some(page) = sanitize_browser_url(raw) {
-                    return Some(page);
-                }
-            }
-        }
-    }
     None
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sanitize_strips_query_fragment_and_userinfo_and_rejects_non_http() {
-        let page = sanitize_browser_url(
-            "https://alice:secret@Mail.Google.COM:443/mail/u/0/?authuser=1&token=xyz#inbox",
-        )
-        .unwrap();
-        assert_eq!(page.host, "mail.google.com");
-        assert_eq!(page.url, "https://mail.google.com/mail/u/0/");
-        assert!(!page.url.contains("secret"));
-        assert!(!page.url.contains("token"));
-        assert!(!page.url.contains("inbox"));
-
-        assert!(sanitize_browser_url("chrome://settings").is_none());
-        assert!(sanitize_browser_url("about:blank").is_none());
-        assert!(sanitize_browser_url("file:///etc/passwd").is_none());
-        assert!(sanitize_browser_url("javascript:alert(1)").is_none());
-        assert!(sanitize_browser_url("not a url").is_none());
-    }
-
-    #[test]
-    fn browser_app_matching_covers_browsers_without_false_positives() {
-        for app in [
-            "chromium",
-            "google-chrome",
-            "brave-browser",
-            "firefox",
-            "org.mozilla.firefox",
-            "app.zen_browser.zen",
-            "vivaldi-stable",
-            "microsoft-edge",
-            "librewolf",
-            "org.gnome.Epiphany",
-        ] {
-            assert!(is_browser_app(app), "{app} should be recognized");
-        }
-        for app in [
-            "",
-            "foot",
-            "org.gnome.TextEditor",
-            "Code",
-            "Slack",
-            "obsidian",
-            "org.mozilla.Thunderbird",
-        ] {
-            assert!(!is_browser_app(app), "{app} should not be a browser");
-        }
-    }
-
-    #[test]
-    fn non_browser_windows_return_none_immediately() {
-        let probe = AtspiBrowserProbe::default();
-        let raw = RawWindow {
-            app_id: "org.gnome.TextEditor".into(),
-            pid: Some(4141),
-            ..RawWindow::default()
-        };
-        let started = Instant::now();
-        assert_eq!(probe.active_page(&raw), None);
-        assert!(started.elapsed() < Duration::from_millis(20));
-    }
-
-    #[test]
-    fn slow_probe_fails_open_within_the_hard_timeout() {
-        let started = Instant::now();
-        let page = run_bounded(Duration::from_millis(40), async {
-            tokio::time::sleep(Duration::from_millis(400)).await;
-            sanitize_browser_url("https://mail.google.com/mail")
-        });
-        assert_eq!(page, None);
-        assert!(
-            started.elapsed() < Duration::from_millis(200),
-            "elapsed {:?}",
-            started.elapsed()
-        );
-    }
-}
+#[path = "browser_tests.rs"]
+mod tests;

@@ -123,8 +123,24 @@ pub fn undo(daemon: &Daemon) -> Result<Value, JsonRpcError> {
 
 /// `insert.target`.
 pub fn target(daemon: &Daemon) -> Result<Value, JsonRpcError> {
+    target_with_browser(daemon, true)
+}
+
+/// `insert.target` for `system.diagnostics`: omits browser host and URL so
+/// shareable doctor reports never disclose visited page paths.
+pub fn target_for_diagnostics(daemon: &Daemon) -> Result<Value, JsonRpcError> {
+    target_with_browser(daemon, false)
+}
+
+fn target_with_browser(daemon: &Daemon, with_browser: bool) -> Result<Value, JsonRpcError> {
     let settings = daemon.insert_settings();
-    let mut result = blocking(|| daemon.insert.target(&settings));
+    let mut result = blocking(|| {
+        if with_browser {
+            daemon.insert.target(&settings)
+        } else {
+            daemon.insert.target_without_browser(&settings)
+        }
+    });
     if let Some(target) = result.target.as_mut() {
         let loaded = daemon.config();
         let rules = dettivo_language::policy::RulesConfig::from_config(&loaded.config.polish);

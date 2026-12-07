@@ -263,6 +263,9 @@ pub fn sites_set(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcE
     let key = site.clone();
     edit_values(daemon, |text, current| {
         let mut sites = current.polish.sites;
+        // Remove any prior alias key (e.g. trailing dot) that normalizes to the same host.
+        sites
+            .retain(|k, _| k == &key || normalize_site_pattern(k).as_deref() != Some(key.as_str()));
         let entry = sites.entry(key).or_insert(AppEntry {
             preset,
             style: None,
@@ -270,6 +273,7 @@ pub fn sites_set(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcE
             custom_preset: None,
         });
         entry.preset = preset;
+        entry.custom_preset = None;
         let value = serde_json::to_value(&sites).map_err(|e| {
             JsonRpcError::new(AppCode::InternalError, e.to_string(), ErrorDetails::empty())
         })?;
