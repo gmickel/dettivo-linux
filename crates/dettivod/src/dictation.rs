@@ -316,7 +316,6 @@ impl Dictation {
         if let Some(joins) = &self.joins {
             joins.take_started(started.started);
         }
-        self.submits.take_started(&started.job_id);
         Ok(started)
     }
 

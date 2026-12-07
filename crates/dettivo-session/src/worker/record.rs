@@ -110,8 +110,9 @@ impl Worker {
         let mut watch_fed = 0;
         loop {
             if self.cancel.load(Ordering::Relaxed) {
-                // The capture stops before a running round is waited for.
-                if rounds.is_some() {
+                // The capture stops before a running round or stop-phrase
+                // decode is waited for.
+                if rounds.is_some() || watch.is_some() {
                     src.stop();
                 }
                 return Ok(Recorded {

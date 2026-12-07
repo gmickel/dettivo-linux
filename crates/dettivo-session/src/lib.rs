@@ -360,6 +360,17 @@ pub trait Inserter: Send + Sync {
     /// Inserts `text` into `target` (the window captured at start; `None`
     /// means no guard), reporting the contract-shaped result.
     fn insert(&self, text: &str, target: Option<&SessionTarget>) -> InsertionResult;
+
+    /// Inserts `text` for the take `job_id`. Defaults to [`Self::insert`].
+    fn insert_for_job(
+        &self,
+        job_id: &str,
+        text: &str,
+        target: Option<&SessionTarget>,
+    ) -> InsertionResult {
+        let _ = job_id;
+        self.insert(text, target)
+    }
 }
 
 /// Keeps a finished transcript: the history store writes the item and

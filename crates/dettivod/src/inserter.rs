@@ -151,8 +151,13 @@ pub fn annotate(mut result: InsertionResult, target: Option<&SessionTarget>) -> 
     result
 }
 
-impl Inserter for ChainInserter {
-    fn insert(&self, text: &str, target: Option<&SessionTarget>) -> InsertionResult {
+impl ChainInserter {
+    fn insert_with_job(
+        &self,
+        job_id: &str,
+        text: &str,
+        target: Option<&SessionTarget>,
+    ) -> InsertionResult {
         let (settings, join, phrase, submit) = {
             let loaded = self.config.read().unwrap_or_else(|p| p.into_inner());
             let c = &loaded.config;
@@ -194,6 +199,10 @@ impl Inserter for ChainInserter {
             },
             allow_self_target: app_window && self.self_target.armed(),
         };
+        // Arm before `service.insert` so a cancel arriving while paste
+        // restores the clipboard still drops this take's Return.
+        let submit_target = submit_window(target, &submit.0);
+        let mut submit_ticket = submit_target.as_ref().map(|_| self.submits.arm(job_id));
         let result = match self.service.insert(&settings, &request) {
             Ok(result) => annotate(result, target),
             Err(message) => {
@@ -204,12 +213,28 @@ impl Inserter for ChainInserter {
         let typed = result.outcome == InsertionOutcome::Inserted;
         self.joins
             .delivered(place.filter(|_| typed), &text, landed(&result, &settings));
-        if let Some(window) = submit_window(target, &submit.0).filter(|_| typed) {
+        if typed
+            && let (Some(window), Some(ticket)) = (submit_target, submit_ticket.take())
+        {
             let delay = std::time::Duration::from_millis(submit.1);
-            self.submits
-                .schedule(self.service.clone(), settings, window, delay);
+            ticket.schedule(self.service.clone(), settings, window, delay);
         }
         result
+    }
+}
+
+impl Inserter for ChainInserter {
+    fn insert(&self, text: &str, target: Option<&SessionTarget>) -> InsertionResult {
+        self.insert_with_job("", text, target)
+    }
+
+    fn insert_for_job(
+        &self,
+        job_id: &str,
+        text: &str,
+        target: Option<&SessionTarget>,
+    ) -> InsertionResult {
+        self.insert_with_job(job_id, text, target)
     }
 }
 

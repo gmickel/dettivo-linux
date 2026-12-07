@@ -70,40 +70,47 @@ pub struct Window {
 /// The Return waiting to be sent, one at a time.
 #[derive(Default)]
 pub struct Submits {
-    /// The id of the Return waiting and the take it follows; `None` once
-    /// sent or dropped.
+    /// The id of the Return waiting (or armed while its take is being
+    /// inserted) and the take it follows; `None` once sent or dropped.
     pending: Mutex<Option<(u64, String)>>,
     wake: Condvar,
     next: AtomicU64,
-    /// The take that started last: the one an insertion belongs to, since
-    /// one take runs at a time.
-    current: Mutex<String>,
 }
 
-impl Submits {
-    /// Notes the take `job_id` started, so its Return carries its job.
-    pub fn take_started(&self, job_id: &str) {
-        *self.current.lock().unwrap_or_else(|p| p.into_inner()) = job_id.to_string();
-    }
+/// A Return armed before insertion starts, so a cancel during paste-restore
+/// drops it before the Return thread is ever spawned. Dropping without
+/// calling [`schedule`](Self::schedule) disarms it automatically.
+pub struct PendingSubmit {
+    submits: Arc<Submits>,
+    id: u64,
+    committed: bool,
+}
 
-    /// Presses Return in `window` after `delay`, unless [`cancel`]
-    /// (Self::cancel) comes first. A later schedule replaces one waiting.
+impl PendingSubmit {
+    /// Presses Return in `window` after `delay` if this armed Return was not
+    /// cancelled or replaced while the text was being inserted.
     pub fn schedule(
-        self: &Arc<Self>,
+        mut self,
         service: Arc<Service>,
         settings: Settings,
         window: Window,
         delay: Duration,
     ) {
-        let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let job = self
-            .current
+        self.committed = true;
+        let still_armed = self
+            .submits
+            .pending
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .clone();
-        *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = Some((id, job));
-        self.wake.notify_all();
-        let me = self.clone();
+            .as_ref()
+            .map(|(i, _)| *i)
+            == Some(self.id);
+        if !still_armed {
+            tracing::info!("submit dropped during insertion before its Return");
+            return;
+        }
+        let me = self.submits.clone();
+        let id = self.id;
         let spawned = std::thread::Builder::new()
             .name("dictation-submit".into())
             .spawn(move || {
@@ -123,7 +130,55 @@ impl Submits {
             });
         if let Err(e) = spawned {
             tracing::warn!(error = %e, "submit thread did not start");
+            self.submits.disarm(id);
         }
+    }
+}
+
+impl Drop for PendingSubmit {
+    fn drop(&mut self) {
+        if !self.committed {
+            self.submits.disarm(self.id);
+        }
+    }
+}
+
+impl Submits {
+    /// Reserves the pending slot for `job_id` before insertion begins, so a
+    /// cancel during delivery (including clipboard paste restore) drops the
+    /// Return before it is scheduled.
+    pub fn arm(self: &Arc<Self>, job_id: &str) -> PendingSubmit {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        *self.pending.lock().unwrap_or_else(|p| p.into_inner()) = Some((id, job_id.to_string()));
+        self.wake.notify_all();
+        PendingSubmit {
+            submits: self.clone(),
+            id,
+            committed: false,
+        }
+    }
+
+    fn disarm(&self, id: u64) {
+        let mut g = self.pending.lock().unwrap_or_else(|p| p.into_inner());
+        if g.as_ref().map(|(i, _)| *i) == Some(id) {
+            *g = None;
+            drop(g);
+            self.wake.notify_all();
+        }
+    }
+
+    /// Presses Return in `window` after `delay`, unless [`cancel`]
+    /// (Self::cancel) comes first. A later schedule replaces one waiting.
+    #[cfg(test)]
+    pub fn schedule(
+        self: &Arc<Self>,
+        job_id: &str,
+        service: Arc<Service>,
+        settings: Settings,
+        window: Window,
+        delay: Duration,
+    ) {
+        self.arm(job_id).schedule(service, settings, window, delay);
     }
 
     /// Waits until `deadline` while the Return `id` is still the one
@@ -243,9 +298,9 @@ mod tests {
     fn the_return_follows_the_delay_unless_cancelled() {
         let (service, file, _dir) = mock_service();
         let submits = Arc::new(Submits::default());
-        submits.take_started("job_dict_1");
         let w = window(&service);
         submits.schedule(
+            "job_dict_1",
             service.clone(),
             Settings::default(),
             w.clone(),
@@ -260,9 +315,13 @@ mod tests {
 
         let (service, file, _dir) = mock_service();
         let submits = Arc::new(Submits::default());
-        submits.take_started("job_dict_2");
-        submits.schedule(service, Settings::default(), w, Duration::from_millis(300));
-        submits.take_started("job_dict_3");
+        submits.schedule(
+            "job_dict_2",
+            service,
+            Settings::default(),
+            w,
+            Duration::from_millis(300),
+        );
         assert_eq!(
             submits.cancel(Some("job_dict_3")),
             None,
@@ -275,5 +334,32 @@ mod tests {
         assert_eq!(submits.cancel(None), None);
         std::thread::sleep(Duration::from_millis(500));
         assert!(!file.exists(), "a cancelled Return is never sent");
+    }
+
+    #[test]
+    fn cancel_during_insertion_or_dropped_ticket_prevents_return() {
+        let (service, file, _dir) = mock_service();
+        let submits = Arc::new(Submits::default());
+        let w = window(&service);
+
+        // Armed before service.insert; cancelled while paste restore sleeps.
+        let ticket = submits.arm("job_dict_10");
+        assert_eq!(
+            submits.cancel(Some("job_dict_10")).as_deref(),
+            Some("job_dict_10")
+        );
+        ticket.schedule(
+            service.clone(),
+            Settings::default(),
+            w.clone(),
+            Duration::from_millis(10),
+        );
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(!file.exists(), "cancel during insertion must suppress Return");
+
+        // Dropped without scheduling (e.g. insertion refused / clipboard fallback).
+        let ticket = submits.arm("job_dict_11");
+        drop(ticket);
+        assert_eq!(submits.cancel(None), None, "dropping disarms pending submit");
     }
 }

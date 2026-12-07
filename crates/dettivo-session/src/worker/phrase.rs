@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dettivo_speech::SttEngine;
 use dettivo_speech::gate::{SAMPLE_RATE, loudest_window_dbfs, pad_for_engine};
@@ -24,6 +24,10 @@ use super::held::Request;
 pub(crate) const PAUSE: Duration = Duration::from_millis(400);
 /// How much of the take's end a decode hears.
 pub(crate) const SPAN: Duration = Duration::from_secs(4);
+/// Delay before retrying a pause decode that failed with an engine error.
+const RETRY_BACKOFF: Duration = Duration::from_millis(200);
+/// Maximum decode attempts for a single pause when the engine keeps failing.
+const MAX_PAUSE_ATTEMPTS: u8 = 3;
 /// A window this far under the take's loudest counts as quiet.
 const BELOW_LOUDEST_DB: f32 = 25.0;
 /// The level window, 30 ms as the gate's.
@@ -44,6 +48,9 @@ pub(crate) struct Pauses {
     voice_end: usize,
     /// The voice end the last decode covered.
     decoded: usize,
+    /// The `decoded` watermark before the last [`due`](Self::due), so a failed
+    /// decode can be retried for the same pause.
+    prev_decoded: usize,
 }
 
 impl Pauses {
@@ -54,6 +61,7 @@ impl Pauses {
             judged: 0,
             voice_end: 0,
             decoded: 0,
+            prev_decoded: 0,
         }
     }
 
@@ -63,10 +71,21 @@ impl Pauses {
         self.judge(take);
         let paused = self.judged.saturating_sub(self.voice_end) >= samples(PAUSE);
         if self.voice_end > self.decoded && paused {
+            self.prev_decoded = self.decoded;
             self.decoded = self.voice_end;
             return true;
         }
         false
+    }
+
+    /// Restores the pre-decode watermark so a failed check on this pause can
+    /// be retried after a brief backoff.
+    pub(crate) fn retry(&mut self) {
+        self.decoded = self.prev_decoded;
+    }
+
+    pub(crate) fn voice_end(&self) -> usize {
+        self.voice_end
     }
 
     /// Judges the new windows of `take`; `true` when speech came after the
@@ -122,6 +141,9 @@ impl StopWatch {
             .spawn(move || {
                 let mut pcm: Vec<i16> = Vec::new();
                 let mut pauses = Pauses::new(silence_dbfs);
+                let mut retry_after: Option<Instant> = None;
+                let mut failed_voice_end: usize = 0;
+                let mut failed_attempts: u8 = 0;
                 loop {
                     match rx.recv_timeout(Duration::from_millis(50)) {
                         Ok(chunk) => pcm.extend_from_slice(&chunk),
@@ -134,11 +156,16 @@ impl StopWatch {
                     if stop.load(Ordering::Relaxed) {
                         break;
                     }
+                    if retry_after.is_some_and(|until| Instant::now() < until) {
+                        continue;
+                    }
+                    retry_after = None;
                     // A pause while the key is held is skipped, not kept
                     // for a lock that comes later.
                     if !pauses.due(&pcm) || !hands_free.load(Ordering::Relaxed) {
                         continue;
                     }
+                    let pause_end = pauses.voice_end();
                     let (from, at) = (pcm.len().saturating_sub(samples(SPAN)), pcm.len());
                     let clip = pad_for_engine(pcm[from..].to_vec(), parakeet, SAMPLE_RATE);
                     let heard = engine.recognize(request(clip), Duration::from_secs(30));
@@ -150,6 +177,7 @@ impl StopWatch {
                     let resumed = pauses.spoke_after(&pcm, at);
                     match heard {
                         Ok(r) if resumed => {
+                            failed_attempts = 0;
                             tracing::debug!(
                                 matched = dettivo_language::phrase::ends_with(&r.text, &phrase),
                                 "stop phrase check outrun by new speech"
@@ -160,8 +188,23 @@ impl StopWatch {
                             found.store(true, Ordering::Relaxed);
                             break;
                         }
-                        Ok(_) => {}
-                        Err(e) => tracing::debug!(error = %e, "stop phrase decode failed"),
+                        Ok(_) => {
+                            failed_attempts = 0;
+                        }
+                        Err(e) => {
+                            tracing::debug!(error = %e, "stop phrase decode failed");
+                            if !resumed && !stop.load(Ordering::Relaxed) {
+                                if failed_voice_end != pause_end {
+                                    failed_voice_end = pause_end;
+                                    failed_attempts = 0;
+                                }
+                                failed_attempts = failed_attempts.saturating_add(1);
+                                if failed_attempts < MAX_PAUSE_ATTEMPTS {
+                                    pauses.retry();
+                                    retry_after = Some(Instant::now() + RETRY_BACKOFF);
+                                }
+                            }
+                        }
                     }
                 }
             })
@@ -265,5 +308,67 @@ mod tests {
     fn silence_alone_never_asks() {
         let mut p = Pauses::new(-50.0);
         assert!(!p.due(&hum(3_000, 0)));
+    }
+
+    #[test]
+    fn a_failed_stop_phrase_decode_retries_the_same_pause() {
+        use std::sync::atomic::AtomicUsize;
+        use dettivo_speech::{EngineError, RecognizeRequest, RecognizeResult};
+
+        struct FlakyEngine(AtomicUsize);
+        impl SttEngine for FlakyEngine {
+            fn provider(&self) -> &'static str {
+                "whisper"
+            }
+            fn recognize(
+                &self,
+                _req: RecognizeRequest,
+                _timeout: Duration,
+            ) -> Result<RecognizeResult, EngineError> {
+                let n = self.0.fetch_add(1, Ordering::Relaxed);
+                if n == 0 {
+                    Err(EngineError::Protocol("transient decode error".into()))
+                } else {
+                    Ok(RecognizeResult {
+                        text: "hello stop recording".into(),
+                        language: Some("en".into()),
+                        segments: Vec::new(),
+                    })
+                }
+            }
+            fn cancel(&self) {}
+            fn stop(&self) {}
+        }
+
+        let engine = Arc::new(FlakyEngine(AtomicUsize::new(0)));
+        let hands_free = Arc::new(AtomicBool::new(true));
+        let req: Request = Arc::new(|pcm| RecognizeRequest {
+            audio_pcm_i16: pcm,
+            sample_rate_hz: SAMPLE_RATE,
+            language: None,
+            prompt: None,
+            beam_size: None,
+            translate: false,
+            hotwords: Vec::new(),
+            diarize: false,
+            speakers: None,
+            word_timestamps: false,
+        });
+        let watch = StopWatch::start(
+            engine.clone(),
+            req,
+            "stop recording".into(),
+            hands_free,
+            -50.0,
+        );
+        let mut audio = speech(800);
+        audio.extend(hum(500, 0));
+        watch.feed(&audio);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !watch.heard() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(watch.heard(), "retry on the same pause must catch the phrase");
+        assert_eq!(engine.0.load(Ordering::Relaxed), 2);
     }
 }

@@ -274,6 +274,7 @@ impl Worker {
         let insert_started = Instant::now();
         let insertion = crate::deliver::deliver(
             &*self.inserter,
+            &self.job_id,
             &text,
             self.target.as_ref(),
             self.route.printing(),
