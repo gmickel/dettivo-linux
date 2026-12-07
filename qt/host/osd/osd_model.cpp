@@ -51,10 +51,12 @@ OsdModel::OsdModel(DaemonLink *link, const OsdSettings &settings, QObject *paren
             if (connected) {
                 m_link->subscribe(topics());
                 refreshFromStatus();
-            } else if (m_state == QStringLiteral("listening") || m_state == QStringLiteral("transcribing")) {
+            } else {
                 // A daemon that went away mid-session cannot finish it; the
                 // pill hides rather than showing a stale state.
-                hide();
+                m_meetingRecording = false;
+                if (m_state == QStringLiteral("listening") || m_state == QStringLiteral("transcribing"))
+                    hide();
             }
         });
     }
@@ -141,7 +143,25 @@ void OsdModel::hide()
 
 void OsdModel::pillHidden()
 {
-    hide();
+    endDictationPill();
+}
+
+// A dictation beside a recording meeting hands the pill back to the
+// meeting when its own outcome is gone.
+void OsdModel::endDictationPill()
+{
+    if (m_meetingRecording)
+        showMeeting();
+    else
+        hide();
+}
+
+void OsdModel::showMeeting()
+{
+    m_meeting = true;
+    m_level = 0.0;
+    emit levelChanged();
+    show(QStringLiteral("listening"), Texts{{}, meetingClock(m_meetingBaseMs + m_meetingSince.elapsed()), {}, {}, {}, {}, {}, {}});
 }
 
 QString OsdModel::meetingClock(qint64 ms)
@@ -204,13 +224,11 @@ void OsdModel::applyEngineState(const QJsonObject &payload)
 void OsdModel::applyMeetingState(const QJsonObject &payload)
 {
     const QString state = str(payload, "state");
-    if (state == QStringLiteral("recording")) {
-        m_meeting = true;
+    m_meetingRecording = state == QStringLiteral("recording");
+    if (m_meetingRecording) {
         m_meetingBaseMs = qint64(payload.value(QStringLiteral("duration_ms")).toDouble(0.0));
         m_meetingSince.start();
-        m_level = 0.0;
-        emit levelChanged();
-        show(QStringLiteral("listening"), Texts{{}, meetingClock(m_meetingBaseMs), {}, {}, {}, {}, {}, {}});
+        showMeeting();
         return;
     }
     if (!m_meeting)
@@ -249,7 +267,7 @@ void OsdModel::applyDictationState(const QJsonObject &payload)
         if (previous == QStringLiteral("inserting"))
             completeAfterDwell(payload);
         else if (previous != QStringLiteral("failed") && previous != QStringLiteral("cancelled"))
-            hide();
+            endDictationPill();
     } else if (state == QStringLiteral("failed")) {
         applyFailure(str(payload, "reason"));
     } else if (state == QStringLiteral("cancelled")) {
@@ -258,7 +276,7 @@ void OsdModel::applyDictationState(const QJsonObject &payload)
             show(QStringLiteral("error"),
                  Texts{tr("Nothing heard"), {}, {}, {}, {}, {}, tr("the take was silent"), tr("try again")});
         else
-            hide();
+            endDictationPill();
     }
 }
 
@@ -330,6 +348,11 @@ void OsdModel::applyFailure(const QString &reason)
         t.title = tr("Engine failed");
         t.reason = reason;
         t.action = tr("run dettivo doctor");
+    } else if (reason.startsWith(QStringLiteral("the meeting"))) {
+        // A dictation refused beside a meeting on the same engine.
+        t.title = tr("Meeting recording");
+        t.reason = reason;
+        t.action = tr("dictate with another model");
     } else if (reason.startsWith(QStringLiteral("capture"))) {
         t.title = tr("No microphone");
         t.reason = reason;

@@ -120,6 +120,8 @@ private:
     void applyFailure(const QString &reason);
     void applyEngineState(const QJsonObject &payload);
     void applyMeetingState(const QJsonObject &payload);
+    void showMeeting();
+    void endDictationPill();
     void tickElapsed();
 
     DaemonLink *m_link;
@@ -141,6 +143,8 @@ private:
     // from the duration the state event brought plus the time since.
     bool m_meeting = false;
     qint64 m_meetingBaseMs = 0;
+    // A meeting records, whether or not the pill shows it right now.
+    bool m_meetingRecording = false;
     QElapsedTimer m_meetingSince;
 };
 

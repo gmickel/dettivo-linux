@@ -69,6 +69,7 @@ private slots:
     void anOldTakesCompletionNeverOverwritesANewerTake();
     void failuresCancelsAndDaemonLossHideOrExplain();
     void meetingShowsListeningWithItsElapsedTime();
+    void aDictationBesideAMeetingHandsThePillBack();
     void overflowResubscribesAndRereadsStatus();
     void controlCommandsAnswerOneObject();
     void settingsParseWithDefaultsAndWarnings();
@@ -290,6 +291,38 @@ void OsdHostTest::meetingShowsListeningWithItsElapsedTime()
     QCOMPARE(model.state(), QStringLiteral("error"));
     QCOMPARE(model.title(), QStringLiteral("Meeting failed"));
     QCOMPARE(model.reason(), QStringLiteral("take unwritable: disk full"));
+}
+
+// A dictation beside a recording meeting takes the pill and hands it back
+// to the meeting's clock once its outcome is gone; a dictation refused
+// because the meeting uses its engine says so, then hands it back too.
+void OsdHostTest::aDictationBesideAMeetingHandsThePillBack()
+{
+    FakeLink link;
+    OsdModel model(&link, OsdSettings());
+    model.start();
+    const QJsonObject recording{{QStringLiteral("kind"), QStringLiteral("meeting")}, {QStringLiteral("meeting_id"), QStringLiteral("m1")},
+                                {QStringLiteral("state"), QStringLiteral("recording")}, {QStringLiteral("duration_ms"), 61'000}};
+    link.notify(QStringLiteral("meeting.state"), recording);
+    link.notify(QStringLiteral("dictation.state"), dictation("recording", "idle"));
+    QCOMPARE(model.hint(), QStringLiteral("release to insert"));
+    link.notify(QStringLiteral("dictation.state"), dictation("cancelled", "recording"));
+    QCOMPARE(model.state(), QStringLiteral("listening"));
+    QCOMPARE(model.hint(), QStringLiteral("1:01"));
+    const QJsonObject why{{QStringLiteral("reason"), QStringLiteral("the meeting is transcribing on the whisper engine")}};
+    link.notify(QStringLiteral("dictation.state"), dictation("failed", "idle", why));
+    link.notify(QStringLiteral("dictation.state"), dictation("idle", "failed", why));
+    QCOMPARE(model.state(), QStringLiteral("error"));
+    QCOMPARE(model.title(), QStringLiteral("Meeting recording"));
+    QCOMPARE(model.reason(), why.value(QStringLiteral("reason")).toString());
+    model.pillHidden();
+    QCOMPARE(model.state(), QStringLiteral("listening"));
+    QCOMPARE(model.hint(), QStringLiteral("1:01"));
+    QJsonObject stopping = recording;
+    stopping.insert(QStringLiteral("state"), QStringLiteral("stopping"));
+    link.notify(QStringLiteral("meeting.state"), stopping);
+    model.pillHidden();
+    QCOMPARE(model.state(), QStringLiteral("hidden"));
 }
 
 void OsdHostTest::overflowResubscribesAndRereadsStatus()
