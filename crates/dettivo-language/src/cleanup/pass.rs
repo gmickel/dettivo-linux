@@ -47,6 +47,17 @@ pub struct Polished {
 /// Polishes `input` under `policy`: the tagger when `cleanup` is given and
 /// answers, the rules otherwise.
 pub fn polish(input: &str, policy: &EffectivePolicy, cleanup: Option<&Cleanup<'_>>) -> Polished {
+    polish_within(input, policy, cleanup, TIMEOUT)
+}
+
+/// `polish` with the tagger held to `budget` (at most the 3 s it gets on
+/// its own), for a caller with its own deadline to keep, as Enhanced has.
+pub fn polish_within(
+    input: &str,
+    policy: &EffectivePolicy,
+    cleanup: Option<&Cleanup<'_>>,
+    budget: Duration,
+) -> Polished {
     let rules = || Polished {
         text: crate::enhanced::deterministic(input, policy),
         model: "deterministic".into(),
@@ -62,7 +73,7 @@ pub fn polish(input: &str, policy: &EffectivePolicy, cleanup: Option<&Cleanup<'_
         Style::Casual | Style::VeryCasual => "casual",
         Style::AsDictated | Style::Formal => "prose",
     };
-    let Some(cleaned) = clean(input.trim(), cleanup, heads, style) else {
+    let Some(cleaned) = clean(input.trim(), cleanup, heads, style, budget.min(TIMEOUT)) else {
         return rules();
     };
     let rest: BTreeSet<Transform> = policy
@@ -77,7 +88,13 @@ pub fn polish(input: &str, policy: &EffectivePolicy, cleanup: Option<&Cleanup<'_
     }
 }
 
-fn clean(text: &str, cleanup: &Cleanup<'_>, heads: Heads, style: &str) -> Option<String> {
+fn clean(
+    text: &str,
+    cleanup: &Cleanup<'_>,
+    heads: Heads,
+    style: &str,
+    budget: Duration,
+) -> Option<String> {
     let atoms = atomize(text);
     if atoms.is_empty() || atoms[0].core.is_empty() {
         return None;
@@ -94,13 +111,13 @@ fn clean(text: &str, cleanup: &Cleanup<'_>, heads: Heads, style: &str) -> Option
         lang: language(cleanup.language).into(),
         style: style.into(),
     };
-    let deadline = Instant::now() + TIMEOUT;
+    let deadline = Instant::now() + budget;
     let mut rows: Option<Rows> = None;
     let mut config = None;
     for range in batches(&atoms) {
         let remaining = deadline.saturating_duration_since(Instant::now());
         let answer = if remaining.is_zero() {
-            Err(format!("no answer within {TIMEOUT:?}"))
+            Err(format!("no answer within {budget:?}"))
         } else {
             cleanup
                 .engine

@@ -24,7 +24,7 @@ use std::time::Duration;
 pub use atoms::{Atom, atomize, is_protected_core};
 pub use kernel::{is_cue_only_negation, is_strict_negation};
 pub use labels::{ROW, RuntimeConfig};
-pub use pass::{Cleanup, Polished, polish};
+pub use pass::{Cleanup, Polished, polish, polish_within};
 
 use labels::{ACTION, CASE, PROJ};
 

@@ -229,7 +229,14 @@ pub fn run_for_site(
     let Polished {
         text: polished,
         model: polish_model,
-    } = cleanup::polish(&raw_text, &policy, settings.cleanup.as_ref());
+    } = if mode == Mode::Enhanced {
+        // The tagger gets at most a quarter of `[llm] timeout_ms`, so the
+        // rewrite keeps the rest; a late tagger leaves the rules' baseline.
+        let budget = deadline.saturating_duration_since(Instant::now()) / 4;
+        cleanup::polish_within(&raw_text, &policy, settings.cleanup.as_ref(), budget)
+    } else {
+        cleanup::polish(&raw_text, &policy, settings.cleanup.as_ref())
+    };
     if mode == Mode::DeterministicPolish {
         return Outcome {
             raw: raw_text,

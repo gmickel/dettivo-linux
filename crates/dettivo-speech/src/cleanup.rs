@@ -7,7 +7,7 @@
 //! request starts a fresh one.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::Instant;
 
 use dettivo_engine_proto::{BackendPreference, LoadParams, TagParams, TagResult};
 use serde_json::Value;
@@ -54,10 +54,18 @@ impl CleanupEngine {
             .with_engine_load(CLEANUP_BINARY, self.load_params(), |_, _| Ok(()))
     }
 
-    /// Tags one batch within `timeout`.
-    pub fn tag(&self, params: &TagParams, timeout: Duration) -> Result<TagResult, EngineError> {
+    /// Tags one batch by `deadline`. A tag whose deadline passed while it
+    /// waited for the engine or its load is not sent: its take has already
+    /// run the rules, and a live take may be waiting behind it.
+    pub fn tag(&self, params: &TagParams, deadline: Instant) -> Result<TagResult, EngineError> {
         self.supervisor
             .with_engine_load(CLEANUP_BINARY, self.load_params(), |process, _| {
+                let timeout = deadline.saturating_duration_since(Instant::now());
+                if timeout.is_zero() {
+                    // Cancelled leaves the process alone; a transport
+                    // error would discard a healthy engine.
+                    return Err(EngineError::Cancelled);
+                }
                 let value = process.call(
                     "tag",
                     serde_json::to_value(params).unwrap_or(Value::Null),

@@ -182,3 +182,47 @@ fn batches_end_at_a_sentence_and_languages_map_to_the_tagger_s() {
     assert_eq!(language("ja"), "auto");
     assert_eq!(language("auto"), "auto");
 }
+
+/// An engine that records the time it was given and never answers.
+#[derive(Default)]
+struct Budget(Mutex<Vec<Duration>>);
+
+impl CleanupEngine for Budget {
+    fn model(&self) -> String {
+        "dettivo-cleanup-v1".into()
+    }
+
+    fn tag(
+        &self,
+        _: &[String],
+        _: &Hints,
+        timeout: Duration,
+    ) -> Result<(Rows, Arc<RuntimeConfig>), String> {
+        self.0.lock().unwrap().push(timeout);
+        Err("no answer".into())
+    }
+}
+
+#[test]
+fn the_tagger_never_gets_more_than_its_caller_s_budget() {
+    let all = policy(Preset::Generic, &Transform::ALL);
+    let budget = Arc::new(Budget::default());
+    let engine: Arc<dyn CleanupEngine> = budget.clone();
+    let cleanup = Cleanup {
+        engine: &engine,
+        asr: "parakeet",
+        language: "en",
+    };
+    let text = "um we ship it tomorrow";
+    let ms = Duration::from_millis(250);
+    assert_eq!(
+        polish_within(text, &all, Some(&cleanup), ms).model,
+        "deterministic"
+    );
+    polish_within(text, &all, Some(&cleanup), Duration::from_secs(10));
+    polish(text, &all, Some(&cleanup));
+    let given = budget.0.lock().unwrap().clone();
+    assert_eq!(given.len(), 3);
+    assert!(given[0] <= ms, "{given:?}");
+    assert!(given[1] <= TIMEOUT && given[2] <= TIMEOUT, "{given:?}");
+}
