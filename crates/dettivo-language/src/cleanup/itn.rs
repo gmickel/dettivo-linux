@@ -128,6 +128,11 @@ fn digits(word: &str) -> Option<u128> {
 fn en_number(words: &[String]) -> Option<u128> {
     let (mut total, mut current, mut matched) = (0u128, 0u128, false);
     for raw in words {
+        // A hyphen joins number words ("twenty-one"); a leading one is a
+        // sign this grammar does not write, so "-5" stays as dictated.
+        if raw.starts_with('-') {
+            return None;
+        }
         for part in raw.to_lowercase().replace('-', " ").split_whitespace() {
             if part == "and" {
                 continue;
@@ -308,6 +313,9 @@ mod tests {
         assert_eq!(f("UNIT", "zehn Prozent", "de").as_deref(), Some("10%"));
         assert_eq!(f("UNIT", "five dollars", "en").as_deref(), Some("$5"));
         assert_eq!(f("NUMBER", "the", "en"), None);
+        assert_eq!(f("NUMBER", "-5", "en"), None);
+        assert_eq!(f("NUMBER", "-5", "de"), None);
+        assert_eq!(f("UNIT", "-5 milliseconds", "en"), None);
         assert_eq!(f("UNIT", "milliseconds", "en"), None);
     }
 

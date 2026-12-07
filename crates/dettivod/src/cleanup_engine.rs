@@ -4,11 +4,13 @@
 //! supervisor, and offered to the language crate as its `CleanupEngine`,
 //! so every Polish pass (a dictation, `polish.test`, a transcription)
 //! reaches the same process. A tag is refused, and Polish runs its rules,
-//! while the model is not downloaded, fails its checksum, the binary is
-//! not found or the engine is degraded.
+//! while the model is not downloaded or fails its checksum, the binary is
+//! not found, or the engine does not answer within the caller's deadline;
+//! that deadline covers the checksum, the wait for the engine and its load
+//! as well as the tag, and an answer after it is dropped.
 
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use dettivo_core::config::Loaded;
@@ -20,14 +22,16 @@ use dettivo_speech::supervisor::Supervisor;
 
 use crate::verify::Verifier;
 
+/// `runtime_config.json`, read once the model verified.
+type RuntimeCache = Arc<Mutex<Option<Arc<RuntimeConfig>>>>;
+
 /// The cleanup tagger bound to `[polish] cleanup_model`.
 pub struct CleanupTagger {
     driver: Driver,
     model_id: String,
     dir: PathBuf,
     verifier: Verifier,
-    /// `runtime_config.json`, read once the model verified.
-    runtime: Mutex<Option<Arc<RuntimeConfig>>>,
+    runtime: RuntimeCache,
     /// `[dictation] mode` is not `raw`, so a session start warms it.
     preload: bool,
 }
@@ -54,12 +58,14 @@ impl CleanupTagger {
             model_id: id.to_string(),
             dir,
             verifier,
-            runtime: Mutex::new(None),
+            runtime: Arc::default(),
             preload: loaded.config.dictation.mode.trim() != "raw",
         })
     }
 
-    /// Why a tag would not reach the model right now, without hashing.
+    /// Why a tag would not reach the model right now, without hashing. A
+    /// degraded engine is left to the supervisor, whose backoff decides
+    /// when the next attempt may start it.
     fn unavailable(&self) -> Option<String> {
         if !self.dir.is_dir() {
             return Some(format!(
@@ -72,15 +78,10 @@ impl CleanupTagger {
             return Some(why);
         }
         let status = self.driver.status();
-        if status.path.is_none() {
-            return Some(format!("{} not found", status.binary));
-        }
-        status.degraded.then(|| {
-            format!(
-                "{} is degraded after {} crashes",
-                status.binary, status.crashes
-            )
-        })
+        status
+            .path
+            .is_none()
+            .then(|| format!("{} not found", status.binary))
     }
 
     /// Warms the engine for a dictation that starts now, on its own
@@ -95,26 +96,26 @@ impl CleanupTagger {
             .spawn(move || {
                 if let Err(e) = tagger
                     .verifier
-                    .ensure(&tagger.dir)
+                    .ensure_listed(&tagger.dir)
                     .and_then(|()| tagger.driver.preload().map_err(|e| e.to_string()))
                 {
                     tracing::warn!(error = %e, "the cleanup tagger did not preload");
                 }
             });
     }
+}
 
-    fn runtime(&self) -> Result<Arc<RuntimeConfig>, String> {
-        let mut cached = self.runtime.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(cfg) = cached.as_ref() {
-            return Ok(cfg.clone());
-        }
-        let path = self.dir.join("runtime_config.json");
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let cfg = Arc::new(RuntimeConfig::parse(&text)?);
-        *cached = Some(cfg.clone());
-        Ok(cfg)
+/// Reads and caches the model's runtime config.
+fn runtime(dir: &Path, cache: &RuntimeCache) -> Result<Arc<RuntimeConfig>, String> {
+    let mut cached = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(cfg) = cached.as_ref() {
+        return Ok(cfg.clone());
     }
+    let path = dir.join("runtime_config.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let cfg = Arc::new(RuntimeConfig::parse(&text)?);
+    *cached = Some(cfg.clone());
+    Ok(cfg)
 }
 
 impl CleanupEngine for CleanupTagger {
@@ -131,19 +132,43 @@ impl CleanupEngine for CleanupTagger {
         if let Some(why) = self.unavailable() {
             return Err(why);
         }
-        self.verifier.ensure(&self.dir)?;
-        let runtime = self.runtime()?;
         let params = TagParams {
             pieces: pieces.to_vec(),
             asr: hints.asr.clone(),
             lang: hints.lang.clone(),
             style: hints.style.clone(),
         };
-        let result = self.driver.tag(&params, timeout).map_err(|e| {
-            tracing::warn!(error = %e, "the cleanup tagger failed; Polish runs its rules");
-            e.to_string()
-        })?;
-        let rows = Rows::new(result.rows).ok_or("the cleanup tagger answered partial rows")?;
-        Ok((rows, runtime))
+        let (driver, verifier, dir, cache) = (
+            self.driver.clone(),
+            self.verifier.clone(),
+            self.dir.clone(),
+            self.runtime.clone(),
+        );
+        // The checksum, the wait for the engine's slot and its load run on
+        // their own thread, so none of them holds the take past `timeout`;
+        // a late answer finds the receiver gone and is dropped, and the
+        // engine it loaded serves the next take.
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("cleanup-tag".into())
+            .spawn(move || {
+                let answer = verifier.ensure_listed(&dir).and_then(|()| {
+                    let cfg = runtime(&dir, &cache)?;
+                    let result = driver.tag(&params, timeout).map_err(|e| {
+                        tracing::warn!(error = %e, "the cleanup tagger failed; Polish runs its rules");
+                        e.to_string()
+                    })?;
+                    let rows =
+                        Rows::new(result.rows).ok_or("the cleanup tagger answered partial rows")?;
+                    Ok((rows, cfg))
+                });
+                let _ = tx.send(answer);
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv_timeout(timeout).unwrap_or_else(|_| {
+            Err(format!(
+                "the cleanup tagger did not answer within {timeout:?}"
+            ))
+        })
     }
 }

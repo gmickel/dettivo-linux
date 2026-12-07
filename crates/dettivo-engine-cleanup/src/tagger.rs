@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
 use dettivo_engine_proto::host_cleanup::CleanupTagger;
 use dettivo_engine_proto::{Backend, EngineError, LoadParams, LoadedResult, TagParams, TagResult};
@@ -95,35 +95,34 @@ fn library_candidates() -> Vec<PathBuf> {
         .collect()
 }
 
-/// Loads ONNX Runtime once per process; the outcome is kept, so a missing
-/// library is reported on every load without retrying.
+/// Loads ONNX Runtime once per process. Only a success is kept: a load
+/// that finds no library tries again, so installing it later serves the
+/// next take without restarting the engine.
 fn runtime() -> Result<(), EngineError> {
-    static RUNTIME: OnceLock<Result<PathBuf, String>> = OnceLock::new();
-    let loaded = RUNTIME.get_or_init(|| {
-        let candidates = library_candidates();
-        let path = candidates
-            .iter()
-            .find(|p| p.is_file())
-            .cloned()
-            .ok_or_else(|| {
-                let looked: Vec<String> =
-                    candidates.iter().map(|p| p.display().to_string()).collect();
-                format!(
-                    "libonnxruntime.so not found (looked in {})",
-                    looked.join(", ")
-                )
-            })?;
-        ort::init_from(&path)
-            .map_err(|e| format!("{}: {e}", path.display()))?
-            .with_name("dettivo-engine-cleanup")
-            .commit();
-        tracing::info!(library = %path.display(), "ONNX Runtime loaded");
-        Ok(path)
-    });
-    loaded
-        .as_ref()
-        .map(|_| ())
-        .map_err(|m| EngineError::new("load_failed", m.clone()))
+    static RUNTIME: Mutex<Option<PathBuf>> = Mutex::new(None);
+    let mut loaded = RUNTIME.lock().unwrap_or_else(|p| p.into_inner());
+    if loaded.is_some() {
+        return Ok(());
+    }
+    let candidates = library_candidates();
+    let path = candidates
+        .iter()
+        .find(|p| p.is_file())
+        .cloned()
+        .ok_or_else(|| {
+            let looked: Vec<String> = candidates.iter().map(|p| p.display().to_string()).collect();
+            load_failed(format!(
+                "libonnxruntime.so not found (looked in {})",
+                looked.join(", ")
+            ))
+        })?;
+    ort::init_from(&path)
+        .map_err(|e| load_failed(format!("{}: {e}", path.display())))?
+        .with_name("dettivo-engine-cleanup")
+        .commit();
+    tracing::info!(library = %path.display(), "ONNX Runtime loaded");
+    *loaded = Some(path);
+    Ok(())
 }
 
 fn default_threads() -> usize {

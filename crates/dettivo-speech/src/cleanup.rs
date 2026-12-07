@@ -17,6 +17,7 @@ use crate::engines::CLEANUP_BINARY;
 use crate::supervisor::{EngineStatus, Supervisor};
 
 /// The cleanup engine for one model directory.
+#[derive(Clone)]
 pub struct CleanupEngine {
     supervisor: Arc<Supervisor>,
     model_dir: String,

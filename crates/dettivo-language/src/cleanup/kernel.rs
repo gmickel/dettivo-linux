@@ -229,19 +229,22 @@ pub(crate) fn keep_mask(atoms: &[Atom], tags: &[usize], posteriors: &[[f64; 15]]
             && (0..len).all(|k| {
                 atoms[start + k].core.to_lowercase() == atoms[end + k].core.to_lowercase()
             });
-        let blocked = !exact_repeat
-            && (start..end).any(|k| {
-                let atom = &atoms[k];
-                if atom.protected || is_strict_negation(&atom.core) {
-                    return true;
-                }
-                if is_cue_only_negation(&atom.core) {
-                    let in_cue = kind == Kind::RepairPair && matches!(tags[k], B_CUE | I_CUE);
-                    let repaired = end < n;
-                    return !(in_cue && repaired && span_prob >= MIN_CUE_NEGATION_PROB);
-                }
-                false
-            });
+        // A stutter ("the the") may go whatever the cue rules say, but a
+        // protected token or a negation never goes, repeated or not: the
+        // reference let a repeat through, and "Do not not ship" lost a
+        // `not` and "cacheKey cachekey" a token.
+        let blocked = (start..end).any(|k| {
+            let atom = &atoms[k];
+            if atom.protected || is_strict_negation(&atom.core) {
+                return true;
+            }
+            if !exact_repeat && is_cue_only_negation(&atom.core) {
+                let in_cue = kind == Kind::RepairPair && matches!(tags[k], B_CUE | I_CUE);
+                let repaired = end < n;
+                return !(in_cue && repaired && span_prob >= MIN_CUE_NEGATION_PROB);
+            }
+            false
+        });
         if !blocked {
             keep[start..end].fill(false);
         }
@@ -305,6 +308,22 @@ mod tests {
         let tags = [B_REPARANDUM, KEEP];
         assert_eq!(keep_mask(&atoms, &tags, &sure(&tags)), vec![true, true]);
         assert!(is_strict_negation("Doesn\u{2019}t") && is_strict_negation("(nicht)"));
+        // A repeated negation or protected token is never a stutter to drop.
+        for text in ["Do not not ship", "Use cacheKey cachekey now"] {
+            let atoms = atomize(text);
+            let tags = [KEEP, S_RESTART, KEEP, KEEP];
+            assert_eq!(
+                keep_mask(&atoms, &tags, &sure(&tags)),
+                vec![true; 4],
+                "{text}"
+            );
+        }
+        let atoms = atomize("we we ship");
+        let tags = [S_RESTART, KEEP, KEEP];
+        assert_eq!(
+            keep_mask(&atoms, &tags, &sure(&tags)),
+            vec![false, true, true]
+        );
         assert!(is_cue_only_negation("Nein") && !is_cue_only_negation("Nine"));
     }
 }

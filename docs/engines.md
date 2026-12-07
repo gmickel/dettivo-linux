@@ -1,6 +1,6 @@
 # Engines
 
-Speech recognition, the language model, diarization and the Polish cleanup tagger run in their own processes (ADR 0003): the daemon starts an engine on first need, keeps it warm while it is used, and ends it after an idle timeout so GPU memory comes back. A crash in native inference fails one request, never the daemon, and the engine restarts on the next use. Every engine binary also runs from the command line on a WAV file and prints the same JSON the daemon would get, so benchmarks and fixtures exercise the exact inference path.
+Speech recognition, the language model, diarization and the Polish cleanup tagger run in their own processes (ADR 0003): the daemon starts an engine on first need, keeps it warm while it is used, and ends it after an idle timeout so GPU memory comes back. A crash in native inference fails one request, never the daemon, and the engine restarts on the next use. Every engine binary also runs from the command line on the input it serves (a WAV file for speech and diarization, a prompt for the language model, a JSON file of `tag` requests for the cleanup tagger) and prints the same JSON the daemon would get, so benchmarks and fixtures exercise the exact inference path.
 
 ## Binaries and where they live
 

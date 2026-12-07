@@ -4,7 +4,7 @@ Status: Accepted 2026-12-07, amends 0003 and 0023
 
 ## What this gives you
 
-A dictation comes back cleaned by default: fillers, openers, stutters and self-corrections ("Tuesday, actually no, Wednesday") are gone, punctuation and capitals are restored, and spoken numbers, times, units and addresses are written out, in English, German, French, Spanish, Italian, Portuguese and Dutch. A 61 MB tagger does this on the CPU of your machine in tens of milliseconds, and Polish falls back to its rules whenever the tagger is not there, so `deterministic_polish` always answers.
+A dictation comes back cleaned by default: fillers, openers, stutters and self-corrections ("Tuesday, actually no, Wednesday") are gone, punctuation and capitals are restored, in English, German, French, Spanish, Italian, Portuguese and Dutch, and spoken numbers, times, units and addresses are written out in English and German. A 61 MB tagger does this on the CPU of your machine in tens of milliseconds, and Polish falls back to its rules whenever the tagger is not there, so `deterministic_polish` always answers.
 
 ## Situation
 
@@ -24,7 +24,7 @@ The ONNX Runtime 1.27.1 library is already installed beside the engines for `det
   - the masked Viterbi and forward-backward posteriors with a 0.35 bias against deleting;
   - the safety kernel: a protected token or one of the seven languages' negations is never deleted, `no`, `nein`, `nee` and their kin go only as the cue of a repair with text after it at posterior 0.72, a span below 0.50 stays, and a decode that would delete everything deletes nothing;
   - the confidence gates on punctuation (0.80 at a deletion seam, 0.70 for a missing final mark, 0.88 elsewhere), case (0.85) and written forms (0.85);
-  - the closed written-form grammar;
+  - the closed written-form grammar, which covers English and German (in the other five languages a number, time, unit or address stays as dictated);
   - the text rebuild.
 
   A protected token keeps its bytes and its case.
@@ -32,7 +32,7 @@ The ONNX Runtime 1.27.1 library is already installed beside the engines for `det
   - `[polish] cleanup_model` is empty;
   - the model is not downloaded or is quarantined;
   - the binary or the library is missing;
-  - the engine is degraded, fails or answers late (3 s for the whole take);
+  - the engine is in its crash backoff, fails or answers late (3 s for the whole take, including the checksum, the wait for the engine and its load; an answer after it is dropped);
   - the answer covers another number of words.
 
   The outcome's `model` reports `cleanup:dettivo-cleanup-v1` when the tagger ran and `deterministic` when the rules did. The policy hash is unchanged.

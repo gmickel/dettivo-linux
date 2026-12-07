@@ -31,6 +31,21 @@ impl Verifier {
         ensure_verified(&(self.store_of)(), &self.hashing, path)
     }
 
+    /// `ensure` for a model the daemon itself named from the catalogue:
+    /// a path the store in force does not list is refused, never passed
+    /// as a sideload (a tagger frozen by a take outlives a change of the
+    /// models directory).
+    pub fn ensure_listed(&self, path: &Path) -> Result<(), String> {
+        let store = (self.store_of)();
+        if entry_at(&store, path).is_none() {
+            return Err(format!(
+                "{} is not a catalogue model under the models directory in force",
+                path.display()
+            ));
+        }
+        ensure_verified(&store, &self.hashing, path)
+    }
+
     /// `Ok` when the file at `path` is on disk and not quarantined; an
     /// unverified model passes here and is hashed by the load that opens
     /// it. Never hashes.

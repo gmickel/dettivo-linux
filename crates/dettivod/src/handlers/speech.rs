@@ -365,12 +365,22 @@ pub fn models_status(daemon: &Daemon, params_value: Value) -> Result<Value, Json
     let (sp, sm) = selected(daemon);
     let store = daemon.models().store();
     let stt = store.catalogue().stt_providers();
+    // An unfiltered list stays speech only (first run, the Models page); a
+    // caller naming a downloadable provider, such as `speech download
+    // --wait` polling the cleanup model, gets that provider's rows.
+    let named = p.provider.as_deref().filter(|n| {
+        store
+            .catalogue()
+            .download_providers()
+            .iter()
+            .any(|d| d == n)
+    });
     json(ModelsStatusResult {
         models: daemon
             .models()
             .status(p.provider.as_deref(), p.model.as_deref(), (&sp, &sm))
             .into_iter()
-            .filter(|m| stt.contains(&m.provider))
+            .filter(|m| stt.contains(&m.provider) || named == Some(m.provider.as_str()))
             .collect(),
         models_dir: store.root().to_string_lossy().into_owned(),
         catalogue_version: store.catalogue().version,
