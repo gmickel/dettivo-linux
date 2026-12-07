@@ -118,7 +118,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0110](0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md) | Polish runs a neural cleanup tagger in its own engine process, falls back to its rules, and is the default dictation mode | Accepted 2026-12-07, amends 0003 and 0023; amended by 0111 |
 | [0111](0111-a-speech-model-brings-the-cleanup-model-and-polish-settings-show-it.md) | A speech model's download brings the cleanup model, and one Settings / Polish row shows, fetches and switches it | Accepted 2026-12-07, amends 0110 |
 | [0112](0112-the-onnx-runtime-headers-and-speaker-embeddings-come-from-fixed-sources.md) | The ONNX Runtime headers come from a pinned zip checked header by header, and the speaker embeddings from a fixed Hugging Face revision, with every pin unchanged | Accepted 2026-12-07, amends 0105 |
-| [0113](0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md) | Releases publish a signed pacman repository at pkg.dettivo.dev, with a fingerprint-checking installer, the custody of the signing key and the supported distribution matrix | Accepted 2026-12-07, amends 0069 |
+| [0113](0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md) | Releases publish signed pacman, APT and RPM repositories at pkg.dettivo.dev, with a fingerprint-checking installer, the custody of the signing key and the supported distribution matrix | Accepted 2026-12-07, amends 0069 |
 | [0114](0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md) | A Nix flake builds Dettivo from the pinned sources, with every download fetched ahead of the build, the release's file manifest and Vulkan on NixOS | Accepted 2026-12-07 |
 
 ## Writing a record

@@ -1,0 +1,268 @@
+# Native .deb and .rpm package builds and clean-container install checks
+# (ADR 0113): builds Dettivo natively inside pinned Debian 13 (trixie),
+# Ubuntu 26.04 LTS (resolute), Fedora 44 and openSUSE Tumbleweed containers
+# so Qt 6, glibc, LayerShellQt and PipeWire ABIs match each distribution,
+# then installs each package from a locally signed APT, DNF or zypper
+# repository on a clean container (including Fedora 45 for the Fedora RPM)
+# and proves manifest parity, offscreen Qt rendering, `dettivo --json doctor`
+# and mock-microphone dictation.
+
+name: packaging-distros
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: Run as part of a release build
+        type: boolean
+        default: false
+
+concurrency:
+  group: packaging-distros-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.release }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  build:
+    name: build-${{ matrix.distro }}
+    timeout-minutes: 150
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: debian-13
+            format: deb
+            suite: trixie
+            image: docker.io/library/debian:trixie@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9
+            install_rustup: true
+          - distro: ubuntu-26.04
+            format: deb
+            suite: resolute
+            image: docker.io/library/ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+            install_rustup: false
+          - distro: fedora
+            format: rpm
+            suite: fedora
+            image: docker.io/library/fedora:44@sha256:b189269dfee735c54ebcd3b4e43ff2dc0d4a4b07855468970217c9df57968eb0
+            install_rustup: false
+          - distro: opensuse
+            format: rpm
+            suite: opensuse
+            image: registry.opensuse.org/opensuse/tumbleweed:latest@sha256:1b8fb91f298b7a91decd814074ec33b81da4317767c87b964c07d8cde3c7ae78
+            install_rustup: false
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Install git before checkout
+        run: |
+          set -euo pipefail
+          case "${{ matrix.distro }}" in
+            debian-13|ubuntu-26.04)
+              DEBIAN_FRONTEND=noninteractive apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates curl
+              ;;
+            fedora)
+              dnf -y install git ca-certificates curl
+              ;;
+            opensuse)
+              zypper --non-interactive refresh
+              zypper --non-interactive install --no-recommends git ca-certificates curl
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install distro build toolchain
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          case "${{ matrix.distro }}" in
+            debian-13|ubuntu-26.04)
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                build-essential g++ clang libclang-dev cmake ninja-build pkg-config patch zstd jq python3 \
+                libarchive-dev libarchive-tools libdbus-1-dev libxkbcommon-dev libwayland-dev libpipewire-0.3-dev \
+                libvulkan-dev glslc spirv-headers libtomlplusplus-dev liblayershellqtinterface-dev \
+                qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev qt6-multimedia-dev \
+                qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+                qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtquick-shapes \
+                qt6-wayland qt6-qpa-plugins dpkg-dev
+              if [ "${{ matrix.install_rustup }}" = true ]; then
+                curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.91.1
+                echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
+              else
+                DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rustc cargo
+              fi
+              ;;
+            fedora)
+              dnf -y install \
+                rust cargo gcc-c++ clang clang-devel cmake ninja-build pkgconf-pkg-config patch zstd jq python3 \
+                libarchive-devel bsdtar dbus-devel libxkbcommon-devel wayland-devel pipewire-devel \
+                vulkan-headers vulkan-loader glslc spirv-headers-devel tomlplusplus-devel layer-shell-qt-devel \
+                qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland-devel qt6-qtmultimedia-devel \
+                rpm-build
+              ;;
+            opensuse)
+              zypper --non-interactive install --no-recommends \
+                rust cargo gcc-c++ clang clang-devel cmake ninja pkgconf patch zstd jq python3 \
+                libarchive-devel bsdtar dbus-1-devel libxkbcommon-devel wayland-devel pipewire-devel \
+                vulkan-headers libvulkan1 shaderc spirv-headers tomlplusplus-devel layer-shell-qt6-devel \
+                qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-wayland-devel qt6-multimedia-devel \
+                rpm-build
+              ;;
+          esac
+      - name: Restore Cargo dependency downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-downloads-${{ matrix.distro }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-downloads-${{ matrix.distro }}-
+      - name: Name pinned source archives
+        id: sources
+        run: |
+          set -euo pipefail
+          grep -ho '"[0-9a-f]\{64\}"' crates/*-sys/*.rs | tr -d '"' | LC_ALL=C sort -u > "$RUNNER_TEMP/source-pins"
+          echo "pins=$(sha256sum "$RUNNER_TEMP/source-pins" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "DETTIVO_SOURCE_CACHE=$GITHUB_WORKSPACE/.ci-data/sources" >> "$GITHUB_ENV"
+      - name: Restore pinned source archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ci-data/sources
+          key: source-archives-distro-${{ matrix.distro }}-${{ steps.sources.outputs.pins }}
+          restore-keys: source-archives-distro-${{ matrix.distro }}-
+      - name: Build release tree and package
+        run: |
+          set -euo pipefail
+          scripts/package.sh dist
+          version="$(grep -m1 -E '^version = ' Cargo.toml | sed -E 's/version = "([^"]+)"/\1/')"
+          stage="dist/dettivo-${version}-linux-x86_64"
+          if [ "${{ matrix.format }}" = deb ]; then
+            pkg="$(scripts/packaging/package-deb.sh --suite "${{ matrix.suite }}" "$stage" build/pkg | tail -n 1)"
+          else
+            pkg="$(scripts/packaging/package-rpm.sh --distro "${{ matrix.distro }}" "$stage" build/pkg | tail -n 1)"
+          fi
+          printf '%s\n' "$GITHUB_SHA" > build/pkg/REVISION
+          (cd build/pkg && sha256sum "$(basename "$pkg")" "$(basename "$pkg").sha256" REVISION > ARTIFACT_SHA256SUMS)
+        env:
+          DETTIVO_GIT_SHA: ${{ github.sha }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dettivo-pkg-${{ matrix.distro }}
+          path: build/pkg/
+          if-no-files-found: error
+
+  install:
+    name: install-${{ matrix.name }}
+    needs: build
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian-13
+            artifact: debian-13
+            distro: debian-13
+            format: deb
+            image: docker.io/library/debian:trixie@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9
+          - name: ubuntu-26.04
+            artifact: ubuntu-26.04
+            distro: ubuntu-26.04
+            format: deb
+            image: docker.io/library/ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+          - name: fedora-44
+            artifact: fedora
+            distro: fedora
+            format: rpm
+            image: docker.io/library/fedora:44@sha256:b189269dfee735c54ebcd3b4e43ff2dc0d4a4b07855468970217c9df57968eb0
+          - name: fedora-45
+            artifact: fedora
+            distro: fedora
+            format: rpm
+            image: docker.io/library/fedora:45@sha256:53d138f25f6738257c78553d51369b662efc0e0eb1cd1556a2fe0ad5a115be88
+          - name: opensuse
+            artifact: opensuse
+            distro: opensuse
+            format: rpm
+            image: registry.opensuse.org/opensuse/tumbleweed:latest@sha256:1b8fb91f298b7a91decd814074ec33b81da4317767c87b964c07d8cde3c7ae78
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Install minimal clean-container test tools
+        run: |
+          set -euo pipefail
+          case "${{ matrix.distro }}" in
+            debian-13|ubuntu-26.04)
+              DEBIAN_FRONTEND=noninteractive apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git curl jq gnupg ca-certificates apt-utils gzip
+              ;;
+            fedora)
+              dnf -y install git curl jq gnupg2 ca-certificates createrepo_c rpm-sign
+              ;;
+            opensuse)
+              zypper --non-interactive refresh
+              zypper --non-interactive install --no-recommends git curl jq gpg2 ca-certificates createrepo_c
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dettivo-pkg-${{ matrix.artifact }}
+          path: build/pkg
+      - name: Cache test model and fixture clip
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ci-data/dettivo/models
+          key: distro-test-model-${{ hashFiles('scripts/models/fetch-test-model.sh') }}
+      - name: Fetch test model and fixture clip
+        run: scripts/models/fetch-test-model.sh
+        env:
+          XDG_DATA_HOME: ${{ github.workspace }}/.ci-data
+      - name: Verify package revision, sign local repo and run clean-container install test
+        run: |
+          set -euo pipefail
+          test "$(cat build/pkg/REVISION)" = "$GITHUB_SHA"
+          (cd build/pkg && sha256sum --check --strict ARTIFACT_SHA256SUMS)
+          work="$(mktemp -d)"
+          trap 'gpgconf --homedir "$work/maker" --kill all 2>/dev/null || true; gpgconf --homedir "$work/sign" --kill all 2>/dev/null || true; rm -rf "$work"' EXIT
+          mkdir -m 700 "$work/maker"
+          GNUPGHOME="$work/maker" gpg --batch --quiet --pinentry-mode loopback --passphrase ci-test \
+            --quick-generate-key "Dettivo CI Test <ci@example.invalid>" ed25519 cert never 2>/dev/null
+          fpr="$(GNUPGHOME="$work/maker" gpg --with-colons --list-keys 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')"
+          GNUPGHOME="$work/maker" gpg --batch --quiet --pinentry-mode loopback --passphrase ci-test \
+            --quick-add-key "$fpr" ed25519 sign 1y 2>/dev/null
+          GNUPGHOME="$work/maker" gpg --armor --export >"$work/KEY.gpg" 2>/dev/null
+          secret="$(GNUPGHOME="$work/maker" gpg --batch --pinentry-mode loopback --passphrase ci-test --armor --export-secret-keys 2>/dev/null)"
+          GPG_PRIVATE_KEY="$secret" GPG_PASSPHRASE=ci-test DETTIVO_SIGNING_FINGERPRINT="$fpr" \
+            scripts/packaging/signing-key.sh "$work/sign" >/dev/null
+          export GNUPGHOME="$work/sign"
+          if [ "${{ matrix.format }}" = deb ]; then
+            pkg="$(find build/pkg -maxdepth 1 -name 'dettivo_*.deb' -printf '%p\n' | head -n 1)"
+            scripts/packaging/repo-deb.sh "$pkg" "${{ matrix.distro }}" "$work/repo" >/dev/null
+          else
+            pkg="$(find build/pkg -maxdepth 1 -name 'dettivo-*.x86_64.rpm' -printf '%p\n' | head -n 1)"
+            scripts/packaging/repo-rpm.sh "$pkg" "${{ matrix.distro }}" "$work/repo" >/dev/null
+          fi
+          unset GNUPGHOME
+          scripts/packaging/install-test-distro.sh \
+            --distro "${{ matrix.distro }}" \
+            --repo "$work/repo" \
+            --key "$work/KEY.gpg" \
+            --models .ci-data/dettivo/models \
+            --report "qa-evidence/install-test-${{ matrix.name }}.json"
+        env:
+          DETTIVO_EXPECTED_GIT_SHA: ${{ github.sha }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: install-test-${{ matrix.name }}
+          path: qa-evidence/
+          if-no-files-found: ignore

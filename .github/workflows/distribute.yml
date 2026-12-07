@@ -42,9 +42,18 @@ on:
         required: true
         type: string
       allow_downgrade:
-        description: Roll the pacman repository back to this older release; the AUR and plugin mirror jobs are skipped
+        description: Roll selected package repositories back to this older release; the AUR and plugin mirror jobs are skipped
         type: boolean
         default: false
+      channels:
+        description: Package repository channels to publish or roll back
+        type: choice
+        default: all
+        options:
+          - all
+          - pacman
+          - deb
+          - rpm
 
 concurrency:
   group: distribute
@@ -157,6 +166,7 @@ jobs:
   # already exists, so the repository can start from the current one.
   pacman-repo:
     name: pacman repo
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.channels == 'all' || inputs.channels == 'pacman' }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     container:
@@ -197,6 +207,133 @@ jobs:
         env:
           # A dispatch publishes an older release over a newer one only
           # when asked to (a rollback); otherwise repo-upload.sh refuses.
+          DETTIVO_ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade && '1' || '' }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  # Signed APT repositories (ADR 0113): publishes each release's .deb to
+  # https://pkg.dettivo.dev/deb/debian-13/ and .../deb/ubuntu-26.04/.
+  deb-repo:
+    name: deb repo (${{ matrix.distro }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.channels == 'all' || inputs.channels == 'deb' }}
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: debian-13
+            suite: trixie
+          - distro: ubuntu-26.04
+            suite: resolute
+    container:
+      image: docker.io/library/debian:trixie@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9
+    steps:
+      - run: |
+          DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git curl ca-certificates gnupg apt-utils gzip gh awscli
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download and verify the release's .deb package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          pattern="dettivo_${VERSION}-1.${SUITE}_amd64.deb"
+          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" \
+            --pattern "$pattern" \
+            --pattern "$pattern.sha256"
+          test -f "$pattern"
+          test "$(awk '{ print $2 }' "$pattern.sha256" | sed 's/^\*//')" = "$pattern"
+          sha256sum --check --strict "$pattern.sha256"
+          echo "PACKAGE=$RUNNER_TEMP/release/$pattern" >>"$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SUITE: ${{ matrix.suite }}
+      - name: Build and sign the APT repository
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          scripts/packaging/signing-key.sh "$GNUPGHOME"
+          scripts/packaging/repo-deb.sh "$PACKAGE" "${{ matrix.distro }}" "$RUNNER_TEMP/repo"
+          gpgconf --homedir "$GNUPGHOME" --kill all
+          rm -rf "$GNUPGHOME"
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Publish to pkg.dettivo.dev
+        run: scripts/packaging/repo-deb-upload.sh "${{ matrix.distro }}" "$RUNNER_TEMP/repo"
+        env:
+          DETTIVO_ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade && '1' || '' }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  # Signed RPM repositories (ADR 0113): signs each release's .rpm in place
+  # inside its own distro container (so Fedora uses RPM 6 rpmsign and openSUSE
+  # uses RPM 4.20 rpmsign) and publishes to https://pkg.dettivo.dev/rpm/fedora/x86_64/
+  # and .../rpm/opensuse/x86_64/.
+  rpm-repo:
+    name: rpm repo (${{ matrix.distro }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.channels == 'all' || inputs.channels == 'rpm' }}
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            image: docker.io/library/fedora:44@sha256:b189269dfee735c54ebcd3b4e43ff2dc0d4a4b07855468970217c9df57968eb0
+          - distro: opensuse
+            image: registry.opensuse.org/opensuse/tumbleweed:latest@sha256:1b8fb91f298b7a91decd814074ec33b81da4317767c87b964c07d8cde3c7ae78
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Install repository signing and upload tools
+        run: |
+          set -euo pipefail
+          case "${{ matrix.distro }}" in
+            fedora)
+              dnf -y install git curl ca-certificates gnupg2 rpm-sign createrepo_c python3 gh awscli2
+              ;;
+            opensuse)
+              zypper --non-interactive refresh
+              zypper --non-interactive install --no-recommends git curl ca-certificates gpg2 createrepo_c python3 gh aws-cli
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download and verify the release's .rpm package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          pattern="dettivo-${VERSION}-1.${DISTRO}.x86_64.rpm"
+          gh release download "v${VERSION}" --repo "${GITHUB_REPOSITORY}" \
+            --pattern "$pattern" \
+            --pattern "$pattern.sha256"
+          test -f "$pattern"
+          test "$(awk '{ print $2 }' "$pattern.sha256" | sed 's/^\*//')" = "$pattern"
+          sha256sum --check --strict "$pattern.sha256"
+          echo "PACKAGE=$RUNNER_TEMP/release/$pattern" >>"$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DISTRO: ${{ matrix.distro }}
+      - name: Sign the RPM and build the repository
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          scripts/packaging/signing-key.sh "$GNUPGHOME"
+          scripts/packaging/repo-rpm.sh "$PACKAGE" "${{ matrix.distro }}" "$RUNNER_TEMP/repo"
+          gpgconf --homedir "$GNUPGHOME" --kill all
+          rm -rf "$GNUPGHOME"
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Publish to pkg.dettivo.dev
+        run: scripts/packaging/repo-rpm-upload.sh "${{ matrix.distro }}" "$RUNNER_TEMP/repo"
+        env:
           DETTIVO_ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade && '1' || '' }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

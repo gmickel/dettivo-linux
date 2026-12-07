@@ -1,0 +1,15 @@
+Package: dettivo
+Version: @VERSION@-1.@SUITE@
+Architecture: amd64
+Maintainer: Gordon Mickel <gordon@mickel.tech>
+Homepage: https://github.com/gmickel/dettivo-linux
+Section: sound
+Priority: optional
+Installed-Size: @INSTALLED_SIZE@
+Depends: @DEPENDS@
+Recommends: pipewire-pulse | pipewire-alsa
+Suggests: vulkan-icd
+Description: Speech workstation for Linux: dictation, meetings and history on local engines
+ Native Wayland speech workstation running local speech-to-text, diarization,
+ neural cleanup and optional language model engines out of process.
+ Requires Qt 6.8 or newer.
