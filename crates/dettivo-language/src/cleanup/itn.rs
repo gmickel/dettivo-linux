@@ -202,7 +202,17 @@ fn en_number(words: &[String]) -> Option<u128> {
             }
             group.tens = Some(v);
         } else if let Some(v) = digits(part) {
-            if group.small().is_some() || (parts.len() > 1 && v >= 100) {
+            // A numeral fills what is left of its place: below 100 after
+            // `hundred`, below 1000 after `thousand`, any size on its own;
+            // the scale after it checks its own multiplier.
+            let room = if group.hundreds.is_some() {
+                100
+            } else if thousands.is_some() {
+                1000
+            } else {
+                u128::MAX
+            };
+            if group.small().is_some() || v >= room {
                 return None;
             }
             (group.ones, group.closed) = (Some(v), true);
@@ -220,7 +230,7 @@ fn en_number(words: &[String]) -> Option<u128> {
             continue;
         } else if part == "thousand" {
             let v = group.value().unwrap_or(1);
-            if and_pending || thousands.is_some() || v == 0 {
+            if and_pending || thousands.is_some() || !(1..1000).contains(&v) {
                 return None;
             }
             (thousands, group) = (Some(v), Group::default());
@@ -380,120 +390,5 @@ pub(crate) fn format_span(kind: &str, words: &[String], lang: &str) -> Option<St
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn f(kind: &str, text: &str, lang: &str) -> Option<String> {
-        let words: Vec<String> = text.split(' ').map(String::from).collect();
-        format_span(kind, &words, lang)
-    }
-
-    #[test]
-    fn numbers_times_and_units_parse_in_both_languages() {
-        assert_eq!(f("NUMBER", "twenty-one", "en").as_deref(), Some("21"));
-        assert_eq!(
-            f("NUMBER", "two hundred and five", "en").as_deref(),
-            Some("205")
-        );
-        assert_eq!(f("NUMBER", "three thousand", "en").as_deref(), Some("3000"));
-        assert_eq!(f("NUMBER", "einundzwanzig", "de").as_deref(), Some("21"));
-        assert_eq!(
-            f("NUMBER", "dreihundertzwölf", "de").as_deref(),
-            Some("312")
-        );
-        assert_eq!(
-            f("NUMBER", "vierzehn Uhr dreißig", "de").as_deref(),
-            Some("14:30")
-        );
-        assert_eq!(f("NUMBER", "neun Uhr", "de").as_deref(), Some("09:00"));
-        assert_eq!(f("NUMBER", "three o'clock", "en").as_deref(), Some("3:00"));
-        assert_eq!(
-            f("UNIT", "fifty milliseconds", "en").as_deref(),
-            Some("50 ms")
-        );
-        assert_eq!(f("UNIT", "zehn Prozent", "de").as_deref(), Some("10%"));
-        assert_eq!(f("UNIT", "five dollars", "en").as_deref(), Some("$5"));
-        assert_eq!(f("NUMBER", "the", "en"), None);
-        assert_eq!(f("NUMBER", "-5", "en"), None);
-        assert_eq!(f("NUMBER", "-5", "de"), None);
-        assert_eq!(f("UNIT", "-5 milliseconds", "en"), None);
-        assert_eq!(f("UNIT", "milliseconds", "en"), None);
-    }
-
-    #[test]
-    fn a_sequence_or_range_is_never_summed_into_a_number() {
-        let n = |text: &str, lang: &str| f("NUMBER", text, lang);
-        for (text, want) in [
-            ("twenty-one", "21"),
-            ("ninety nine", "99"),
-            ("one hundred", "100"),
-            ("hundred and five", "105"),
-            ("nineteen hundred", "1900"),
-            ("two thousand and twenty-four", "2024"),
-            ("one thousand two hundred thirty four", "1234"),
-            ("5 thousand", "5000"),
-            ("2024", "2024"),
-            ("zero", "0"),
-        ] {
-            assert_eq!(n(text, "en").as_deref(), Some(want), "{text}");
-        }
-        for text in [
-            "one two three",
-            "five-six",
-            "five six",
-            "ten twenty",
-            "twenty thirty",
-            "nineteen eighty-four",
-            "three oh five",
-            "hundred hundred",
-            "two hundred three hundred",
-            "thousand thousand",
-            "one and two",
-            "two hundred and",
-            "twenty-ten",
-            "1 2 3",
-            "twenty 5",
-        ] {
-            assert_eq!(n(text, "en"), None, "{text}");
-        }
-        for (text, want) in [
-            ("fünf und zwanzig", "25"),
-            ("zwei hundert dreißig", "230"),
-            ("neunzehnhundert", "1900"),
-            ("hundertzwei", "102"),
-        ] {
-            assert_eq!(n(text, "de").as_deref(), Some(want), "{text}");
-        }
-        for text in [
-            "eins zwei drei",
-            "zehn zwanzig",
-            "drei zehn",
-            "hundert hundert",
-            "zwei hundert drei hundert",
-            "zehnundzwanzig",
-            "zwanzig und fünf",
-        ] {
-            assert_eq!(n(text, "de"), None, "{text}");
-        }
-        assert_eq!(
-            f("UNIT", "five six seconds", "en"),
-            None,
-            "a range before a unit stays"
-        );
-    }
-
-    #[test]
-    fn addresses_need_their_markers() {
-        assert_eq!(
-            f("EMAIL", "ada at example dot com", "en").as_deref(),
-            Some("ada@example.com")
-        );
-        assert_eq!(f("EMAIL", "ada at example", "en"), None);
-        assert_eq!(
-            f("URL", "example dot org slash docs", "en").as_deref(),
-            Some("example.org/docs")
-        );
-        assert_eq!(f("URL", "example org", "en"), None);
-        assert_eq!(f("CODE", "x dot y", "en"), None);
-    }
-}
+#[path = "itn_tests.rs"]
+mod tests;
