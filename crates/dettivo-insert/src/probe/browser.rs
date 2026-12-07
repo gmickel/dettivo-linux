@@ -254,7 +254,7 @@ async fn query_atspi(raw: &RawWindow, per_call: Duration, total: Duration) -> Op
     let mut name_matches = Vec::new();
     for app_ref in apps {
         if Instant::now() >= deadline {
-            return None;
+            break;
         }
         let Some(Ok(app)) = bounded(deadline, per_call, app_ref.into_accessible_proxy(&zbus)).await
         else {
@@ -263,7 +263,9 @@ async fn query_atspi(raw: &RawWindow, per_call: Duration, total: Duration) -> Op
         if let Some(pid) = raw.pid {
             if process_id(&zbus, &app, deadline, per_call).await == Some(pid) {
                 pid_matches.push(app);
-                continue;
+                // The focused browser's PID matched: stop scanning remaining
+                // AT-SPI peers so a slow unrelated app cannot consume the budget.
+                break;
             }
         }
         if let Some(Ok(name)) = bounded(deadline, per_call, app.name()).await {
@@ -273,7 +275,10 @@ async fn query_atspi(raw: &RawWindow, per_call: Duration, total: Duration) -> Op
         }
     }
 
-    let require_explicit_match = pid_matches.is_empty() && raw.pid.is_some();
+    // Without a PID match (either sandboxed PID mismatch or compositor omitted
+    // PID), require an explicitly Active or uniquely title-matched frame so a
+    // background browser's single inactive frame is never selected.
+    let require_explicit_match = pid_matches.is_empty();
     let candidates = if !pid_matches.is_empty() {
         pid_matches
     } else {
@@ -333,7 +338,7 @@ async fn find_document_url(
     let mut meta = Vec::new();
     for child in frames.into_iter().take(MAX_NODES) {
         if Instant::now() >= deadline {
-            return None;
+            break;
         }
         let Some(Ok(node)) = bounded(deadline, per_call, child.into_accessible_proxy(zbus)).await
         else {
@@ -343,12 +348,20 @@ async fn find_document_url(
             .await
             .and_then(Result::ok)
             .unwrap_or_default();
-        let name = bounded(deadline, per_call, node.name())
-            .await
-            .and_then(Result::ok)
-            .unwrap_or_default();
-        meta.push((states.contains(State::Active), name));
+        let is_active = states.contains(State::Active);
+        let name = if is_active {
+            String::new()
+        } else {
+            bounded(deadline, per_call, node.name())
+                .await
+                .and_then(Result::ok)
+                .unwrap_or_default()
+        };
+        meta.push((is_active, name));
         nodes.push(node);
+        if is_active {
+            break;
+        }
     }
 
     let selected = select_focused_indices(&meta, window_title, require_explicit_match);
