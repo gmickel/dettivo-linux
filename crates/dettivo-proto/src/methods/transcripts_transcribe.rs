@@ -53,9 +53,11 @@ pub struct TranscribeResult {
     pub text: String,
     /// Raw transcript text before language processing.
     pub raw_text: String,
-    /// Formatted output in the requested `format` (`txt`, `srt`, `vtt`, `json`).
-    pub rendered: String,
-    /// Format used for `rendered`.
+    /// Formatted output for text/subtitle formats (`txt`, `srt`, `vtt`); omitted
+    /// for `json` so structured segments are not duplicated on the wire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rendered: Option<String>,
+    /// Format used for rendering (`txt`, `srt`, `vtt`, `json`).
     pub format: String,
     /// Detected or requested language tag.
     pub language: String,
@@ -67,7 +69,9 @@ pub struct TranscribeResult {
     pub model: String,
     /// Decoded audio duration in milliseconds.
     pub duration_ms: u64,
-    /// Timed segments produced by the chunked pipeline.
+    /// Timed segments produced by the chunked pipeline (included for `json`;
+    /// omitted for text/subtitle formats to keep responses compact).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub segments: Vec<Segment>,
     /// Optional notice (for example `"silent"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]

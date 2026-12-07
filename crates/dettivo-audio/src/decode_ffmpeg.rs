@@ -43,7 +43,7 @@ pub(crate) fn probe(
             "-select_streams",
             "a:0",
             "-show_entries",
-            "format=format_name,duration:stream=codec_name,sample_rate,channels",
+            "format=format_name,duration:stream=codec_name,sample_rate,channels,start_time",
             "-of",
             "json",
         ])
@@ -52,25 +52,21 @@ pub(crate) fn probe(
         .output();
 
     let Ok(out) = output else {
-        // `ffmpeg` is available even if `ffprobe` is missing; trust Symphonia's
-        // container/codec hint if one was found, else refuse unknown container.
-        if let Some(codec) = codec_hint {
-            return Ok(Info {
-                content_type: content_type.to_string(),
-                container: expected_containers
-                    .first()
-                    .copied()
-                    .unwrap_or("media")
-                    .to_string(),
-                codec: codec.to_string(),
-                sample_rate: SAMPLE_RATE,
-                channels: 1,
-                duration_ms: None,
-            });
-        }
-        return Err(DecodeError::NoContainer(
-            "ffprobe is not installed to inspect this container".into(),
-        ));
+        // `ffmpeg` is available even if `ffprobe` is missing; proceed with
+        // conservative defaults and let `ffmpeg` validate the stream on decode.
+        return Ok(Info {
+            content_type: content_type.to_string(),
+            container: expected_containers
+                .first()
+                .copied()
+                .unwrap_or("media")
+                .to_string(),
+            codec: codec_hint.unwrap_or("unknown").to_string(),
+            sample_rate: SAMPLE_RATE,
+            channels: 1,
+            duration_ms: None,
+            start_offset_ms: 0,
+        });
     };
 
     if !out.status.success() {
@@ -122,6 +118,12 @@ pub(crate) fn probe(
         .and_then(|s| s.parse::<f64>().ok())
         .filter(|d| d.is_finite() && *d >= 0.0)
         .map(|d| (d * 1000.0).round() as u64);
+    let start_offset_ms = stream["start_time"]
+        .as_str()
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|t| t.is_finite() && *t > 0.0)
+        .map(|t| (t * 1000.0).round() as u64)
+        .unwrap_or(0);
     let container = format_names
         .split(',')
         .next()
@@ -136,6 +138,7 @@ pub(crate) fn probe(
         sample_rate,
         channels,
         duration_ms,
+        start_offset_ms,
     })
 }
 

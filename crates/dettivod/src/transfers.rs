@@ -399,6 +399,31 @@ impl Transfers {
         })
     }
 
+    /// Atomically validates and claims a committed upload so two concurrent
+    /// consumers can never read or clean up the same staging file.
+    pub fn claim_upload(&self, id: &str) -> Result<Upload, JsonRpcError> {
+        let mut g = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(t) = g.get(id) else {
+            return Err(not_found());
+        };
+        if t.direction != Direction::Upload {
+            return Err(invalid(format!("{id} is a download")));
+        }
+        if !t.committed {
+            return Err(JsonRpcError::new(
+                AppCode::Conflict,
+                format!("{id} is not committed yet"),
+                ErrorDetails::conflict_kind("transferNotCommitted"),
+            ));
+        }
+        let t = g.remove(id).ok_or_else(not_found)?;
+        Ok(Upload {
+            id: id.to_string(),
+            path: t.path,
+            content_type: t.content_type,
+        })
+    }
+
     /// Forgets a consumed upload and hands its file to the caller, who
     /// removes it when done (an import job decodes it in its own thread).
     pub fn take_upload(&self, id: &str) -> PathBuf {

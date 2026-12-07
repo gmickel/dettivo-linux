@@ -14,7 +14,7 @@ The history spec landed `transcripts.import` as a single-take path: WAV read dir
 
 ## Decision
 
-`crates/dettivo-audio/src/decode.rs` decodes every FR-S6 type in-process through Symphonia 0.6 (features `wav`, `aiff`, `caf`, `isomp4`, `aac`, `alac`, `mp3`, `flac`, `ogg`, `vorbis`, `pcm`) and resamples to 16 kHz mono through a windowed-sinc `rubato` resampler, packet by packet, so a one-hour file never sits in memory whole. The declared content type picks the probe hint and the set of containers it may turn out to be; a file whose container is not in that set is refused naming both (`the upload declares audio/flac but its container is mp3`). `ffmpeg` is out of the daemon. Opus inside Ogg has no decoder here and is refused naming the codec.
+`crates/dettivo-audio/src/decode.rs` decodes every FR-S6 type in-process through Symphonia 0.6 (features `wav`, `aiff`, `caf`, `isomp4`, `aac`, `alac`, `mp3`, `flac`, `ogg`, `vorbis`, `pcm`) and resamples to 16 kHz mono through a windowed-sinc `rubato` resampler, packet by packet, so a one-hour file never sits in memory whole. The declared content type picks the probe hint and the set of containers it may turn out to be; a file whose container is not in that set is refused naming both (`the upload declares audio/flac but its container is mp3`). For Opus tracks and video containers (`.opus`, `.mp4`, `.mov`, `.mkv`, `.webm`) whose audio codec Symphonia does not decode in-process, `decode_ffmpeg.rs` falls back cleanly to `ffmpeg` on `PATH` and reports the missing codec clearly when `ffmpeg` is absent.
 
 `crates/dettivo-transcribe` is the pipeline every import and re-run runs through, and the meeting spec reuses its merger:
 

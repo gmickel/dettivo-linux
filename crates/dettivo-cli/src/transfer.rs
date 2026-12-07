@@ -108,7 +108,7 @@ pub fn content_type_of(file: &Path) -> Option<&'static str> {
     {
         Some("wav") => Some("audio/wav"),
         Some("mp3") => Some("audio/mpeg"),
-        Some("mp4") => Some("video/mp4"),
+        Some("mp4") => Some("audio/mp4"),
         Some("m4a") => Some("audio/m4a"),
         Some("aac") => Some("audio/aac"),
         Some("caf") => Some("audio/caf"),
@@ -322,7 +322,7 @@ mod tests {
         assert_eq!(content_type_of(Path::new("a.WAV")), Some("audio/wav"));
         assert_eq!(content_type_of(Path::new("call.m4a")), Some("audio/m4a"));
         assert_eq!(content_type_of(Path::new("note.opus")), Some("audio/opus"));
-        assert_eq!(content_type_of(Path::new("clip.mp4")), Some("video/mp4"));
+        assert_eq!(content_type_of(Path::new("clip.mp4")), Some("audio/mp4"));
         assert_eq!(
             content_type_of(Path::new("clip.mkv")),
             Some("video/x-matroska")

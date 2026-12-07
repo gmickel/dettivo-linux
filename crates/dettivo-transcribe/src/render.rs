@@ -108,11 +108,24 @@ fn cue_text(segment: &Segment) -> &str {
         .trim()
 }
 
+/// Flattens embedded newlines/blank lines so a cue can never split or end early.
+fn flatten_cue(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Escapes WebVTT markup characters and flattens whitespace so literal text stays literal.
+fn escape_vtt(text: &str) -> String {
+    flatten_cue(text)
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 fn render_srt(segments: &[Segment], fallback_text: &str, duration_ms: u64) -> String {
     let mut out = String::new();
     let mut index = 1usize;
     for seg in segments {
-        let body = cue_text(seg);
+        let body = flatten_cue(cue_text(seg));
         if body.is_empty() {
             continue;
         }
@@ -128,7 +141,7 @@ fn render_srt(segments: &[Segment], fallback_text: &str, duration_ms: u64) -> St
         index += 1;
     }
     if index == 1 {
-        let trimmed = fallback_text.trim();
+        let trimmed = flatten_cue(fallback_text);
         if !trimmed.is_empty() {
             let end_ms = duration_ms.max(1000);
             out.push_str(&format!(
@@ -145,7 +158,7 @@ fn render_vtt(segments: &[Segment], fallback_text: &str, duration_ms: u64) -> St
     let mut out = String::from("WEBVTT\n");
     let mut wrote = false;
     for seg in segments {
-        let body = cue_text(seg);
+        let body = escape_vtt(cue_text(seg));
         if body.is_empty() {
             continue;
         }
@@ -158,7 +171,7 @@ fn render_vtt(segments: &[Segment], fallback_text: &str, duration_ms: u64) -> St
         wrote = true;
     }
     if !wrote {
-        let trimmed = fallback_text.trim();
+        let trimmed = escape_vtt(fallback_text);
         if !trimmed.is_empty() {
             let end_ms = duration_ms.max(1000);
             out.push_str(&format!(
@@ -270,5 +283,14 @@ mod tests {
         assert_eq!(v["duration_ms"], 4250);
         assert_eq!(v["segments"].as_array().unwrap().len(), 1);
         assert!(v.get("ref").is_none());
+    }
+
+    #[test]
+    fn vtt_escapes_markup_and_flattens_blank_lines() {
+        let segs = [seg(0, 0, 1000, "Use <b>bold</b> & keep\n\nsingle cue.")];
+        let vtt = render(OutputFormat::Vtt, &sample(&segs));
+        assert!(vtt.contains("Use &lt;b&gt;bold&lt;/b&gt; &amp; keep single cue."));
+        let srt = render(OutputFormat::Srt, &sample(&segs));
+        assert!(srt.contains("Use <b>bold</b> & keep single cue."));
     }
 }

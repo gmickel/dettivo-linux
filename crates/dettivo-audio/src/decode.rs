@@ -111,6 +111,9 @@ pub struct Info {
     /// The container's own duration estimate; a lossy file may say
     /// nothing, and the decoded length always wins.
     pub duration_ms: Option<u64>,
+    /// Start offset of the audio stream relative to the container timeline,
+    /// in milliseconds (0 for ordinary audio files).
+    pub start_offset_ms: u64,
 }
 
 /// A streaming decoder: one block of 16 kHz mono samples per packet.
@@ -189,6 +192,7 @@ impl Decoder {
                 .map(|c| c.count() as u16)
                 .unwrap_or(1),
             duration_ms,
+            start_offset_ms: 0,
         };
         Ok(Self {
             track_id: track.id,

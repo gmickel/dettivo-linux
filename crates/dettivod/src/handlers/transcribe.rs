@@ -123,10 +123,11 @@ pub(crate) fn run_with_engine(
             p.format
         ))
     })?;
-    let upload = daemon.transfers().upload(&p.transfer_id)?;
-
+    let upload = daemon.transfers().claim_upload(&p.transfer_id)?;
+    let source_path = upload.path.clone();
+    let _source_guard = CleanupGuard::new(source_path.clone());
     let max_seconds = loaded.config.history.max_import_seconds;
-    let info = decode::probe(&upload.path, &upload.content_type).map_err(|e| {
+    let info = decode::probe(&source_path, &upload.content_type).map_err(|e| {
         let code = match e {
             DecodeError::Io(_) | DecodeError::TooLong { .. } => AppCode::InternalError,
             _ => AppCode::InvalidParams,
@@ -139,13 +140,11 @@ pub(crate) fn run_with_engine(
 
     let n = daemon.jobs().import_seq.fetch_add(1, Ordering::Relaxed) + 1;
     let job_id = format!("job_transcribe_{n}");
-    let source_path = daemon.transfers().take_upload(&upload.id);
-    let _source_guard = CleanupGuard::new(source_path.clone());
     let wav_path = source_path.with_extension("transcribe.wav");
     let mut wav_guard = CleanupGuard::new(wav_path.clone());
 
     publish_progress(daemon, &job_id, 0.0, None, Stage::Decoding);
-    let (_, samples) = decode::decode_to_wav(
+    let (decoded_info, samples) = decode::decode_to_wav(
         &source_path,
         &upload.content_type,
         &wav_path,
@@ -164,6 +163,7 @@ pub(crate) fn run_with_engine(
         JsonRpcError::new(code, e.to_string(), ErrorDetails::empty())
     })?;
     let decoded_ms = samples * 1000 / 16_000;
+    let start_offset_ms = decoded_info.start_offset_ms.max(info.start_offset_ms);
 
     let mut wav_source = WavSource::open(&wav_path).map_err(|e| {
         publish_progress(daemon, &job_id, 0.0, None, Stage::Failed);
@@ -234,10 +234,46 @@ pub(crate) fn run_with_engine(
     let mode = pipeline_mode(p.mode);
     let outcome = pipeline::run(mode, &transcript.text, None, &lang_settings);
     let mut segments = transcript.contract_segments();
-    if mode == Mode::DeterministicPolish {
+    if start_offset_ms > 0 {
         for seg in &mut segments {
-            let seg_out = pipeline::run(Mode::DeterministicPolish, &seg.text, None, &lang_settings);
-            seg.polished_text = Some(seg_out.text);
+            seg.start_ms = seg.start_ms.saturating_add(start_offset_ms);
+            seg.end_ms = seg.end_ms.saturating_add(start_offset_ms);
+            for w in &mut seg.words {
+                w.start_ms = w.start_ms.saturating_add(start_offset_ms);
+                w.end_ms = w.end_ms.saturating_add(start_offset_ms);
+            }
+        }
+    }
+    match mode {
+        Mode::Raw => {
+            for seg in &mut segments {
+                let applied = dettivo_language::raw::apply(
+                    &seg.text,
+                    &replacements,
+                    d.spoken_punctuation,
+                    d.protect_tokens,
+                );
+                if applied != seg.text {
+                    seg.polished_text = Some(applied);
+                }
+            }
+        }
+        Mode::DeterministicPolish => {
+            for seg in &mut segments {
+                let seg_out =
+                    pipeline::run(Mode::DeterministicPolish, &seg.text, None, &lang_settings);
+                seg.polished_text = Some(seg_out.text);
+            }
+        }
+        Mode::Enhanced => {
+            if segments.len() == 1 {
+                segments[0].polished_text = Some(outcome.text.clone());
+            } else {
+                for seg in &mut segments {
+                    let seg_out = pipeline::run(Mode::Enhanced, &seg.text, None, &lang_settings);
+                    seg.polished_text = Some(seg_out.text);
+                }
+            }
         }
     }
 
@@ -273,6 +309,7 @@ pub(crate) fn run_with_engine(
         item.notice = transcript.notice.clone().map(Value::String);
         let retention = history.retention();
         let keep_audio = retention.keep_audio && retention.artifacts != ArtifactPolicy::None;
+        let mut retained_dest: Option<PathBuf> = None;
         if keep_audio {
             let dest = history.artifacts().dir(&item.id).join(AUDIO_FILE);
             if let Some(parent) = dest.parent() {
@@ -281,11 +318,18 @@ pub(crate) fn run_with_engine(
             if std::fs::rename(&wav_path, &dest).is_ok() {
                 wav_guard.keep();
                 item.audio_path = Some(dest.to_string_lossy().into_owned());
+                retained_dest = Some(dest);
             } else if std::fs::copy(&wav_path, &dest).is_ok() {
                 item.audio_path = Some(dest.to_string_lossy().into_owned());
+                retained_dest = Some(dest);
             }
         }
-        history.begin_item(&item).map_err(store_error)?;
+        if let Err(e) = history.save_completed_item(&item) {
+            if let Some(dest) = retained_dest {
+                let _ = std::fs::remove_file(&dest);
+            }
+            return Err(store_error(e));
+        }
         Some(transcript_ref(&item.id)?)
     } else {
         None
@@ -293,21 +337,26 @@ pub(crate) fn run_with_engine(
 
     publish_progress(daemon, &job_id, 1.0, None, Stage::Done);
 
-    let rendered = dettivo_transcribe::render::render(
-        format,
-        &RenderInput {
-            text: &outcome.text,
-            raw_text: &transcript.text,
-            language: &final_language,
-            mode: p.mode.as_str(),
-            provider: &provider,
-            model: &model,
-            duration_ms,
-            segments: &segments,
-            notice: transcript.notice.as_deref(),
-            reference: reference.as_ref(),
-        },
-    );
+    let (rendered, wire_segments) = if format == OutputFormat::Json {
+        (None, segments)
+    } else {
+        let text = dettivo_transcribe::render::render(
+            format,
+            &RenderInput {
+                text: &outcome.text,
+                raw_text: &transcript.text,
+                language: &final_language,
+                mode: p.mode.as_str(),
+                provider: &provider,
+                model: &model,
+                duration_ms,
+                segments: &segments,
+                notice: transcript.notice.as_deref(),
+                reference: reference.as_ref(),
+            },
+        );
+        (Some(text), Vec::new())
+    };
 
     json(TranscribeResult {
         text: outcome.text,
@@ -319,7 +368,7 @@ pub(crate) fn run_with_engine(
         provider,
         model,
         duration_ms,
-        segments,
+        segments: wire_segments,
         notice: transcript.notice,
         reference,
         job_id,

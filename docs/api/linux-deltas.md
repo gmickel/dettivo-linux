@@ -256,7 +256,7 @@ Every contract item, one row each. `just lint-deltas` reads the copied contract,
 | `automation.macros.audit.list` | method | deferred | `automation.dictation_macro_audit = false`. |
 | `events.subscribe` | method | implemented | Accepts the five Linux topics as well. |
 | `events.unsubscribe` | method | implemented | |
-| `transfer.begin` | method | implemented | Upload content types: the macOS list plus `audio/flac`, `audio/ogg` and `application/zip`. |
+| `transfer.begin` | method | implemented | Upload content types: the macOS list plus `audio/flac`, `audio/ogg`, `audio/opus`, `audio/webm`, `video/mp4`, `video/quicktime`, `video/x-matroska`, `video/webm`, and `application/zip`. |
 | `transfer.chunk` | method | implemented | Chunks arrive in order from 1; one more than `max_inflight` ahead is `RATE_LIMITED_LOCAL`. |
 | `transfer.pull` | method | implemented | Chunks from 1; `eof` on the last. |
 | `transfer.commit` | method | implemented | An upload's chunk count and SHA-256 are checked. |

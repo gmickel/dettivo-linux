@@ -103,7 +103,10 @@ pub fn run(cli: &Cli, client: &Client, args: &TranscribeArgs) -> Result<(), Fail
     )?;
     let transfer = begun["transfer_id"].as_str().unwrap_or("").to_string();
 
-    let show_progress = !cli.quiet && !cli.json && std::io::stderr().is_terminal();
+    let show_progress = !cli.quiet
+        && !cli.json
+        && std::io::stdout().is_terminal()
+        && std::io::stderr().is_terminal();
     let done = Arc::new(AtomicBool::new(false));
     let progress_thread = if show_progress {
         client
@@ -196,14 +199,21 @@ pub fn run(cli: &Cli, client: &Client, args: &TranscribeArgs) -> Result<(), Fail
     if cli.quiet {
         return Ok(());
     }
-    if cli.json {
-        println!("{result}");
-        return Ok(());
-    }
-    let rendered = result["rendered"].as_str().unwrap_or("");
     let mut stdout = std::io::stdout().lock();
-    let _ = stdout.write_all(rendered.as_bytes());
-    let _ = stdout.flush();
+    let payload = if cli.json {
+        format!("{result}\n")
+    } else if format == "json" {
+        let mut pretty =
+            serde_json::to_string_pretty(&result).unwrap_or_else(|_| result.to_string());
+        pretty.push('\n');
+        pretty
+    } else {
+        result["rendered"].as_str().unwrap_or("").to_string()
+    };
+    stdout
+        .write_all(payload.as_bytes())
+        .and_then(|()| stdout.flush())
+        .map_err(|e| Failure::new(Exit::Failure, format!("cannot write stdout: {e}")))?;
     Ok(())
 }
 

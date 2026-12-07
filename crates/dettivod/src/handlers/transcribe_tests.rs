@@ -112,7 +112,7 @@ fn transcribe_without_save_leaves_history_untouched_and_renders_all_formats() {
         ("txt", "Hello world from dettivo."),
         ("srt", "00:00:00,000 --> 00:00:01,000"),
         ("vtt", "WEBVTT\n\n00:00:00.000 --> 00:00:01.000"),
-        ("json", "\"mode\": \"deterministic_polish\""),
+        ("json", ""),
     ] {
         let tid = upload_bytes(&daemon, "audio/wav", &wav);
         let params = TranscribeParams {
@@ -139,12 +139,23 @@ fn transcribe_without_save_leaves_history_untouched_and_renders_all_formats() {
             res.reference.is_none(),
             "save=false must not create a History ref"
         );
-        assert!(
-            res.rendered.contains(expected_substr),
-            "format {fmt}: rendered {:?} missing {:?}",
-            res.rendered,
-            expected_substr
-        );
+        if fmt == "json" {
+            assert!(res.rendered.is_none(), "json omits duplicate rendered");
+            assert_eq!(res.segments.len(), 1);
+            assert_eq!(res.mode, "deterministic_polish");
+        } else {
+            assert!(
+                res.segments.is_empty(),
+                "text/subtitle omits duplicate segments"
+            );
+            let rendered = res.rendered.as_deref().unwrap_or("");
+            assert!(
+                rendered.contains(expected_substr),
+                "format {fmt}: rendered {:?} missing {:?}",
+                rendered,
+                expected_substr
+            );
+        }
     }
 
     let items = daemon
@@ -195,6 +206,21 @@ fn transcribe_with_save_persists_one_history_row() {
     assert_eq!(items[0].id, saved_ref.id.as_str());
     assert_eq!(items[0].final_text, "Saved transcript check");
     assert_eq!(items[0].raw_text, "saved transcript check");
+
+    // Completed --save rows must not remain marked busy; delete succeeds immediately.
+    daemon.history().delete(saved_ref.id.as_str()).unwrap();
+    let after = daemon
+        .history()
+        .with_store(|s| s.all(&dettivo_storage::dictations::ListFilter::default()))
+        .unwrap();
+    assert!(after.is_empty());
+
+    // A second consumer claiming the same transfer_id must fail cleanly.
+    let err = daemon
+        .transfers()
+        .claim_upload(&params.transfer_id)
+        .unwrap_err();
+    assert_eq!(err.code, AppCode::NotFound.rpc_code());
 }
 
 #[test]
@@ -274,7 +300,7 @@ fn transcribe_decodes_opus_and_video_without_mutating_history() {
         )
         .unwrap();
         let res: TranscribeResult = serde_json::from_value(val).unwrap();
-        assert_eq!(res.rendered, "Video soundtrack decoded\n");
+        assert_eq!(res.rendered.as_deref(), Some("Video soundtrack decoded\n"));
         assert!(res.reference.is_none());
     }
     let items = daemon

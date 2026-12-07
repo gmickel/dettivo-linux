@@ -29,16 +29,6 @@
       "provider": "whisper",
       "raw_text": "hello world",
       "rendered": "hello world\n",
-      "segments": [
-        {
-          "end_ms": 1000,
-          "index": 0,
-          "source_type": "microphone",
-          "speaker": null,
-          "start_ms": 0,
-          "text": "hello world"
-        }
-      ],
       "text": "hello world"
     }
   }
