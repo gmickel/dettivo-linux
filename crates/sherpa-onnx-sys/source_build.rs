@@ -189,13 +189,19 @@ fn headers(out: &Path) -> PathBuf {
     // SHERPA_ONNX_ARCHIVE_DIR seeds it; that directory is only read, so a
     // read-only one or one two builds share stays as it is, and a file
     // there that cannot be read or does not hash right is a miss.
-    // DETTIVO_SOURCE_CACHE or the download fills the miss.
+    // DETTIVO_SOURCE_CACHE or the download fills the miss. A verified copy
+    // already here is kept: the seed lands beside it and replaces nothing
+    // until it hashes right, so an offline rebuild never loses it.
     let name = ORT_ARCHIVE_URL.rsplit('/').next().expect("archive name");
     let archive = out.join("archives").join(name);
     fs::create_dir_all(out.join("archives")).expect("source archive directory");
-    if let Some(dir) = env::var_os("SHERPA_ONNX_ARCHIVE_DIR") {
-        if fs::copy(PathBuf::from(dir).join(name), &archive).is_err() {
-            let _ = fs::remove_file(&archive);
+    let whole = |path: &Path| path.is_file() && super::sha256_of(path) == ORT_ARCHIVE_SHA256;
+    if let (false, Some(dir)) = (whole(&archive), env::var_os("SHERPA_ONNX_ARCHIVE_DIR")) {
+        let seed = archive.with_extension("seed");
+        if fs::copy(PathBuf::from(dir).join(name), &seed).is_ok() && whole(&seed) {
+            fs::rename(&seed, &archive).expect("place the seeded archive");
+        } else {
+            let _ = fs::remove_file(&seed);
         }
     }
     super::fetch(ORT_ARCHIVE_URL, &archive, ORT_ARCHIVE_SHA256);
