@@ -306,6 +306,11 @@ void OsdHostTest::aDictationBesideAMeetingHandsThePillBack()
     link.notify(QStringLiteral("meeting.state"), recording);
     link.notify(QStringLiteral("dictation.state"), dictation("recording", "idle"));
     QCOMPARE(model.hint(), QStringLiteral("release to insert"));
+    // A microphone restart and an older meeting's pass leave the take's pill.
+    link.notify(QStringLiteral("meeting.state"), recording);
+    QJsonObject older{{QStringLiteral("meeting_id"), QStringLiteral("m0")}, {QStringLiteral("state"), QStringLiteral("completed")}};
+    link.notify(QStringLiteral("meeting.state"), older);
+    QCOMPARE(model.hint(), QStringLiteral("release to insert"));
     link.notify(QStringLiteral("dictation.state"), dictation("cancelled", "recording"));
     QCOMPARE(model.state(), QStringLiteral("listening"));
     QCOMPARE(model.hint(), QStringLiteral("1:01"));

@@ -145,6 +145,7 @@ private:
     qint64 m_meetingBaseMs = 0;
     // A meeting records, whether or not the pill shows it right now.
     bool m_meetingRecording = false;
+    QString m_meetingId;
     QElapsedTimer m_meetingSince;
 };
 

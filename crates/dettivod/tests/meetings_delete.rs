@@ -40,7 +40,7 @@ fn lay_out(tree: &Tree, id: &str) -> PathBuf {
     let mut legacy = dettivo_storage::seed_meetings::sample();
     legacy.raw_text = "DELETED_PRIVATE_TRANSCRIPT".into();
     legacy.final_text = legacy.raw_text.clone();
-    std::fs::write(dir.join("metadata.json"), serde_json::to_vec(&json!({"meeting": legacy, "takes": [], "journal": "journal.jsonl", "checkpoint_schema": 1})).unwrap()).unwrap();
+    std::fs::write(dir.join("metadata.json"), serde_json::to_vec(&json!({"meeting": legacy, "takes": [], "dictation_spans": [{"start_ms": 500, "end_ms": 1000}], "journal": "journal.jsonl", "checkpoint_schema": 1})).unwrap()).unwrap();
     let mut checkpoint = dettivo_meeting::checkpoint::Checkpoint::new(id, "2026-01-01T00:00:00Z");
     checkpoint.segments = dettivo_storage::seed_meetings::sample().segments;
     checkpoint.segments[0].text = "DELETED_PRIVATE_TRANSCRIPT".into();
@@ -143,6 +143,8 @@ fn transcript_only_keeps_the_row_the_notes_and_the_audio() {
     let manifest: Value =
         serde_json::from_slice(&std::fs::read(dir.join("metadata.json")).unwrap()).unwrap();
     assert!(manifest.get("meeting").is_none());
+    // The silenced spans stay with the audio they describe.
+    assert_eq!(manifest["dictation_spans"][0]["end_ms"], 1000);
     assert!(
         dettivo_meeting::checkpoint::Checkpoint::read(&dir)
             .unwrap()

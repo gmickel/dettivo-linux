@@ -146,8 +146,7 @@ void OsdModel::pillHidden()
     endDictationPill();
 }
 
-// A dictation beside a recording meeting hands the pill back to the
-// meeting when its own outcome is gone.
+// A dictation beside a recording meeting hands the pill back once its outcome is gone.
 void OsdModel::endDictationPill()
 {
     if (m_meetingRecording)
@@ -224,11 +223,18 @@ void OsdModel::applyEngineState(const QJsonObject &payload)
 void OsdModel::applyMeetingState(const QJsonObject &payload)
 {
     const QString state = str(payload, "state");
+    const QString id = str(payload, "meeting_id");
+    // Another meeting's later passes never touch the one that records.
+    if (state != QStringLiteral("recording") && m_meetingRecording && !id.isEmpty() && id != m_meetingId)
+        return;
+    const bool dictating = m_meetingRecording && !m_meeting && m_state != QStringLiteral("hidden");
     m_meetingRecording = state == QStringLiteral("recording");
+    m_meetingId = id;
     if (m_meetingRecording) {
         m_meetingBaseMs = qint64(payload.value(QStringLiteral("duration_ms")).toDouble(0.0));
         m_meetingSince.start();
-        showMeeting();
+        if (!dictating) // a microphone restart leaves a dictation's pill alone
+            showMeeting();
         return;
     }
     if (!m_meeting)
@@ -349,7 +355,6 @@ void OsdModel::applyFailure(const QString &reason)
         t.reason = reason;
         t.action = tr("run dettivo doctor");
     } else if (reason.startsWith(QStringLiteral("the meeting"))) {
-        // A dictation refused beside a meeting on the same engine.
         t.title = tr("Meeting recording");
         t.reason = reason;
         t.action = tr("dictate with another model");

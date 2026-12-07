@@ -67,8 +67,15 @@ impl Spans {
         });
     }
 
+    /// Forgets the newest span unless it is journaled: a capture that
+    /// failed to open ended it through `failed` before the start's error
+    /// discards it, and the holdback still holds its chunks.
     fn discard(&self) {
-        self.with(|spans| spans.retain(|s| s.end.is_some()));
+        self.with(|spans| {
+            if spans.last().is_some_and(|s| !s.journaled) {
+                spans.pop();
+            }
+        });
     }
 
     /// Zeroes the samples of `pcm`, whose last sample was captured at
@@ -307,6 +314,11 @@ mod tests {
         let mut pcm = vec![7i16; 1600];
         spans.silence(&mut pcm, t0 + ms(100));
         assert!(pcm.iter().all(|&s| s == 7));
+        assert!(spans.settled(t0 + ms(1000), true).is_empty());
+        // A start whose capture failed: ended by `failed`, then discarded.
+        spans.begin(t0 + ms(90));
+        spans.end(t0 + ms(95));
+        spans.discard();
         assert!(spans.settled(t0 + ms(1000), true).is_empty());
     }
 

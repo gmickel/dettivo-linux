@@ -129,8 +129,11 @@ fn start_reserved(
     }
     // A meeting marks the span before the slow steps below, so its
     // holdback still covers the pre-roll; a start that fails forgets it.
-    let marked = crate::meeting_overlap::admit(daemon, pressed_at)?;
-    let started = start_admitted(daemon, &loaded, policy, expected, pressed_at);
+    // One engine for the admission and the take, so a selection changed
+    // meanwhile never starts the take on the meeting's engine.
+    let engine = daemon.engines().engine();
+    let marked = crate::meeting_overlap::admit(daemon, engine.provider(), pressed_at)?;
+    let started = start_admitted(daemon, &loaded, policy, engine, expected, pressed_at);
     if started.is_err() && marked {
         daemon.meetings().dictation_link().discarded();
     }
@@ -141,6 +144,7 @@ fn start_admitted(
     daemon: &Daemon,
     loaded: &dettivo_core::config::Loaded,
     policy: dettivo_session::Policy,
+    engine: Arc<dyn dettivo_speech::SttEngine>,
     expected: Option<SessionTarget>,
     pressed_at: Instant,
 ) -> Result<Snapshot, JsonRpcError> {
@@ -149,7 +153,6 @@ fn start_admitted(
         _ => capture_target(daemon),
     };
     daemon.engines().ensure_selected_verified()?;
-    let engine = daemon.engines().engine();
     let vad = daemon.engines().voice_detector(&daemon.paths, loaded);
     daemon.engines().preload_session_start();
     daemon

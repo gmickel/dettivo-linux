@@ -31,13 +31,13 @@ pub fn refusal_reason(provider: &str) -> String {
 /// Admits a dictation start while a meeting is active, after the
 /// dictation slot was found free; answers whether the meeting marked a
 /// span the caller must discard when the start fails.
-pub fn admit(daemon: &Daemon, pressed_at: Instant) -> Result<bool, JsonRpcError> {
+/// `provider` is the dictation engine's, the one the take will run on.
+pub fn admit(daemon: &Daemon, provider: &str, pressed_at: Instant) -> Result<bool, JsonRpcError> {
     let Some(meeting) = daemon.meetings().snapshot() else {
         return Ok(false);
     };
-    let provider = daemon.engines().engine().provider().to_string();
     if provider == meeting.provider {
-        return Err(refuse(daemon.bus(), &provider));
+        return Err(refuse(daemon.bus(), provider));
     }
     let from = pressed_at.checked_sub(PRE_ROLL).unwrap_or(pressed_at);
     Ok(daemon.meetings().dictation_link().began(from))
@@ -68,9 +68,8 @@ fn refuse(bus: &EventBus, provider: &str) -> JsonRpcError {
     }
     JsonRpcError::new(
         AppCode::Conflict,
-        format!(
-            "A meeting is recording on the {provider} engine the dictation would use; dictate during meetings with a model of another provider"
-        ),
+        // The contract's refusal, word for word; the pill carries the why.
+        "A meeting session is active",
         ErrorDetails::conflict_kind("sessionActive"),
     )
 }
