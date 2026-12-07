@@ -139,23 +139,6 @@ impl Daemon {
         // The mock microphone is the mock audio path: cues are logged, not
         // played, so a test can prove which sounds a session asked for.
         let sounds_log = (qa.mock_mode || qa.mock_mic.is_some()).then(|| qa_dir.join("sounds.txt"));
-        let feedback = Arc::new(Feedback::new(
-            config.clone(),
-            paths.runtime_dir.join("sounds"),
-            sounds_log,
-        ));
-        let self_target = Arc::new(SelfTargetAllowance::default());
-        let joins = Arc::new(Continuation::new(Arc::new(IdleMonitor::start())));
-        let inserter = Arc::new(ChainInserter::new(
-            insert.clone(),
-            config.clone(),
-            self_target.clone(),
-            joins.clone(),
-        ));
-        let mut dictation =
-            Dictation::new(&paths, bus.clone(), inserter, history.clone(), feedback);
-        dictation.set_continuation(joins);
-        dictation.set_local_llm(engines.local_llm());
         let analysis = Arc::new(Analysis::new(config.clone(), bus.clone(), history.clone()));
         analysis.set_local_llm(engines.analysis_llm());
         let meeting_archive = Arc::new(MeetingArchive::new(
@@ -169,6 +152,24 @@ impl Daemon {
             history.meeting_artifacts().clone(),
             meeting_archive.clone(),
         );
+        let feedback = Arc::new(Feedback::new(
+            config.clone(),
+            paths.runtime_dir.join("sounds"),
+            sounds_log,
+            meetings.dictation_link(),
+        ));
+        let self_target = Arc::new(SelfTargetAllowance::default());
+        let joins = Arc::new(Continuation::new(Arc::new(IdleMonitor::start())));
+        let inserter = Arc::new(ChainInserter::new(
+            insert.clone(),
+            config.clone(),
+            self_target.clone(),
+            joins.clone(),
+        ));
+        let mut dictation =
+            Dictation::new(&paths, bus.clone(), inserter, history.clone(), feedback);
+        dictation.set_continuation(joins);
+        dictation.set_local_llm(engines.local_llm());
         let transfers = Transfers::new(&paths.cache_dir, crate::platform::transfer_caps());
         transfers.set_max_upload(
             config

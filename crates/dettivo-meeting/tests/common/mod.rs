@@ -229,6 +229,7 @@ pub fn policy() -> Policy {
         tuning: LiveSettings::default(),
         transcribe: dettivo_transcribe::Settings::default(),
         prompt: None,
+        exclude_dictation: false,
     }
 }
 

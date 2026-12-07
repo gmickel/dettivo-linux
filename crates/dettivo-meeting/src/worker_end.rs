@@ -332,6 +332,7 @@ pub(crate) fn write_metadata(row: &MeetingRow, dir: &std::path::Path, policy: &P
     let metadata = json!({
         "meeting_id": row.id,
         "takes": takes,
+        "dictation_spans": crate::overlap::excluded_spans(dir).iter().map(|(s, e)| json!({"start_ms": s, "end_ms": e})).collect::<Vec<_>>(),
         "journal": crate::JOURNAL_FILE,
         "checkpoint_schema": crate::checkpoint::SCHEMA_VERSION,
     });
