@@ -101,6 +101,8 @@ if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate qt/apps/dettivo-app/dettivo.desktop || report "dettivo.desktop does not validate"
 fi
 
+scripts/packaging/check-nix-sources.sh >/dev/null || report "nix/sources.json is out of step with the -sys crates' pins"
+
 scripts/packaging/release-notes.sh "$version" >/dev/null || report "CHANGELOG.md has no usable section for $version"
 
 if [ "$findings" -ne 0 ]; then

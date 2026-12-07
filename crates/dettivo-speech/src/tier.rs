@@ -7,7 +7,7 @@
 //! the tier says so.
 
 use dettivo_engine_proto::Backend;
-use dettivo_engine_proto::backend::vulkan_device_present;
+use dettivo_engine_proto::backend::{NO_VULKAN_DEVICE, vulkan_device_present};
 pub use dettivo_proto::capabilities::Tier;
 
 /// The tier with the reason it was chosen.
@@ -53,8 +53,7 @@ pub fn detect_with(force_cpu: bool, device_present: bool, loaded: &[LoadedEngine
     if !device_present {
         return TierReport {
             tier: Tier::Cpu,
-            reason: "no Vulkan device (no ICD under /usr/share/vulkan/icd.d or /etc/vulkan/icd.d)"
-                .into(),
+            reason: NO_VULKAN_DEVICE.into(),
         };
     }
     let with_gpu_path = || {

@@ -67,7 +67,7 @@ name="${name:-$id}"
 # own branch here as its repository arrives.
 case " $id $like " in
     *" arch "*) ;; # the signed pacman repository below
-    *" nixos "*) refuse "$name is not supported by this script; a Nix flake is planned." ;;
+    *" nixos "*) refuse "on $name, install Dettivo from its Nix flake: nix --extra-experimental-features 'nix-command flakes' profile add github:gmickel/dettivo-linux (or add it to your system's flake, as the guide shows)." ;;
     *" ubuntu "*)
         if at_least "${version:-0}" 25.04; then
             refuse "Dettivo's packages for $name are not published yet; they are planned."
