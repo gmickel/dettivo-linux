@@ -145,10 +145,20 @@ pub fn render_devices(value: &Value) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .trim();
+            let is_default_source = dev
+                .get("is_default")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                || default_source == Some(name);
             let is_pinned = !pinned.is_empty() && pinned == name;
-            let marker = if is_pinned { "*" } else { " " };
+            let active = if pinned.is_empty() {
+                is_default_source
+            } else {
+                is_pinned
+            };
+            let marker = if active { "*" } else { " " };
             let mut flags = Vec::new();
-            if default_sink == Some(name) {
+            if default_sink == Some(name) || is_default_source {
                 flags.push("default");
             }
             if is_pinned {
@@ -308,6 +318,36 @@ mod tests {
                 "    Desk Mic  (alsa_input.desk)  [default]\n",
                 "Sink monitors:\n",
                 "  * Built-in Speakers  (alsa_output.speakers)  [default, pinned]\n",
+            )
+        );
+
+        let default_source_monitor = json!({
+            "pipewire": true,
+            "default_source": "speakers.monitor",
+            "default_sink": "alsa_output.speakers",
+            "pinned": "",
+            "devices": [
+                {
+                    "name": "alsa_input.desk",
+                    "description": "Desk Mic",
+                    "kind": "source",
+                    "is_default": false
+                },
+                {
+                    "name": "speakers.monitor",
+                    "description": "Monitor of Speakers",
+                    "kind": "sink_monitor",
+                    "is_default": true
+                }
+            ]
+        });
+        assert_eq!(
+            render_devices(&default_source_monitor),
+            concat!(
+                "Microphones:\n",
+                "    Desk Mic  (alsa_input.desk)\n",
+                "Sink monitors:\n",
+                "  * Monitor of Speakers  (speakers.monitor)  [default]\n",
             )
         );
     }

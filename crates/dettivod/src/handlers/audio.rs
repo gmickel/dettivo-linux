@@ -22,8 +22,7 @@ fn devices_from_state(snapshot: &State) -> Vec<Device> {
                 } else {
                     DeviceKind::Source
                 },
-                is_default: !is_monitor
-                    && snapshot.default_source.as_deref() == Some(n.name.as_str()),
+                is_default: snapshot.default_source.as_deref() == Some(n.name.as_str()),
             }
         })
         .collect();
@@ -137,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn monitor_node_is_never_marked_default_source() {
+    fn monitor_node_retains_default_source_status_when_pipewire_selects_it() {
         let mut state = State {
             default_source: Some("speakers.monitor".to_string()),
             ..State::default()
@@ -157,6 +156,6 @@ mod tests {
         let devices = devices_from_state(&state);
         assert_eq!(devices.len(), 1);
         assert_eq!(devices[0].kind, DeviceKind::SinkMonitor);
-        assert!(!devices[0].is_default);
+        assert!(devices[0].is_default);
     }
 }
