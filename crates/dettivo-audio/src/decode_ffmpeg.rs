@@ -54,20 +54,17 @@ pub(crate) fn probe(
     let Ok(out) = output else {
         // `ffprobe` is missing while `ffmpeg` is available: still verify the
         // container signature against `expected_containers` so a mismatched
-        // upload is rejected before decode.
-        if !container_magic_matches(path, expected_containers)? {
+        // upload is rejected before decode, and record the container that
+        // actually matched so `decode_to_wav` pins the right demuxer.
+        let Some(matched) = matched_container_magic(path, expected_containers)? else {
             return Err(DecodeError::Mismatch {
                 declared: content_type.to_string(),
                 detected: "unknown".into(),
             });
-        }
+        };
         return Ok(Info {
             content_type: content_type.to_string(),
-            container: expected_containers
-                .first()
-                .copied()
-                .unwrap_or("media")
-                .to_string(),
+            container: matched.to_string(),
             codec: codec_hint.unwrap_or("unknown").to_string(),
             sample_rate: SAMPLE_RATE,
             channels: 1,
@@ -237,7 +234,10 @@ fn ffmpeg_demuxer(container: &str) -> Option<&'static str> {
     }
 }
 
-fn container_magic_matches(path: &Path, expected: &[&str]) -> Result<bool, DecodeError> {
+fn matched_container_magic<'a>(
+    path: &Path,
+    expected: &[&'a str],
+) -> Result<Option<&'a str>, DecodeError> {
     use std::io::Read;
     let mut file = std::fs::File::open(path)
         .map_err(|e| DecodeError::Io(format!("{}: {e}", path.display())))?;
@@ -246,7 +246,7 @@ fn container_magic_matches(path: &Path, expected: &[&str]) -> Result<bool, Decod
         .read(&mut buf)
         .map_err(|e| DecodeError::Io(format!("{}: {e}", path.display())))?;
     let head = &buf[..n];
-    Ok(expected.iter().any(|want| match *want {
+    Ok(expected.iter().copied().find(|want| match *want {
         "ogg" => head.starts_with(b"OggS"),
         "matroska" | "mkv" | "webm" => head.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]),
         "isomp4" => {
@@ -258,4 +258,19 @@ fn container_magic_matches(path: &Path, expected: &[&str]) -> Result<bool, Decod
         "caf" => head.starts_with(b"caff"),
         _ => false,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matched_container_magic_returns_matroska_for_webm_opus() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clip.opus");
+        std::fs::write(&path, [0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]).unwrap();
+        let matched = matched_container_magic(&path, &["ogg", "matroska"]).unwrap();
+        assert_eq!(matched, Some("matroska"));
+        assert_eq!(ffmpeg_demuxer(matched.unwrap()), Some("matroska"));
+    }
 }
