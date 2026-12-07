@@ -126,7 +126,7 @@ expect 1 "are not published yet" "$debian13" --dry-run
 expect 1 "are not published yet" "$ubuntu2604" --dry-run
 expect 1 "are not published yet" "$fedora" --dry-run
 expect 1 "are not published yet" "$tumbleweed" --dry-run
-expect 1 "a Nix flake is planned" "$nixos" --dry-run
+expect 1 "nix profile add github:gmickel/dettivo-linux" "$nixos" --dry-run
 expect 1 "Dettivo publishes packages for Arch Linux" "$gentoo" --dry-run
 expect 1 "is missing, so the distribution is unknown" "$work/none" --dry-run
 expect 2 "unknown option --force" "$arch" --force

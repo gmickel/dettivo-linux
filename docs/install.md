@@ -56,6 +56,28 @@ dettivo doctor                                  # what is installed, what is mis
 
 The systemd preset enables `dettivod.socket` and `dettivo-osd.service` for sessions created after the install; an existing session runs the `enable --now` line once. On Omarchy the bar plugin hosts the pill and `dettivo-osd.service` exits with a notice, so one pill shows ([docs/osd.md](osd.md)).
 
+## On NixOS, from the Nix flake
+
+```
+nix profile add github:gmickel/dettivo-linux   # builds and installs Dettivo for your user
+```
+
+Or add it to your system's flake, which also brings the units and the Vulkan drivers:
+
+```nix
+# flake.nix
+inputs.dettivo.url = "github:gmickel/dettivo-linux";
+
+# configuration.nix, with inputs passed in through specialArgs
+environment.systemPackages = [ inputs.dettivo.packages.x86_64-linux.default ];
+systemd.packages = [ inputs.dettivo.packages.x86_64-linux.default ];
+hardware.graphics.enable = true;   # the Vulkan driver the engines run on
+```
+
+Then enable the daemon once with `systemctl --user enable --now dettivod.socket`, and set up the bindings with `dettivo setup hyprland` (or `sway`, `niri`). A `nix profile` install puts the units under `~/.nix-profile/lib/systemd/user`, outside systemd's search path, so `systemctl --user link` each of them before enabling it.
+
+The flake builds the daemon, the CLI, the engines on Vulkan and the Qt apps from the same pinned sources as the release. It installs the same files as the pacman package, under its store path instead of `/usr`. Dettivo itself is not in a binary cache yet, so the first install compiles it on your machine, while every dependency comes from the NixOS cache. The engines run on the GPU when `hardware.graphics.enable` provides a Vulkan driver, and on the CPU otherwise. The flake is for NixOS; on another distribution with Nix, the store's Qt and Vulkan loader need the host's graphics drivers through a tool such as nixGL ([ADR 0114](adr/0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md)).
+
 ## Optional NVIDIA diarization
 
 The `dettivo-engines-cuda` recipe under `packaging/aur/` builds a drop-in for the post-meeting speaker pass: both diarization engines built for CUDA, the sherpa-onnx engine with its ONNX Runtime providers and the Nemotron engine with its NeMo-Speech.cpp libraries. It depends on Dettivo, CUDA 13 and cuDNN 9. The default package keeps CPU sherpa-onnx diarization, the Nemotron engine on Vulkan, and Vulkan speech recognition and language models; AMD and Intel machines keep that default.
@@ -86,7 +108,7 @@ The daemon looks for `dettivo-engine-<name>` in this order and stops at the firs
 
 1. `[engines] directory` in `config.toml`, when set ([docs/config.md](config.md)).
 2. `/usr/lib/dettivo/engines-cuda`, the optional CUDA diarization drop-in.
-3. `/usr/lib/dettivo/engines`, where the package installs the engines.
+3. `/usr/lib/dettivo/engines`, where the package installs the engines (in the Nix package, its own `lib/dettivo/engines`).
 4. The directory of the running `dettivod` binary (a development checkout).
 5. Every `PATH` entry.
 
