@@ -26,6 +26,7 @@ mod omarchy;
 mod omarchy_check;
 mod osd;
 mod output;
+mod pacman_repo;
 mod paths;
 mod polish;
 mod polish_render;
