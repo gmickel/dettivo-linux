@@ -24,26 +24,23 @@ pub fn daemon_binary() -> PathBuf {
     DAEMON
         .get_or_init(|| {
             let exe = std::env::current_exe().unwrap();
-            let candidate = target_profile_dir(&exe).join("dettivod");
+            let profile = target_profile_dir(&exe);
+            let candidate = profile.join("dettivod");
             if candidate.is_file() {
                 candidate
             } else {
-                build_daemon()
+                build_daemon(&profile)
             }
         })
         .clone()
 }
 
-/// Builds dettivod and answers the executable cargo reports, which is
-/// right wherever the target and build directories are.
-fn build_daemon() -> PathBuf {
+/// Builds dettivod in the profile the tests were built with and answers
+/// the executable cargo reports, which is right wherever the target and
+/// build directories are.
+fn build_daemon(profile: &Path) -> PathBuf {
     let out = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args([
-            "build",
-            "-p",
-            "dettivod",
-            "--message-format=json-render-diagnostics",
-        ])
+        .args(build_args(profile))
         .stderr(Stdio::inherit())
         .output()
         .expect("cargo build -p dettivod");
@@ -54,6 +51,25 @@ fn build_daemon() -> PathBuf {
         .filter(|m| m["reason"] == "compiler-artifact" && m["target"]["name"] == "dettivod")
         .find_map(|m| m["executable"].as_str().map(PathBuf::from))
         .expect("cargo build -p dettivod reported no dettivod executable")
+}
+
+/// The `cargo build` arguments for dettivod in the profile whose directory
+/// is `profile`: `debug` is the dev profile, any other directory names its
+/// profile.
+pub fn build_args(profile: &Path) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "build",
+        "-p",
+        "dettivod",
+        "--message-format=json-render-diagnostics",
+    ]
+    .map(String::from)
+    .into();
+    match profile.file_name().and_then(|n| n.to_str()) {
+        Some("debug") | None => {}
+        Some(name) => args.extend(["--profile".to_string(), name.to_string()]),
+    }
+    args
 }
 
 /// The profile directory (`target/debug`, `target/release`) a test binary
@@ -287,7 +303,7 @@ pub fn link_test_models(models: &Path, data: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::target_profile_dir;
+    use super::{build_args, target_profile_dir};
     use std::path::Path;
 
     #[test]
@@ -330,5 +346,13 @@ mod tests {
             target_profile_dir(exe),
             Path::new("/work/build/repo/target/debug")
         );
+    }
+
+    #[test]
+    fn build_args_build_the_daemon_in_the_tests_profile() {
+        let debug = build_args(Path::new("/w/target/debug"));
+        assert!(!debug.iter().any(|a| a == "--profile"), "{debug:?}");
+        let release = build_args(Path::new("/w/target/release"));
+        assert_eq!(&release[release.len() - 2..], ["--profile", "release"]);
     }
 }
