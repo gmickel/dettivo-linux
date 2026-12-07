@@ -241,3 +241,4 @@ Processing progress
 Processing strip
 Detail followers
 Return to meeting
+Refresh microphones

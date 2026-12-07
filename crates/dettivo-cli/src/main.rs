@@ -5,6 +5,7 @@
 //! 3 permission denied, 4 invalid arguments, 5 timeout.
 
 mod app;
+mod audio;
 mod client;
 mod commands;
 mod docs;
@@ -152,11 +153,11 @@ pub enum Command {
         #[command(subcommand)]
         what: meetings::MeetingsCmd,
     },
-    /// audio.devices: the capturable nodes, the default source and the default sink.
+    /// audio.devices and audio.input_device: list microphones and sink monitors, or pin the input device.
     Audio {
         /// Which audio verb.
         #[command(subcommand)]
-        what: meetings::AudioCmd,
+        what: audio::AudioCmd,
     },
     /// polish.* methods: try the layers, and edit the rules, presets and app profiles.
     Polish {
@@ -317,7 +318,7 @@ fn run(cli: &Cli) -> Result<(), exit::Failure> {
         Command::Transcribe(args) => transcribe::run(cli, &client, args),
         Command::History { what } => history::run(cli, &client, what),
         Command::Meetings { what } => meetings::run(cli, &client, what),
-        Command::Audio { what } => meetings::audio(cli, &client, what),
+        Command::Audio { what } => audio::run(cli, &client, what),
         Command::Events {
             follow: _,
             topics,

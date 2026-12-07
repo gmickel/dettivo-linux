@@ -159,6 +159,8 @@ QJsonArray settingsEntries()
         entry("meetings.analysis.timeout_ms", 1800000, "default"),
         entry("meetings.analysis.chunk_chars", 12000, "default"),
         entry("meetings.analysis.provider", QStringLiteral(""), "default"),
+        entry("meetings.auto.mode", QStringLiteral("offer"), "default"),
+        entry("meetings.auto.end_grace_seconds", 30, "default"),
         entry("transfer.max_upload_bytes", 1073741824, "default"),
         entry("ipc.auth_mode", QStringLiteral("peer"), "default"),
         entry("ipc.socket", QStringLiteral("$XDG_RUNTIME_DIR/dettivo/dettivo.sock"), "default"),

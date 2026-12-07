@@ -417,20 +417,3 @@ pub fn list_lines(result: &Value) -> String {
     }
     out
 }
-
-/// `dettivo audio <what>`.
-#[derive(Debug, Subcommand)]
-pub enum AudioCmd {
-    /// audio.devices: the capturable nodes, the default source and the default sink.
-    Devices,
-}
-
-/// Runs an `audio` subcommand.
-pub fn audio(cli: &Cli, client: &Client, what: &AudioCmd) -> Result<(), Failure> {
-    let method = match what {
-        AudioCmd::Devices => "audio.devices",
-    };
-    let result: Value = client.call(method, json!({}))?;
-    output::result(cli, method, &result);
-    Ok(())
-}

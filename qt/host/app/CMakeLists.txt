@@ -156,6 +156,12 @@ qt_add_executable(dettivo-settings-pending-test settings_pending_test.cpp fake_l
 target_link_libraries(dettivo-settings-pending-test PRIVATE dettivo-app-host Qt6::Test)
 add_test(NAME dettivo-settings-pending-test COMMAND dettivo-settings-pending-test)
 
+qt_add_executable(dettivo-settings-input-devices-test settings_input_devices_test.cpp fake_link.h)
+target_link_libraries(dettivo-settings-input-devices-test PRIVATE dettivo-app-host Qt6::Test)
+add_test(NAME dettivo-settings-input-devices-test COMMAND dettivo-settings-input-devices-test)
+set_tests_properties(dettivo-settings-input-devices-test PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DETTIVO_OMARCHY_THEME_DIR=/nonexistent;DETTIVO_REDUCED_MOTION=0")
+
 qt_add_executable(dettivo-startup-work-test startup_work_test.cpp fake_link.h)
 target_link_libraries(dettivo-startup-work-test PRIVATE dettivo-app-host Qt6::Test)
 add_test(NAME dettivo-startup-work-test COMMAND dettivo-startup-work-test)

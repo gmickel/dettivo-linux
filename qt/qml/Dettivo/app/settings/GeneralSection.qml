@@ -8,6 +8,10 @@ SettingsPage {
 
     section: "general"
     subtitle: qsTr("Choose your microphone, dictation language and recording display. Add names and jargon in Vocabulary.")
+    Component.onCompleted: {
+        if (root.settings && root.settings.refreshInputDevices)
+            root.settings.refreshInputDevices();
+    }
 
     SettingsGroup {
         title: qsTr("Daemon")
@@ -47,11 +51,20 @@ SettingsPage {
         title: qsTr("Microphone")
 
         SettingRow {
-            hint: qsTr("PipeWire node; empty follows the default source")
+            actionLabel: qsTr("Refresh")
+            actionName: qsTr("Refresh microphones")
+            choiceLabels: root.settings && root.settings.inputDeviceLabels ? root.settings.inputDeviceLabels : [qsTr("System default")]
+            choices: root.settings && root.settings.inputDeviceValues ? root.settings.inputDeviceValues : [""]
+            hint: qsTr("Microphone to record from; System default follows PipeWire")
             key: "audio.input_device"
+            kind: "choice"
             label: qsTr("Input device")
-            placeholder: qsTr("default source")
+            segmentLimit: 0
             settings: root.settings
+            onActionClicked: {
+                if (root.settings && root.settings.refreshInputDevices)
+                    root.settings.refreshInputDevices();
+            }
         }
 
         SettingRow {

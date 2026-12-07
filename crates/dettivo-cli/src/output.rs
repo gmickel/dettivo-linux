@@ -41,6 +41,7 @@ pub fn human(method: &str, value: &Value) -> String {
         "config.keys" => keys_lines(value),
         "config.validate" => validate_lines(value),
         "insert.perform" | "insert.undo" | "insert.target" => crate::insert::human(method, value),
+        "audio.devices" => crate::audio::render_devices(value),
         "hotkeys.status" => hotkeys_lines(value),
         _ => crate::polish::render(method, value).unwrap_or_else(|| flat_lines(value)),
     }

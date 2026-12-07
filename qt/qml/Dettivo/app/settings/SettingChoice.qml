@@ -31,7 +31,7 @@ Item {
     }
 
     implicitHeight: Theme.controlHeight
-    implicitWidth: root.controlItem ? root.controlItem.implicitWidth : Theme.settingsControlWidth
+    implicitWidth: root.segmented && root.controlItem ? root.controlItem.implicitWidth : Theme.settingsControlWidth
 
     Loader {
         id: loader
@@ -60,6 +60,8 @@ Item {
             model: root.effectiveChoices.map((c, i) => root.labelAt(i))
             width: root.width > 0 ? root.width : Theme.settingsControlWidth
             onActivated: index => root.chosen(String(root.effectiveChoices[index]))
+            ToolTip.visible: box.hovered && box.displayText.length > 0
+            ToolTip.text: box.displayText
             Accessible.name: root.name
 
             // A new model resets the box's index, so the key's value is
