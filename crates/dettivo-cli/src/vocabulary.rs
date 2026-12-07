@@ -1,4 +1,5 @@
-//! `dettivo vocabulary suggest` lives in `vocabulary_suggest`.
+//! `dettivo vocabulary suggest` lives in `vocabulary_suggest`, `learn` in
+//! `vocabulary_learn`.
 //!
 //! `dettivo vocabulary import <file>`: a plain-text list of terms added to
 //! `[dictation] vocabulary` in one `config.vocabulary.add` (ADR 0101). One
@@ -31,6 +32,15 @@ pub enum VocabularyCmd {
         /// Print what would be added and skipped, and write nothing.
         #[arg(long)]
         dry_run: bool,
+    },
+    /// Teach a misheard word: the engine wrote --heard where you said --term; the heard words join the term's sounds_like in dictation.vocabulary.
+    Learn {
+        /// What the engine wrote, e.g. "clay".
+        #[arg(long)]
+        heard: String,
+        /// What you said, e.g. "Clef"; added to the vocabulary when it lacks it.
+        #[arg(long)]
+        term: String,
     },
     /// Hear each term (or the whole vocabulary) spoken by two Piper voices and propose how the engine mishears it as sounds_like.
     Suggest {
@@ -111,6 +121,9 @@ pub fn run(cli: &Cli, client: &Client, what: &VocabularyCmd) -> Result<(), Failu
         VocabularyCmd::Import { file, dry_run } => (file, dry_run),
         VocabularyCmd::Suggest { terms, apply } => {
             return crate::vocabulary_suggest::run(cli, client, terms, *apply);
+        }
+        VocabularyCmd::Learn { heard, term } => {
+            return crate::vocabulary_learn::run(cli, client, heard, term);
         }
     };
     let text = std::fs::read_to_string(file).map_err(|e| {

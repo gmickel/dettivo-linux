@@ -34,6 +34,7 @@ mod speech_lines;
 mod transcribe;
 mod transfer;
 mod vocabulary;
+mod vocabulary_learn;
 mod vocabulary_suggest;
 
 use std::path::PathBuf;
@@ -169,9 +170,9 @@ pub enum Command {
         #[command(subcommand)]
         what: polish::LlmCmd,
     },
-    /// Import a plain-text list of terms into dictation.vocabulary, or suggest sounds_like spellings for its terms, through the daemon.
+    /// Import a plain-text list of terms into dictation.vocabulary, teach it a misheard word, or suggest sounds_like spellings for its terms, through the daemon.
     Vocabulary {
-        /// import or suggest.
+        /// import, learn or suggest.
         #[command(subcommand)]
         what: vocabulary::VocabularyCmd,
     },

@@ -60,7 +60,7 @@ The list column and the dictation detail ([docs/app.md](../app.md)); a drive rea
 | `Clear search` | The glyph that empties the field | `components/SearchField.qml` |
 | `Kind filters` | The chips `All`, `Dictation`, `Meeting`, `Import`; `Accessible.checked` marks the chosen one | `app/history/FilterChips.qml` |
 | `Dictations` | The rows; each is named by its text, its description is the meta line (`ghostty · Enhanced · 4 s`), and `Accessible.selected` marks the open one | `app/history/HistoryList.qml`, `app/history/HistoryRow.qml` |
-| `Dictation detail` | The detail pane; its heading is `Dictation` with `Insert again`, `Re-run` and `Export` beside it | `app/history/HistoryDetail.qml` |
+| `Dictation detail` | The detail pane; its heading is `Dictation` with `Copy transcript`, `Correct & teach`, `Re-run` and `Export` beside it | `app/history/HistoryDetail.qml` |
 | `When` | `Fri 13 Feb · 16:00 · inserted into ghostty` under the heading | `app/history/HistoryDetail.qml` |
 | `Action outcome` | The line under it that names a refused action's reason, or what an action did | `app/history/HistoryDetail.qml` |
 | `Enhanced`, `Raw` | The two text blocks; each carries its text as a child | `app/history/DetailBlock.qml` |
@@ -69,6 +69,7 @@ The list column and the dictation detail ([docs/app.md](../app.md)); a drive rea
 | `Re-run progress` | The stage and percentage while a re-run works on the item | `app/history/HistoryDetail.qml` |
 | `Delete` | The footer's text action that opens the confirmation | `app/history/HistoryDetail.qml` |
 | `Re-run dialog`, `Re-run this dictation`, `Engine`, `Model`, `Mode`, `Re-run refused`, `Cancel`, `Start re-run` | The re-run dialog and its parts | `app/history/RerunDialog.qml` |
+| `Correct and teach dialog`, `Correct a misheard word`, `Dictated text`, `Heard words`, `Correct term`, `Teach refused`, `Cancel`, `Teach` | The Correct & teach dialog and its parts: what the engine wrote, what was said, and the daemon's refusal | `app/history/TeachDialog.qml` |
 | `Export sheet`, `Export heading`, `Destination`, `Export outcome`, `Close`, `Write file` | The export sheet; the formats and scopes are radio buttons named by their text (`JSON`, `Markdown`, `Text`, `Archive with audio`; `This dictation`, `Everything`) | `app/history/ExportSheet.qml` |
 | `Delete confirmation`, `Delete this dictation?`, `Delete refused`, `Keep it`, `Delete for good` | The confirmation and its parts | `app/history/DeleteConfirm.qml` |
 
