@@ -30,7 +30,10 @@ archive_sha="24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488"
 archive_bytes=6958444
 member="sherpa-onnx-pyannote-segmentation-3-0/model.onnx"
 segmentation_sha="220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079"
-embedding_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/${embedding_name}"
+# The embeddings come from a fixed Hugging Face revision holding the bytes
+# the catalogue pins (crates/dettivo-speech/catalogue/v1.toml); the
+# sherpa-onnx release assets were re-uploaded with a changed header.
+embedding_url="https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301363dec56491a490f6d6cbc9d67f9a3bf/${embedding_name}"
 
 sha() { sha256sum "$1" | awk '{print $1}'; }
 

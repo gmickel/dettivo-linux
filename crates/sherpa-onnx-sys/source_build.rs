@@ -11,6 +11,13 @@ const SOURCE_ARCHIVE: &str = "sherpa-onnx-v1.13.7-source.tar.gz";
 const SOURCE_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v1.13.7.tar.gz";
 const SOURCE_SHA256: &str = "ee0c20cafb34cc1f86afb2845babd941c26e46de4a9925cbe86fd55ff3557818";
 const ORT_VERSION: &str = "1.27.1";
+/// The ONNX Runtime headers come from the Linux build sherpa-onnx's own CMake
+/// downloads; only its `include/` is used. Its five headers are byte for
+/// byte the release's, which each `HEADERS` pin checks, and they match the
+/// headers in Microsoft's `Microsoft.ML.OnnxRuntime` 1.27.1 NuGet package
+/// line for line. The source repository's raw URLs answer 404.
+const ORT_ARCHIVE_URL: &str = "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.27.1/onnxruntime-linux-x64-glibc2_17-Release-1.27.1.zip";
+const ORT_ARCHIVE_SHA256: &str = "3b49aa3cded130124e1822c9683f0450bd120390f14a626369fd7a02f5b5f64e";
 const PATCH: &str = "patches/cuda-conv-default.patch";
 const CALIBRATION_PATCH: &str = "patches/diarization-calibration.patch";
 const CLUSTERING_HEADER: &str = "calibrated_clustering.h";
@@ -163,14 +170,64 @@ fn patched_source(out: &Path) -> PathBuf {
     source
 }
 
+/// The five headers under `OUT_DIR/ort-headers`, each verified against its
+/// pin; the archive they come from is verified first and unpacked with
+/// bsdtar, which reads zip.
 fn headers(out: &Path) -> PathBuf {
     let headers = out.join("ort-headers");
+    let verified = |dir: &Path| {
+        HEADERS.iter().all(|(name, hash)| {
+            let path = dir.join(name);
+            path.is_file() && super::sha256_of(&path) == *hash
+        })
+    };
+    if verified(&headers) {
+        return headers;
+    }
+    // The zip is verified and unpacked as this build's own copy, so nothing
+    // can swap it between the two. A copy under its upstream name in
+    // SHERPA_ONNX_ARCHIVE_DIR seeds it; that directory is only read, so a
+    // read-only one or one two builds share stays as it is, and a file
+    // there that cannot be read or does not hash right is a miss.
+    // DETTIVO_SOURCE_CACHE or the download fills the miss. A verified copy
+    // already here is kept: the seed lands beside it and replaces nothing
+    // until it hashes right, so an offline rebuild never loses it.
+    let name = ORT_ARCHIVE_URL.rsplit('/').next().expect("archive name");
+    let archive = out.join("archives").join(name);
+    fs::create_dir_all(out.join("archives")).expect("source archive directory");
+    let whole = |path: &Path| path.is_file() && super::sha256_of(path) == ORT_ARCHIVE_SHA256;
+    if let (false, Some(dir)) = (whole(&archive), env::var_os("SHERPA_ONNX_ARCHIVE_DIR")) {
+        let seed = archive.with_extension("seed");
+        if fs::copy(PathBuf::from(dir).join(name), &seed).is_ok() && whole(&seed) {
+            fs::rename(&seed, &archive).expect("place the seeded archive");
+        } else {
+            let _ = fs::remove_file(&seed);
+        }
+    }
+    super::fetch(ORT_ARCHIVE_URL, &archive, ORT_ARCHIVE_SHA256);
+    let unpacked = out.join("ort-unpacked");
+    let _ = fs::remove_dir_all(&unpacked);
+    fs::create_dir_all(&unpacked).expect("ONNX Runtime unpack directory");
+    let root = format!("onnxruntime-linux-x64-glibc2_17-Release-{ORT_VERSION}/include");
+    run(
+        Command::new("bsdtar")
+            .arg("-xf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&unpacked)
+            .args(HEADERS.iter().map(|(name, _)| format!("{root}/{name}"))),
+        "unpack the ONNX Runtime headers (bsdtar, from libarchive)",
+    );
     fs::create_dir_all(&headers).expect("ONNX Runtime header directory");
     for (name, hash) in HEADERS {
-        let url = format!(
-            "https://raw.githubusercontent.com/microsoft/onnxruntime/v{ORT_VERSION}/include/onnxruntime/core/session/{name}"
+        let from = unpacked.join(&root).join(name);
+        let have = super::sha256_of(&from);
+        assert!(
+            have == *hash,
+            "{} hashed {have}, expected {hash}",
+            from.display()
         );
-        super::fetch(&url, &headers.join(name), hash);
+        fs::copy(&from, headers.join(name)).expect("stage ONNX Runtime header");
     }
     headers
 }

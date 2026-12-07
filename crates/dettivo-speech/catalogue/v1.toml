@@ -428,10 +428,14 @@ redistribution = "pyannote segmentation 3.0 (CNRS, MIT) and 3D-Speaker ERes2Net 
 languages = ["multilingual"]
 unpack = { format = "tar.bz2", member = "sherpa-onnx-pyannote-segmentation-3-0/model.onnx", sha256 = "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079", size_bytes = 5992913 }
 
+# The ERes2Net embeddings come from the k2-fsa maintainer's Hugging Face
+# repository at a fixed revision that holds the bytes first published: the
+# sherpa-onnx release assets were re-uploaded on 2026-11-19 with only the
+# exporter version in the header changed, so they no longer match the pins.
 [[models.files]]
 file_name = "embedding.onnx"
 size_bytes = 39593761
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
+url = "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301363dec56491a490f6d6cbc9d67f9a3bf/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
 sha256 = "1a331345f04805badbb495c775a6ddffcdd1a732567d5ec8b3d5749e3c7a5e4b"
 license = "Apache-2.0"
 
@@ -453,7 +457,7 @@ unpack = { format = "tar.bz2", member = "sherpa-onnx-pyannote-segmentation-3-0/m
 [[models.files]]
 file_name = "embedding.onnx"
 size_bytes = 26485263
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
+url = "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301363dec56491a490f6d6cbc9d67f9a3bf/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"
 sha256 = "c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5"
 license = "Apache-2.0"
 

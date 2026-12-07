@@ -25,7 +25,7 @@ runs:
       run: |
         set -euo pipefail
         pacman -Syu --noconfirm --needed \
-          git rust cmake ninja patch \
+          git rust cmake ninja patch libarchive \
           qt6-base qt6-declarative qt6-svg qt6-wayland qt6-multimedia qt6-multimedia-ffmpeg \
           libxkbcommon layer-shell-qt wayland ttf-cascadia-mono-nerd \
           vulkan-headers vulkan-icd-loader shaderc spirv-headers \
@@ -60,7 +60,7 @@ runs:
         restore-keys: cargo-downloads-${{ runner.os }}-
 
     # The source archives the -sys crates download from GitHub, kept by
-    # checksum in DETTIVO_SOURCE_CACHE (about 70 MB), so a build that misses
+    # checksum in DETTIVO_SOURCE_CACHE (about 75 MB), so a build that misses
     # the target cache, as a version bump does, never needs the network for
     # them. The key is the set of pinned checksums, so a version bump keeps
     # it; each job keeps its own, because jobs build different crates. A
