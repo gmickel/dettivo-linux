@@ -118,7 +118,7 @@ dettivo status capabilities      # hotkeys.backend and hotkeys.available
 | `[hotkeys] backend` | `"auto"` | `auto`, `portal`, `evdev` or `none`. |
 | `[hotkeys] hold` | `"F9"` | Push to talk: press starts, release stops; a double tap locks (see above). |
 | `[hotkeys] toggle` | `"SUPER CTRL, X"` | One press starts, the next stops. |
-| `[hotkeys] cancel` | `"SUPER CTRL, Escape"` | Drops the session. |
+| `[hotkeys] cancel` | `"SUPER CTRL, Escape"` | Drops the session, and a Return `[insert] submit_apps` still waits to send after the last take ([docs/insertion.md](insertion.md#send-with-return)). |
 | `[hotkeys] reinsert` | `"SUPER CTRL SHIFT, X"` | Inserts the last transcript again (`Super+Ctrl+R` is Omarchy's reminder key). |
 | `[hotkeys] pause_media` | `false` | Pause playing MPRIS players while capturing. |
 | `[hotkeys] sounds` | `false` | Start, stop and error cues. |

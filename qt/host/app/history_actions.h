@@ -2,8 +2,10 @@
 // through `transcripts.rerun` with a chosen engine and model, an export
 // through a download transfer written to a file the portal file chooser
 // names (or the QA export directory), and a delete through
-// `transcripts.delete`. Every outcome is a signal the screens and the
-// list follow; every refusal carries the daemon's reason.
+// `transcripts.delete`, and Correct & teach through
+// `config.vocabulary.add` with `extend` (ADR 0108). Every outcome is a
+// signal the screens and the list follow; every refusal carries the
+// daemon's reason.
 #pragma once
 
 #include "daemon_link.h"
@@ -47,6 +49,10 @@ public:
     Q_INVOKABLE void remove(const QString &id);
     /// Copies the displayed transcript without targeting a window.
     Q_INVOKABLE bool copyText(const QString &text) const;
+    /// Teaches that the engine wrote `heard` where `term` was said: the
+    /// heard words join the term's `sounds_like`, the term is added when
+    /// the vocabulary lacks it.
+    Q_INVOKABLE void teach(const QString &heard, const QString &term);
 
     /// `{id, label, models: [{id, label, downloaded}]}` per provider.
     QVariantList providers() const { return m_providers; }
@@ -67,8 +73,11 @@ signals:
     void exported(const QString &path, qint64 bytes);
     /// The item is gone from the store.
     void removed(const QString &id);
+    /// The vocabulary learnt `heard` for `term`; `change` is `added` (a new
+    /// term), `extended` (a new spelling) or `known` (nothing written).
+    void taught(const QString &term, const QString &heard, const QString &change);
     /// The daemon (or the file system) refused `action` (`rerun`,
-    /// `export`, `delete`) with `reason`.
+    /// `export`, `delete`, `teach`) with `reason`.
     void failed(const QString &action, const QString &reason);
     void providersChanged();
     void busyChanged();

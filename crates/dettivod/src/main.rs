@@ -47,6 +47,7 @@ mod router;
 mod self_target;
 mod server;
 mod shutdown;
+mod submit;
 mod transfers;
 mod verify;
 mod watcher;

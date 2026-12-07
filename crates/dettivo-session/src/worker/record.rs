@@ -18,6 +18,7 @@ use dettivo_audio::{EndReason, Event};
 use super::check::SpeechCheck;
 use super::ending::{self, Early};
 use super::held::{Held, HeldRounds};
+use super::phrase::StopWatch;
 use super::release::{Ahead, Ending};
 use super::{Worker, elapsed_ms};
 use crate::finish::{Exit, SharedState};
@@ -104,10 +105,14 @@ impl Worker {
         // The rounds start with the check, for the same reason (ADR 0102).
         let mut rounds: Option<HeldRounds> = None;
         let (mut rounds_fed, mut rounds_decided) = (0, false);
+        // The stop phrase's watch starts with them too (ADR 0108).
+        let mut watch: Option<StopWatch> = None;
+        let mut watch_fed = 0;
         loop {
             if self.cancel.load(Ordering::Relaxed) {
-                // The capture stops before a running round is waited for.
-                if rounds.is_some() {
+                // The capture stops before a running round or stop-phrase
+                // decode is waited for.
+                if rounds.is_some() || watch.is_some() {
                     src.stop();
                 }
                 return Ok(Recorded {
@@ -121,11 +126,19 @@ impl Worker {
                     ahead: None,
                 });
             }
+            // The stop phrase ends the take as a release at this moment would.
+            if tail.is_none() && watch.as_ref().is_some_and(StopWatch::heard) {
+                let _ = self.released.set(Instant::now());
+                self.stop.store(true, Ordering::Relaxed);
+            }
             if tail.is_none() && self.stop.load(Ordering::Relaxed) {
                 let seen = Instant::now();
                 let released = self.released.get().copied().unwrap_or(seen);
                 if let Some(r) = &rounds {
                     r.release();
+                }
+                if let Some(w) = &watch {
+                    w.release();
                 }
                 tail = Some(Tail {
                     released,
@@ -187,9 +200,27 @@ impl Worker {
                         }
                         if !rounds_decided && qualified {
                             rounds_decided = true;
-                            rounds = self
-                                .rounds_wanted()
-                                .then(|| HeldRounds::start(self.engine.clone(), self.request()));
+                            let has_stop_phrase = !self.policy.stop_phrase.trim().is_empty();
+                            rounds = self.rounds_wanted().then(|| {
+                                HeldRounds::start(
+                                    self.engine.clone(),
+                                    self.request(),
+                                    has_stop_phrase.then(|| self.hands_free.clone()),
+                                )
+                            });
+                            watch = has_stop_phrase.then(|| {
+                                StopWatch::start(
+                                    self.engine.clone(),
+                                    self.request(),
+                                    self.policy.stop_phrase.clone(),
+                                    self.hands_free.clone(),
+                                    self.policy.silence_dbfs,
+                                )
+                            });
+                        }
+                        if let Some(w) = &watch {
+                            w.feed(&samples[watch_fed..]);
+                            watch_fed = samples.len();
                         }
                         if let Some(r) = &rounds {
                             r.feed(&samples[rounds_fed..]);
@@ -236,6 +267,7 @@ impl Worker {
         }
         let released = tail.as_ref().map_or_else(Instant::now, |t| t.seen);
         src.stop();
+        drop(watch);
         // Where the take ends is known once the tail is covered: the rounds
         // end and their tail decode starts while the capture's stop is
         // acknowledged and the take is written. The release checks the take

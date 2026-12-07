@@ -138,6 +138,8 @@ Text insertion (ADR 0007, [docs/insertion.md](insertion.md)).
 | `restore_clipboard` | boolean | `true` | Put the previous clipboard back after a clipboard insertion. |
 | `clipboard_restore_delay_ms` | integer | `500` | How long the restore waits for the target to take the paste. Every type the clipboard offered comes back (an image, rich text, a file list), and a copy made meanwhile is left alone ([docs/insertion.md](insertion.md#the-clipboard-comes-back-whole)). |
 | `undo_window_ms` | integer | `5000` | How long after an insertion `dettivo insert undo` may take it back. |
+| `submit_apps` | list of strings | `[]` | App ids that get a Return once a dictation is typed into them, to send a chat message or an agent prompt: the id itself in any case, or with a trailing `*` every id that starts with the rest. `dettivo config set insert.submit_apps "com.mitchellh.ghostty, cursor*"`. Empty sends no Return ([docs/insertion.md](insertion.md#send-with-return)). |
+| `submit_delay_ms` | integer | `100` | How long that Return waits after the text, so the app has taken the text first. `dettivo dictation cancel` or the cancel chord meanwhile keeps the text and drops the Return; raise it to leave yourself time to cancel. |
 
 ### `[dictation]`
 
@@ -152,6 +154,8 @@ Text insertion (ADR 0007, [docs/insertion.md](insertion.md)).
 | `protect_tokens` | boolean | `true` | File names, paths, URLs, email addresses, versions, dotted identifiers and backticked spans pass through the raw layer byte for byte: no sentence end on a dot inside one, no replacement inside one ([docs/dictation.md](dictation.md)). `false` makes every dot a sentence end. |
 | `max_duration_seconds` | integer | `300` | The longest take; the session stops itself there. |
 | `join_continuations` | boolean | `true` | A take into the window the previous one landed in, within 30 s and with no input in between, continues it: one joining space, a capital only after a sentence end. Needs the compositor's input-idle signal ([docs/insertion.md](insertion.md#consecutive-dictations-join)); `false` types every take as it is. |
+| `stop_phrase` | string | `""` | Said as the last words of a hands-free take (a toggle, or a hold take a double tap locked), finishes it at the pause after it and is left out of the text: `stop_phrase = "stop dictation"`. Whole words, any case and punctuation. A hold-to-talk take never listens for it. Empty is off ([docs/dictation.md](dictation.md#say-it-to-finish)). |
+| `clipboard_phrase` | string | `""` | Every whole-word use of this phrase is replaced, as the take is inserted, by the clipboard's text, verbatim: `clipboard_phrase = "my clipboard"`. History keeps the phrase. Empty is off ([docs/dictation.md](dictation.md#paste-the-clipboard-by-name)). |
 | `silence_dbfs` | float | `-50.0` | A take whose loudest 30 ms window, DC removed, stays under this level is silence and never reaches the engine. -100 to 0. A take that passes it goes through the Silero voice check when `whisper/silero-vad` is downloaded ([docs/dictation.md](dictation.md)). |
 
 **Migrating from the peak threshold.** `silence_peak_threshold` is retired ([ADR 0081](adr/0081-a-dictation-take-passes-a-speech-gate-and-its-text-passes-output-guards.md)). A file that still sets it loads, and the daemon ignores the value, so delete the line when convenient. Its peak scale does not convert to `silence_dbfs`, which measures a 30 ms window instead of one sample.
@@ -358,7 +362,7 @@ Every key above has an editor on one of the app's settings routes ([docs/app.md]
 | `settings.agents` (Settings / Agents) | `ipc.auth_mode`, `ipc.socket`, `ipc.token_file`, `ipc.max_line_bytes`, `mcp.hardened`, `mcp.max_message_bytes`, `rest.enabled`, `rest.bind`, `rest.port`, `rest.max_body_bytes`, `rest.request_timeout_ms` |
 | `settings.diagnostics` (Settings / Diagnostics) | `qa.mode` |
 
-Five keys have no row and are edited in the file or through the command line: `polish.rules`, an array of tables edited through `dettivo polish rules` and the Polish route's rule list; `polish.apps`, a table of tables edited through `dettivo polish apps` and the Polish route's app list; `polish.sites`, a table of tables edited through `dettivo polish sites`; `polish.presets`, a table of tables with nested lists; edited in the file; `dictation.vocabulary_boost`, Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`.
+Nine keys have no row and are edited in the file or through the command line: `polish.rules`, an array of tables edited through `dettivo polish rules` and the Polish route's rule list; `polish.apps`, a table of tables edited through `dettivo polish apps` and the Polish route's app list; `polish.sites`, a table of tables edited through `dettivo polish sites`; `polish.presets`, a table of tables with nested lists; edited in the file; `dictation.vocabulary_boost`, Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`; `dictation.stop_phrase` and `dictation.clipboard_phrase`, spoken phrases, off when empty; `insert.submit_apps` and `insert.submit_delay_ms`, the Return after a dictation; all four set in the file or with `dettivo config set`.
 
 ## Environment variables
 

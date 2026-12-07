@@ -100,6 +100,43 @@ pub fn clip_for(session: &Session) -> Result<Box<dyn Clip>, String> {
     }
 }
 
+/// The text types a clipboard offers, in the order [`text_of`] prefers.
+const TEXT_TYPES: &[&str] = &[
+    "text/plain;charset=utf-8",
+    "UTF8_STRING",
+    "text/plain",
+    "STRING",
+    "TEXT",
+];
+
+/// The text a snapshot holds, from the first text type it offers; X11's
+/// `STRING` is ISO-8859-1, every other type UTF-8.
+pub fn text_of(snap: &ClipboardSnapshot) -> Option<String> {
+    TEXT_TYPES.iter().find_map(|mime| {
+        let (_, bytes) = snap
+            .offers
+            .iter()
+            .find(|(m, _)| m.eq_ignore_ascii_case(mime))?;
+        match *mime {
+            "STRING" => Some(bytes.iter().map(|&b| char::from(b)).collect()),
+            _ => String::from_utf8(bytes.clone()).ok(),
+        }
+    })
+}
+
+/// The clipboard's text in `session` (the clipboard phrase, ADR 0108);
+/// `None` when it holds none or cannot be read.
+pub fn text(session: &Session) -> Option<String> {
+    let snap = clip_for(session)
+        .and_then(|c| {
+            c.snapshot(SNAPSHOT_BUDGET, SNAPSHOT_DEADLINE)
+                .map_err(|e| e.0)
+        })
+        .inspect_err(|e| tracing::info!(error = %e, "clipboard not read"))
+        .ok()??;
+    text_of(&snap)
+}
+
 /// The prefix of the MIME type marking Dettivo's own text on the Wayland
 /// clipboard.
 pub(crate) const MARKER: &str = "application/x-dettivo-offer-";
@@ -145,5 +182,29 @@ mod tests {
         assert_eq!(kept, ["image/png", "text/plain"]);
         assert_eq!(left, 0);
         assert!(is_meta("TARGETS") && !is_meta("image/png"));
+    }
+
+    #[test]
+    fn the_text_comes_from_the_first_text_type_offered() {
+        let offer = |m: &str, b: &[u8]| (m.to_string(), b.to_vec());
+        let snap = ClipboardSnapshot {
+            offers: vec![
+                offer("image/png", b"\x89PNG"),
+                offer("text/plain", b"plain"),
+                offer("text/plain;charset=utf-8", "src/m\u{e4}in.rs".as_bytes()),
+            ],
+            ..Default::default()
+        };
+        assert_eq!(text_of(&snap).as_deref(), Some("src/m\u{e4}in.rs"));
+        let image = ClipboardSnapshot {
+            offers: vec![offer("image/png", b"\x89PNG")],
+            ..Default::default()
+        };
+        assert_eq!(text_of(&image), None);
+        let latin1 = ClipboardSnapshot {
+            offers: vec![offer("STRING", b"caf\xe9")],
+            ..Default::default()
+        };
+        assert_eq!(text_of(&latin1).as_deref(), Some("caf\u{e9}"));
     }
 }

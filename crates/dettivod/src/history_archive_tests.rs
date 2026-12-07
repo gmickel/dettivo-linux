@@ -48,6 +48,7 @@ fn rejected_dictation_archive_removes_only_its_new_artifacts() {
             config_hash: "test".into(),
             rules: Default::default(),
             llm: Default::default(),
+            stop_phrase: String::new(),
         },
     };
     let sibling = history.artifacts.dir("unrelated");

@@ -93,6 +93,12 @@ Re-run this dictation
 Engine
 Model
 Re-run refused
+Correct and teach dialog
+Correct a misheard word
+Dictated text
+Heard words
+Correct term
+Teach refused
 Export sheet
 Export heading
 Destination

@@ -3,7 +3,7 @@ use crate::probe::RawWindow;
 use crate::probe::browser::{BrowserPage, BrowserProbe};
 use crate::session::Mock;
 
-fn window(app_id: &str, pid: u32, window: &str) -> Option<RawWindow> {
+pub(super) fn window(app_id: &str, pid: u32, window: &str) -> Option<RawWindow> {
     Some(RawWindow {
         app_id: app_id.into(),
         pid: Some(pid),
@@ -14,7 +14,7 @@ fn window(app_id: &str, pid: u32, window: &str) -> Option<RawWindow> {
     })
 }
 
-fn scripted_service(
+pub(super) fn scripted_service(
     windows: Vec<Option<RawWindow>>,
 ) -> (Service, std::path::PathBuf, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();

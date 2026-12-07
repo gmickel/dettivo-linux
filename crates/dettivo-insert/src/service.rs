@@ -1,7 +1,8 @@
 //! The `Inserter` the daemon calls: probe the target, apply the guards
 //! and the self check, run the chain, record the insertion for `undo`,
 //! and shape the contract result. Logs carry lengths and backend names,
-//! never the text.
+//! never the text. [`submit`] presses the Return `[insert] submit_apps`
+//! asks for after a dictation.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -20,6 +21,8 @@ use crate::instance::Instances;
 use crate::probe;
 use crate::session::Session;
 use crate::settings::Settings;
+
+pub mod submit;
 
 /// One insertion request.
 #[derive(Debug, Clone, PartialEq, Eq)]

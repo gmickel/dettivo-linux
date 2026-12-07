@@ -105,6 +105,7 @@ async fn type_over_ei(
     text: &str,
     ctx: &Ctx<'_>,
     started: &AtomicBool,
+    keys_only: bool,
 ) -> Result<usize, Failure> {
     let context =
         reis::ei::Context::new(stream).map_err(|e| Failure::Before(format!("ei context: {e}")))?;
@@ -132,7 +133,9 @@ async fn type_over_ei(
             EiEvent::DeviceResumed(resumed) => {
                 let device = resumed.device;
                 let serial = connection.serial();
-                if let Some(ei_text) = device.interface::<reis::ei::Text>() {
+                // A Return to submit must be a key: `ei_text` commits a line
+                // break as text.
+                if !keys_only && let Some(ei_text) = device.interface::<reis::ei::Text>() {
                     ctx.recheck()?;
                     device.device().start_emulating(serial, sequence);
                     started.store(true, Ordering::SeqCst);
@@ -150,7 +153,7 @@ async fn type_over_ei(
                     ctx.recheck()?;
                     device.device().start_emulating(serial, sequence);
                     for ch in text.chars() {
-                        let (code, shift) = keycode_for(&compiled, ch).ok_or_else(|| {
+                        let (code, shift) = key_for(&compiled, ch, keys_only).ok_or_else(|| {
                             failed(
                                 format!("U+{:04X} is not on the server keymap", ch as u32),
                                 started,
@@ -194,6 +197,20 @@ fn compiled_keymap(keymap: &reis::event::Keymap) -> Result<xkbcommon::xkb::Keyma
     file.read_to_string(&mut text)
         .map_err(|e| format!("keymap read: {e}"))?;
     crate::keymap::compile(text.trim_end_matches('\0'))
+}
+
+/// The evdev key for `ch`: for the Return a submit asks for (`keys_only`),
+/// `KEY_ENTER` (28), which the keymap would find as Linefeed; else
+/// [`keycode_for`], so dictated text types as it always has.
+fn key_for(
+    keymap: &xkbcommon::xkb::Keymap,
+    ch: char,
+    keys_only: bool,
+) -> Option<(u32, Option<u32>)> {
+    match ch {
+        '\n' | '\r' if keys_only => Some((28, None)),
+        _ => keycode_for(keymap, ch),
+    }
 }
 
 /// The evdev code (and the Shift code when level 1 is needed) for `ch`
@@ -258,35 +275,45 @@ impl Backend for Libei {
     }
 
     fn insert(&self, text: &str, ctx: &Ctx<'_>) -> Result<Performed, Failure> {
-        // The portal handshake can take a while and the focus may move
-        // meanwhile: the origin is checked again once the device is up,
-        // right before the first key, inside `type_over_ei`.
-        let started = AtomicBool::new(false);
-        let result = on_own_runtime(|| async {
-            Ok(tokio::time::timeout(PORTAL_TIMEOUT, async {
-                let stream = eis_socket().await.map_err(Failure::Before)?;
-                type_over_ei(stream, text, ctx, &started).await
+        emit(text, ctx, false).map(Performed::typed)
+    }
+
+    fn press_return(&self, ctx: &Ctx<'_>) -> Result<(), String> {
+        emit("\n", ctx, true).map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+/// Sends `text` over a portal session, as keys alone with `keys_only`; the
+/// characters typed.
+fn emit(text: &str, ctx: &Ctx<'_>, keys_only: bool) -> Result<usize, Failure> {
+    // The portal handshake can take a while and the focus may move
+    // meanwhile: the origin is checked again once the device is up,
+    // right before the first key, inside `type_over_ei`.
+    let started = AtomicBool::new(false);
+    let result = on_own_runtime(|| async {
+        Ok(tokio::time::timeout(PORTAL_TIMEOUT, async {
+            let stream = eis_socket().await.map_err(Failure::Before)?;
+            type_over_ei(stream, text, ctx, &started, keys_only).await
+        })
+        .await
+        .unwrap_or_else(|_| {
+            let reason = "the portal session timed out".to_string();
+            Err(if started.load(Ordering::SeqCst) {
+                Failure::During(reason)
+            } else {
+                Failure::Before(reason)
             })
-            .await
-            .unwrap_or_else(|_| {
-                let reason = "the portal session timed out".to_string();
-                Err(if started.load(Ordering::SeqCst) {
-                    Failure::During(reason)
-                } else {
-                    Failure::Before(reason)
-                })
-            }))
-        });
-        match result.unwrap_or_else(|runtime| Err(Failure::Before(runtime))) {
-            Ok(typed) => Ok(Performed::typed(typed)),
-            Err(failure) => {
-                if failure.reason().contains("denied") {
-                    if let Ok(mut d) = DENIED.get_or_init(|| Mutex::new(None)).lock() {
-                        *d = Some(failure.reason().to_string());
-                    }
+        }))
+    });
+    match result.unwrap_or_else(|runtime| Err(Failure::Before(runtime))) {
+        Ok(typed) => Ok(typed),
+        Err(failure) => {
+            if failure.reason().contains("denied") {
+                if let Ok(mut d) = DENIED.get_or_init(|| Mutex::new(None)).lock() {
+                    *d = Some(failure.reason().to_string());
                 }
-                Err(failure)
             }
+            Err(failure)
         }
     }
 }
@@ -303,6 +330,17 @@ mod tests {
         assert_eq!(keycode_for(&keymap, 'a'), Some((30, None)));
         assert_eq!(keycode_for(&keymap, 'A'), Some((30, Some(42))));
         assert_eq!(keycode_for(&keymap, 'é'), None);
+        assert_eq!(
+            key_for(&keymap, '\n', true),
+            Some((28, None)),
+            "a submit's Return, not Linefeed"
+        );
+        assert_eq!(
+            key_for(&keymap, '\n', false),
+            keycode_for(&keymap, '\n'),
+            "dictated text keeps its mapping"
+        );
+        assert_eq!(key_for(&keymap, 'a', false), Some((30, None)));
     }
 
     #[test]

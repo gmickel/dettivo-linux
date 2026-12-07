@@ -54,6 +54,7 @@ impl Route {
 /// text. `stopped` is when the worker saw the stop.
 pub(crate) fn deliver(
     inserter: &dyn Inserter,
+    job_id: &str,
     text: &str,
     target: Option<&SessionTarget>,
     print: bool,
@@ -66,7 +67,7 @@ pub(crate) fn deliver(
         return Some(printed());
     }
     std::thread::sleep((stopped + MODIFIER_SETTLE).saturating_duration_since(Instant::now()));
-    Some(inserter.insert(text, target))
+    Some(inserter.insert_for_job(job_id, text, target))
 }
 
 /// The insertion a printed take records: nothing reached a window.

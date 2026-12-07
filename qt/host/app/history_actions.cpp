@@ -157,6 +157,37 @@ bool HistoryActions::copyText(const QString &text) const
     return true;
 }
 
+void HistoryActions::teach(const QString &heard, const QString &term)
+{
+    const QString said = term.trimmed();
+    const QString wrote = heard.trimmed();
+    if (said.isEmpty() || wrote.isEmpty()) {
+        emit failed(QStringLiteral("teach"), tr("Name what the engine wrote and what you said."));
+        return;
+    }
+    if (said.compare(wrote, Qt::CaseInsensitive) == 0) {
+        emit failed(QStringLiteral("teach"), tr("Nothing to teach: the engine already writes %1.").arg(said));
+        return;
+    }
+    if (!ready(QStringLiteral("teach")))
+        return;
+    const QJsonObject entry{{QStringLiteral("term"), said}, {QStringLiteral("sounds_like"), QJsonArray{wrote}}};
+    setBusy(true);
+    m_link->call(QStringLiteral("config.vocabulary.add"), {{QStringLiteral("entries"), QJsonArray{entry}}, {QStringLiteral("extend"), true}},
+                 [this, said, wrote](const QJsonObject &result, const QJsonObject &error) {
+                     setBusy(false);
+                     if (!error.isEmpty()) {
+                         const QJsonArray refused =
+                             error.value(QStringLiteral("data")).toObject().value(QStringLiteral("details")).toObject().value(QStringLiteral("refused")).toArray();
+                         const QString limit = refused.isEmpty() ? QString() : refused.first().toObject().value(QStringLiteral("message")).toString();
+                         emit failed(QStringLiteral("teach"), limit.isEmpty() ? reasonOf(error) : limit);
+                         return;
+                     }
+                     const auto has = [&](const char *key) { return !result.value(QLatin1String(key)).toArray().isEmpty(); };
+                     emit taught(said, wrote, has("added") ? QStringLiteral("added") : has("extended") ? QStringLiteral("extended") : QStringLiteral("known"));
+                 });
+}
+
 void HistoryActions::exportItems(const QString &id, const QString &format, const QString &scope)
 {
     QJsonObject params{{QStringLiteral("format"), format}, {QStringLiteral("scope"), scope}};

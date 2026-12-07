@@ -80,6 +80,13 @@
           "section": "daemon"
         },
         {
+          "default": "",
+          "doc": "Every whole-word use of this phrase in a dictation is replaced, as it is inserted, by the text on the clipboard, verbatim. History keeps the phrase. Empty is off: clipboard_phrase = \"my clipboard\"",
+          "key": "dictation.clipboard_phrase",
+          "kind": "text",
+          "section": "dictation"
+        },
+        {
           "default": true,
           "doc": "A dictation into the window the previous one landed in, within 30 s and with no typing in between, continues it: one joining space, and a capital only after a sentence end. Needs the compositor's input-idle signal; false types every dictation as it is.",
           "key": "dictation.join_continuations",
@@ -133,6 +140,13 @@
           "doc": "Spoken punctuation (\"comma\", \"period\", \"new line\") becomes marks.",
           "key": "dictation.spoken_punctuation",
           "kind": "boolean",
+          "section": "dictation"
+        },
+        {
+          "default": "",
+          "doc": "Said at the end of a hands-free take (a toggle, or a hold take a double tap locked), this phrase finishes the take and is left out of the text. Whole words, any case and punctuation; a hold-to-talk take never listens for it. Empty is off: stop_phrase = \"stop dictation\"",
+          "key": "dictation.stop_phrase",
+          "kind": "text",
           "section": "dictation"
         },
         {
@@ -362,6 +376,20 @@
           "doc": "App ids of Dettivo's own windows. Insertion into one of them fails with target_is_self and never pastes.",
           "key": "insert.self_app_ids",
           "kind": "list",
+          "section": "insert"
+        },
+        {
+          "default": [],
+          "doc": "App ids (a trailing * matches every id that starts with the rest) that get a Return once a dictation is typed into them, to send a chat message or an agent prompt. Empty is off: submit_apps = [\"com.mitchellh.ghostty\", \"cursor*\"]",
+          "key": "insert.submit_apps",
+          "kind": "list",
+          "section": "insert"
+        },
+        {
+          "default": 100,
+          "doc": "How long that Return waits after the text, in milliseconds, so the app has taken the text first. `dettivo dictation cancel` (the cancel chord) meanwhile keeps the text and drops the Return.",
+          "key": "insert.submit_delay_ms",
+          "kind": "integer",
           "section": "insert"
         },
         {
