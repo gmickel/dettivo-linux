@@ -139,7 +139,14 @@ echo "repo-upload: dettivo-bin ${live:-(none)} -> $new"
 # --- the uploads
 immutable="public, max-age=31536000, immutable"
 fresh="no-cache"
-s3() { AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto aws "$@"; }
+# Every aws call goes through here. aws CLI 2.23 and newer add CRC32
+# checksum headers to each request by default, which R2 rejects; R2 asks
+# clients to send and check them only when an operation requires them.
+s3() {
+  AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto \
+    AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
+    aws "$@"
+}
 put() { # put <file> <key> <cache-control>
   echo "upload $2 ($3)"
   [ "$dry_run" = 1 ] && return 0

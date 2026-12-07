@@ -176,6 +176,13 @@ cat >>"$work/bin/aws" <<'AWS'
 #!/usr/bin/env bash
 # aws s3 cp [options] <file> s3://<bucket>/<key> | aws s3 rm [options] s3://<bucket>/<key>
 set -euo pipefail
+# R2 rejects the CRC32 checksum headers aws CLI 2.23+ sends by default, so
+# every call must turn them off as R2 asks.
+if [ "${AWS_REQUEST_CHECKSUM_CALCULATION:-}" != when_required ] ||
+  [ "${AWS_RESPONSE_CHECKSUM_VALIDATION:-}" != when_required ]; then
+  echo "fake aws: called with checksum settings R2 rejects" >&2
+  exit 1
+fi
 target="${*: -1}"
 key="${target#s3://*/}"
 if [ -n "${FAKE_FAIL:-}" ] && [ "$key" = "$FAKE_FAIL" ]; then
@@ -189,8 +196,9 @@ esac
 AWS
 chmod +x "$work/bin/aws"
 live() { # publish to the stand-in bucket
+  # The checksum settings start empty, so only repo-upload.sh can set them.
   PATH="$work/bin:$PATH" FAKE_BUCKET="$bucket" R2_ENDPOINT=https://r2.invalid R2_ACCESS_KEY_ID=id R2_SECRET_ACCESS_KEY=secret \
-    upload "file://$bucket" "$@"
+    AWS_REQUEST_CHECKSUM_CALCULATION='' AWS_RESPONSE_CHECKSUM_VALIDATION='' upload "file://$bucket" "$@"
 }
 listed() { tar -xOf "$bucket/arch/x86_64/dettivo.db" --wildcards '*/desc' | awk 'f { print; exit } $0 == "%VERSION%" { f = 1 }'; }
 GNUPGHOME="$work/maker-good" export GNUPGHOME
