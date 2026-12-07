@@ -20,6 +20,9 @@ QString appName(const QString &appId);
 /// `4 s` under a minute, `41 min` above, `1 h 12 min` above an hour.
 QString duration(double seconds);
 
+/// A model's download size: `67 MB`, `1.6 GB` (decimal units).
+QString modelSize(quint64 bytes);
+
 /// `ggml-large-v3-turbo.bin` or a model path becomes `large-v3-turbo`.
 QString modelName(const QString &idOrPath);
 

@@ -13,13 +13,6 @@ namespace dettivo {
 
 namespace {
 
-QString sizeText(quint64 bytes)
-{
-    if (bytes >= 1'000'000'000)
-        return QObject::tr("%1 GB").arg(QString::number(double(bytes) / 1e9, 'f', 1));
-    return QObject::tr("%1 MB").arg(qRound(double(bytes) / 1e6));
-}
-
 QString engineOf(const QString &provider)
 {
     return provider == QStringLiteral("llm") ? QStringLiteral("llama.cpp")
@@ -33,7 +26,8 @@ QString keyOf(const QString &binary)
 
 }  // namespace
 
-ModelsTable::ModelsTable(DaemonLink *link, QObject *parent) : QAbstractListModel(parent), m_link(link)
+ModelsTable::ModelsTable(DaemonLink *link, QObject *parent)
+    : QAbstractListModel(parent), m_link(link), m_cleanup(new CleanupModel(link, this))
 {
     if (m_link != nullptr) {
         connect(m_link, &DaemonLink::connectedChanged, this, &ModelsTable::onConnected);
@@ -167,7 +161,7 @@ ModelsTable::Row ModelsTable::rowFrom(const QJsonObject &m)
     r.detail = detail.join(QStringLiteral(" · "));
     r.bytesDone = quint64(m.value(QStringLiteral("bytes_done")).toDouble());
     r.bytesTotal = quint64(m.value(QStringLiteral("bytes_total")).toDouble());
-    r.size = sizeText(quint64(m.value(QStringLiteral("size_bytes")).toDouble()));
+    r.size = format::modelSize(quint64(m.value(QStringLiteral("size_bytes")).toDouble()));
     const QString readiness = m.value(QStringLiteral("readiness")).toString();
     r.ready = readiness == QStringLiteral("ready") || readiness == QStringLiteral("unverified");
     r.downloading = readiness == QStringLiteral("downloading");
