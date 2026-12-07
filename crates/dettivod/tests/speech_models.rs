@@ -50,8 +50,9 @@ struct Rig {
 
 /// A tree whose catalogue names a `whisper/test` model on the fixture
 /// server (the default), plus `whisper/tiny.en` served from the local copy
-/// when this machine has one.
-fn rig() -> Rig {
+/// when this machine has one, and the cleanup model Polish names. `extra`
+/// is appended to the configuration.
+fn rig_with(extra: &str) -> Rig {
     let tree = Tree::new();
     let server_dir = tempfile::Builder::new()
         .prefix("dtvsrv")
@@ -59,6 +60,7 @@ fn rig() -> Rig {
         .unwrap();
     let sha = write_fixture(server_dir.path(), "ggml-test.bin", 300_000);
     let vad_sha = write_fixture(server_dir.path(), "ggml-silero-v5.1.2.bin", 1_000);
+    let cleanup_sha = write_fixture(server_dir.path(), "cleanup-test.onnx", 2_000);
     let tiny = local_tiny_en();
     if let Some(src) = &tiny {
         std::fs::copy(src, server_dir.path().join("ggml-tiny.en.bin")).unwrap();
@@ -94,6 +96,20 @@ sha256 = "{vad_sha}"
 license = "MIT"
 redistribution = "test fixture"
 languages = ["multilingual"]
+
+[[models]]
+provider = "cleanup"
+id = "dettivo-cleanup-v1"
+display_name = "Dictation cleanup"
+kind = "cleanup"
+file_name = "cleanup-test.onnx"
+size_bytes = 2000
+url = "{url}/cleanup-test.onnx"
+sha256 = "{cleanup_sha}"
+license = "MIT"
+redistribution = "test fixture"
+languages = ["multilingual"]
+default = true
 "#,
         url = server.url,
     );
@@ -133,7 +149,7 @@ english_only = true
     }
     let bin_dir = bin_dir.to_string_lossy().into_owned();
     tree.write_config(&format!(
-        "[engines]\ndirectory = \"{bin_dir}\"\nstt_idle_seconds = 600\n[speech]\nmodel = \"test\"\n[models]\ncatalogue_file = \"{}\"\n",
+        "[engines]\ndirectory = \"{bin_dir}\"\nstt_idle_seconds = 600\n[speech]\nmodel = \"test\"\n[models]\ncatalogue_file = \"{}\"\n{extra}",
         catalogue_path.display()
     ));
     Rig {
@@ -142,6 +158,20 @@ english_only = true
         _server_dir: server_dir,
         has_tiny: tiny.is_some(),
     }
+}
+
+fn rig() -> Rig {
+    rig_with("")
+}
+
+/// The cleanup model's row, which only a request naming its provider gets.
+fn cleanup_row(daemon: &Daemon) -> ModelStatus {
+    let v = daemon.result(
+        "speech.models.status",
+        json!({"provider": "cleanup", "model": "dettivo-cleanup-v1"}),
+    );
+    let r: ModelsStatusResult = serde_json::from_value(v).unwrap();
+    r.models.into_iter().next().unwrap()
 }
 
 fn wait_for(daemon: &Daemon, model: &str, want: &str, budget: Duration) -> ModelStatus {
@@ -185,8 +215,14 @@ fn a_model_downloads_verified_and_the_selection_preloads_it() {
     ));
     let ready = wait_for(&daemon, "test", "ready", Duration::from_secs(20));
     assert_eq!(ready.bytes_done, 300_000);
-    // fn-79 R3: the speech model brings the dictation gate's voice model.
+    // fn-79 R3: the speech model brings the dictation gate's voice model,
+    // and (ADR 0111) the cleanup model `[polish] cleanup_model` names.
     wait_for(&daemon, "silero-vad", "ready", Duration::from_secs(20));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while serde_json::to_value(cleanup_row(&daemon).readiness).unwrap() != "ready" {
+        assert!(Instant::now() < deadline, "{:?}", cleanup_row(&daemon));
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let path = PathBuf::from(ready.path.clone().unwrap());
     assert!(path.is_file());
     let manifest: serde_json::Value = serde_json::from_str(
@@ -195,7 +231,7 @@ fn a_model_downloads_verified_and_the_selection_preloads_it() {
     .unwrap();
     assert_eq!(manifest["verified"], true);
     assert_eq!(manifest["catalogue_version"], 7);
-    assert_eq!(rig.server.seen().len(), 2);
+    assert_eq!(rig.server.seen().len(), 3);
 
     // providers.list reads the same readiness source.
     let providers: ProvidersListResult =
@@ -300,6 +336,21 @@ fn a_model_downloads_verified_and_the_selection_preloads_it() {
     let log = daemon.stop();
     assert!(log.contains("model download started"), "{log}");
     assert!(log.contains("preload"), "{log}");
+}
+
+#[test]
+fn an_empty_cleanup_model_key_brings_no_cleanup_download() {
+    let rig = rig_with("[polish]\ncleanup_model = \"\"\n");
+    let daemon = Daemon::spawn(rig.tree, &[]);
+    let _ = daemon.result(
+        "speech.models.download",
+        json!({"provider": "whisper", "model": "test"}),
+    );
+    wait_for(&daemon, "test", "ready", Duration::from_secs(20));
+    wait_for(&daemon, "silero-vad", "ready", Duration::from_secs(20));
+    let row = cleanup_row(&daemon);
+    assert_eq!(serde_json::to_value(row.readiness).unwrap(), "missing");
+    assert_eq!(rig.server.seen().len(), 2, "{:?}", rig.server.seen());
 }
 
 #[test]
