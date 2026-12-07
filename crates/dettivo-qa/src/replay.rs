@@ -228,6 +228,8 @@ pub const MACHINE_SPECIFIC: &[&str] = &[
     "speech.models.download",
     "speech.models.cancel",
     "speech.models.delete",
+    "speech.models.add",
+    "speech.models.discover",
     "transcripts.stats",
 ];
 

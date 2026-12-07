@@ -11,11 +11,13 @@
 //! recognizer hears it (`gate`).
 
 pub mod catalogue;
+pub mod custom;
 pub mod diarize;
 pub mod download;
 pub mod engines;
 pub mod fixture_server;
 pub mod gate;
+pub mod hf_cache;
 pub mod llm;
 pub mod models;
 pub mod preload;

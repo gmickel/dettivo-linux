@@ -49,6 +49,7 @@ fn entry(url: &str, sha: &str) -> ModelEntry {
         language_wer: Vec::new(),
         unpack: None,
         files: Vec::new(),
+        custom: false,
     }
 }
 
@@ -250,4 +251,37 @@ fn the_final_callback_runs_outside_the_progress_lock() {
         .expect("progress answered while the final callback waits for the status lock");
     assert_eq!(progress.state, DownloadState::Done, "{progress:?}");
     drop(held);
+}
+
+/// R4: a mirror serves the Hugging Face sources and its bytes pass the
+/// same checksum; a mirror that serves other bytes is quarantined.
+#[test]
+fn a_mirror_serves_the_huggingface_sources_under_the_same_checksum() {
+    let r = rig();
+    let mut origin = r.entry.clone();
+    origin.url = "https://huggingface.co/ggml-test.bin".into();
+    let github = {
+        let mut e = origin.clone();
+        e.url = "https://github.com/x/ggml-test.bin".into();
+        e
+    };
+    let entry = download::mirrored(&origin, &format!("{}/", r.server.url));
+    assert_eq!(entry.url, format!("{}/ggml-test.bin", r.server.url));
+    assert_eq!(entry.sha256, origin.sha256);
+    assert_eq!(download::mirrored(&github, &r.server.url).url, github.url);
+    r.server
+        .behaviour
+        .corrupt
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let (_s, on) = collect();
+    let bad = download::start(r.store.clone(), entry.clone(), on).join();
+    assert_eq!(bad.state, DownloadState::Quarantined, "{bad:?}");
+    r.server
+        .behaviour
+        .corrupt
+        .store(false, std::sync::atomic::Ordering::Relaxed);
+    let (_s, on) = collect();
+    let good = download::start(r.store.clone(), entry.clone(), on).join();
+    assert_eq!(good.state, DownloadState::Done, "{good:?}");
+    assert_eq!(r.store.readiness(&origin), Readiness::Ready);
 }
