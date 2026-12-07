@@ -16,7 +16,7 @@ cd "$root"
 findings=0
 report() { echo "packaging: $1" >&2; findings=$((findings + 1)); }
 
-scripts=(scripts/package.sh scripts/packaging/*.sh packaging/aur/publish.sh)
+scripts=(scripts/package.sh scripts/packaging/*.sh packaging/aur/publish.sh install.sh)
 if command -v shellcheck >/dev/null; then
   shellcheck -x "${scripts[@]}" || report "shellcheck found the issues above"
 else
@@ -36,6 +36,9 @@ scripts/packaging/test-package-cuda.sh >/dev/null || report "scripts/packaging/t
 scripts/packaging/test-package-engine.sh >/dev/null || report "scripts/packaging/test-package-engine.sh failed"
 
 scripts/packaging/test-release-scripts.sh >/dev/null || report "scripts/packaging/test-release-scripts.sh failed"
+scripts/packaging/test-repo-arch.sh >/dev/null || report "scripts/packaging/test-repo-arch.sh failed"
+scripts/packaging/test-install-sh.sh >/dev/null || report "scripts/packaging/test-install-sh.sh failed"
+scripts/packaging/test-aur-status.sh >/dev/null || report "scripts/packaging/test-aur-status.sh failed"
 
 version="$(grep -m1 -E '^version = ' Cargo.toml | sed -E 's/version = "([^"]+)"/\1/')"
 for name in dettivo-bin dettivo dettivo-engines-cuda; do
