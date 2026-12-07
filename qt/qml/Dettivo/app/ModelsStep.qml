@@ -11,11 +11,22 @@ Item {
     id: root
 
     property var firstRun: null
+    // The daemon's config: an empty `[polish] cleanup_model` brings no
+    // cleanup model, so the caption leaves it out.
+    property var config: null
+    readonly property bool bringsCleanup: root.cleanupNamed(root.config ? root.config.revision : 0)
 
     readonly property var models: root.firstRun ? root.firstRun.models : null
     readonly property bool ready: root.models ? root.models.ready : false
     readonly property bool downloading: root.models ? root.models.downloading : false
     readonly property string enhanced: root.models ? root.models.enhanced : "none"
+
+    // Until the config has answered, the default (the model comes) holds.
+    function cleanupNamed(revision) {
+        if (!root.config || revision < 0 || root.config.source("polish.cleanup_model").length === 0)
+            return true;
+        return root.config.text("polish.cleanup_model").trim().length > 0;
+    }
 
     // The height the rows need above the footer: OnboardingRoute scrolls
     // when it exceeds the window (five speech rows for English).
@@ -102,7 +113,7 @@ Item {
         color: Theme.roleFaintText
         font.family: Theme.fontFamily
         font.pixelSize: Theme.typeCaptionSize
-        text: root.downloading && root.models ? root.models.downloadFile : (root.ready ? qsTr("Selected model ready") : qsTr("Pick a model to start its download. The voice gate and Polish's cleanup model come with it."))
+        text: root.downloading && root.models ? root.models.downloadFile : (root.ready ? qsTr("Selected model ready") : (root.bringsCleanup ? qsTr("Pick a model to start its download. The voice gate and Polish's cleanup model come with it.") : qsTr("Pick a model to start its download. The voice gate's model comes with it.")))
         Accessible.role: Accessible.StaticText
         Accessible.name: text
     }

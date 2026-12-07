@@ -4,9 +4,10 @@ import Dettivo
 
 // The cleanup model Polish runs (ADR 0110, ADR 0111) as one row: its
 // state in the caption, `Ready` once it is on disk, one action while it
-// is not (download, cancel, resume, retry), and the switch that turns the
-// tagger off (`[polish] cleanup_model = ""`, the rules only) or back on
-// (the key's default). `cleanup` is the host's CleanupModel.
+// is not (download; cancel while it is queued or running; resume; retry),
+// and the switch that turns the tagger off (`[polish] cleanup_model = ""`,
+// the rules only) or back on (the key's default). `cleanup` is the host's
+// CleanupModel.
 SettingRow {
     id: root
 
@@ -17,7 +18,7 @@ SettingRow {
     readonly property bool ready: root.cleanup ? root.cleanup.ready : false
     readonly property string size: root.cleanup ? root.cleanup.size : ""
     readonly property string failure: root.cleanup ? root.cleanup.error : ""
-    readonly property string action: !root.on || root.ready ? "" : root.readiness === "downloading" ? "cancel" : root.readiness === "partial" ? "resume" : root.readiness === "quarantined" || root.failure.length > 0 ? "retry" : root.readiness === "missing" ? "download" : ""
+    readonly property string action: !root.on || root.ready ? "" : root.readiness === "downloading" || root.readiness === "queued" ? "cancel" : root.readiness === "partial" ? "resume" : root.readiness === "quarantined" || root.failure.length > 0 ? "retry" : root.readiness === "missing" ? "download" : ""
 
     actionLabel: ({
             "download": root.size.length > 0 ? qsTr("Download · %1").arg(root.size) : qsTr("Download"),
@@ -34,6 +35,8 @@ SettingRow {
             return qsTr("runs on your CPU in tens of milliseconds");
         if (root.readiness === "downloading")
             return qsTr("downloading, %1 %").arg(Math.round((root.cleanup ? root.cleanup.progress : 0) * 100));
+        if (root.readiness === "queued")
+            return qsTr("queued behind another download; Polish runs its rules until it lands");
         if (root.failure.length > 0)
             return qsTr("download failed: %1").arg(root.failure);
         if (root.readiness === "partial")

@@ -11,6 +11,7 @@ FocusFlickable {
 
     property var router: null
     property var firstRun: null
+    property var config: null
     property var status: null
     contentWidth: width
     contentHeight: Math.max(height, Theme.appWindowHeight, stepLoader.y + stepLoader.implicitHeight + stepLoader.anchors.bottomMargin)
@@ -123,6 +124,7 @@ FocusFlickable {
     Component {
         id: modelsStep
         ModelsStep {
+            config: root.config
             firstRun: root.firstRun
         }
     }

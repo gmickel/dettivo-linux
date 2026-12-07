@@ -37,7 +37,7 @@ model     deterministic  policy 58b1816f
 
 ## The cleanup tagger
 
-The model comes with your speech model. Downloading one, in first run, Settings / Models or with `dettivo speech download`, queues `cleanup/dettivo-cleanup-v1` behind it, after the voice gate's model. If your speech model was already on disk, Settings / Polish has a **Cleanup model** row under the dictation mode with a `Download · 67 MB` button, or fetch it from the command line:
+The model comes with your speech model while `[polish] cleanup_model` names it, as it does by default. Downloading a speech model, in first run, Settings / Models or with `dettivo speech download`, also requests `cleanup/dettivo-cleanup-v1` and the voice gate's model; with one download at a time (the default) they follow the speech model. If your speech model was already on disk, Settings / Polish has a **Cleanup model** row under the dictation mode with a `Download · 67 MB` button, or fetch it from the command line:
 
 ```
 dettivo speech download --provider cleanup --model dettivo-cleanup-v1

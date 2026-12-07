@@ -76,6 +76,9 @@ TestCase {
         verify(p.row.caption.includes("Polish runs its rules"), p.row.caption);
         p.row.actionClicked();
         compare(p.cleanup.downloads, 1);
+        p.cleanup.readiness = "queued";
+        compare(p.row.actionLabel, "Cancel");
+        verify(p.row.caption.startsWith("queued"), p.row.caption);
         p.cleanup.readiness = "downloading";
         compare(p.row.actionLabel, "Cancel");
         compare(p.row.caption, "downloading, 40 %");

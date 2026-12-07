@@ -23,6 +23,11 @@ CleanupModel::CleanupModel(DaemonLink *link, QObject *parent) : QObject(parent),
     }
 }
 
+QString CleanupModel::readiness() const
+{
+    return m_requested && m_readiness == QStringLiteral("missing") ? QStringLiteral("queued") : m_readiness;
+}
+
 bool CleanupModel::ready() const
 {
     return m_readiness == QStringLiteral("ready") || m_readiness == QStringLiteral("unverified");
@@ -34,6 +39,7 @@ void CleanupModel::setModelId(const QString &id)
     if (trimmed == m_modelId)
         return;
     m_modelId = trimmed;
+    m_requested = false;
     m_readiness.clear();
     m_error.clear();
     m_progress = 0.0;
@@ -99,12 +105,15 @@ void CleanupModel::act(const QString &method)
     m_error.clear();
     emit changed();
     m_link->call(method, QJsonObject{{QStringLiteral("provider"), kProvider}, {QStringLiteral("model"), m_modelId}},
-                 [this](const QJsonObject &, const QJsonObject &error) {
+                 [this, method](const QJsonObject &, const QJsonObject &error) {
                      if (!error.isEmpty()) {
                          m_error = error.value(QStringLiteral("message")).toString();
                          emit changed();
                          return;
                      }
+                     // A download the daemon accepted but has not started
+                     // waits in its queue; a cancel takes it out.
+                     m_requested = method == QStringLiteral("speech.models.download");
                      refresh();
                  });
 }
@@ -117,6 +126,7 @@ void CleanupModel::handleNotification(const QString &topic, const QJsonObject &p
     const QString state = payload.value(QStringLiteral("state")).toString();
     const double total = payload.value(QStringLiteral("bytes_total")).toDouble();
     m_progress = total > 0 ? payload.value(QStringLiteral("bytes_done")).toDouble() / total : m_progress;
+    m_requested = false;
     if (state == QStringLiteral("running")) {
         m_readiness = QStringLiteral("downloading");
         emit changed();

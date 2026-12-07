@@ -94,6 +94,31 @@ private slots:
         QCOMPARE(int(link.calls.size()), calls);
     }
 
+    // With one download slot the daemon reports a model waiting behind
+    // another as missing; once asked for here it reads as queued, and a
+    // cancel takes it back to missing.
+    void aDownloadWaitingForASlotReadsAsQueued()
+    {
+        FakeLink link;
+        link.setConnected(true);
+        link.answers.insert(QStringLiteral("speech.models.status"), statusOf(QStringLiteral("missing")));
+        link.answers.insert(QStringLiteral("speech.models.download"), QJsonObject());
+        link.answers.insert(QStringLiteral("speech.models.cancel"), QJsonObject());
+        CleanupModel row(&link);
+        row.setModelId(QStringLiteral("dettivo-cleanup-v1"));
+        QCOMPARE(row.readiness(), QStringLiteral("missing"));
+        row.download();
+        QCOMPARE(row.readiness(), QStringLiteral("queued"));
+        row.cancel();
+        QCOMPARE(row.readiness(), QStringLiteral("missing"));
+        row.download();
+        link.notify(QStringLiteral("model.download"),
+                    QJsonObject{{QStringLiteral("provider"), QStringLiteral("cleanup")},
+                                {QStringLiteral("model"), QStringLiteral("dettivo-cleanup-v1")},
+                                {QStringLiteral("state"), QStringLiteral("running")}});
+        QCOMPARE(row.readiness(), QStringLiteral("downloading"));
+    }
+
     void aStaleAnswerOrARefusalNeverShowsAsReady()
     {
         FakeLink link;

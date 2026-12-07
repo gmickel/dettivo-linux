@@ -18,7 +18,9 @@ class CleanupModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString modelId READ modelId WRITE setModelId NOTIFY changed)
     // `ready`, `unverified`, `missing`, `partial`, `downloading`,
-    // `quarantined`, or empty while unknown or switched off.
+    // `quarantined`, `queued` (asked for here and waiting for a download
+    // slot, which the daemon reports as missing), or empty while unknown
+    // or switched off.
     Q_PROPERTY(QString readiness READ readiness NOTIFY changed)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
     Q_PROPERTY(bool downloading READ downloading NOTIFY changed)
@@ -33,7 +35,7 @@ public:
     /// The key's value; a new id is read from the daemon, an empty one
     /// clears the row.
     void setModelId(const QString &id);
-    QString readiness() const { return m_readiness; }
+    QString readiness() const;
     bool ready() const;
     bool downloading() const { return m_readiness == QStringLiteral("downloading"); }
     double progress() const { return m_progress; }
@@ -63,6 +65,7 @@ private:
     QString m_size;
     QString m_error;
     double m_progress = 0.0;
+    bool m_requested = false;
 };
 
 }  // namespace dettivo
