@@ -125,36 +125,124 @@ fn digits(word: &str) -> Option<u128> {
         .flatten()
 }
 
+/// One group of an English cardinal: `hundreds` is the multiplier said
+/// before `hundred`, `tens` and `ones` what follows it.
+#[derive(Default)]
+struct Group {
+    hundreds: Option<u128>,
+    tens: Option<u128>,
+    ones: Option<u128>,
+    /// A digit word filled the group's small part.
+    closed: bool,
+}
+
+impl Group {
+    fn small(&self) -> Option<u128> {
+        (self.tens.is_some() || self.ones.is_some())
+            .then(|| self.tens.unwrap_or(0) + self.ones.unwrap_or(0))
+    }
+
+    fn value(&self) -> Option<u128> {
+        match (self.hundreds, self.small()) {
+            (None, None) => None,
+            (h, s) => Some(h.unwrap_or(0) * 100 + s.unwrap_or(0)),
+        }
+    }
+}
+
+/// A spoken English cardinal, read by position: a ten opens its group, a
+/// one or teen follows only an empty group or a ten (then 1 to 9),
+/// `hundred` comes once per group, `thousand` once, and `and` only after
+/// either. A hyphen joins a ten and a 1 to 9 ("twenty-one"). A sequence
+/// ("one two three"), a range ("five-six") or a year read in pairs
+/// ("nineteen eighty-four") is no number, so the span stays as dictated,
+/// and so does a leading `-`, a sign this grammar does not write.
 fn en_number(words: &[String]) -> Option<u128> {
-    let (mut total, mut current, mut matched) = (0u128, 0u128, false);
+    let mut parts = Vec::new();
     for raw in words {
-        // A hyphen joins number words ("twenty-one"); a leading one is a
-        // sign this grammar does not write, so "-5" stays as dictated.
         if raw.starts_with('-') {
             return None;
         }
-        for part in raw.to_lowercase().replace('-', " ").split_whitespace() {
-            if part == "and" {
-                continue;
+        let low = raw.to_lowercase();
+        match low.split('-').collect::<Vec<_>>().as_slice() {
+            [one] => parts.push(one.to_string()),
+            [tens, unit]
+                if look(EN_TENS, tens).is_some()
+                    && look(EN_UNITS, unit).is_some_and(|u| (1..=9).contains(&u)) =>
+            {
+                parts.push(tens.to_string());
+                parts.push(unit.to_string());
             }
-            if let Some(v) = look(EN_UNITS, part).or_else(|| look(EN_TENS, part)) {
-                current = current.checked_add(v)?;
-            } else if part == "hundred" {
-                current = current.max(1).checked_mul(100)?;
-            } else if part == "thousand" {
-                total = total.checked_add(current.max(1).checked_mul(1000)?)?;
-                current = 0;
-            } else if let Some(v) = digits(part) {
-                current = current.checked_add(v)?;
-            } else {
-                return None;
-            }
-            matched = true;
+            _ => return None,
         }
     }
-    matched.then(|| total.checked_add(current)).flatten()
+    let (mut group, mut thousands) = (Group::default(), None::<u128>);
+    let (mut after_scale, mut and_pending) = (false, false);
+    for part in &parts {
+        let part = part.as_str();
+        if part == "and" {
+            if !after_scale {
+                return None;
+            }
+            (after_scale, and_pending) = (false, true);
+            continue;
+        }
+        if let Some(v) = look(EN_UNITS, part) {
+            let after_ten = group.tens.is_some();
+            if group.closed || group.ones.is_some() || (after_ten && !(1..=9).contains(&v)) {
+                return None;
+            }
+            if v == 0 && parts.len() > 1 {
+                return None;
+            }
+            group.ones = Some(v);
+        } else if let Some(v) = look(EN_TENS, part) {
+            if group.closed || group.small().is_some() {
+                return None;
+            }
+            group.tens = Some(v);
+        } else if let Some(v) = digits(part) {
+            if group.small().is_some() || (parts.len() > 1 && v >= 100) {
+                return None;
+            }
+            (group.ones, group.closed) = (Some(v), true);
+        } else if part == "hundred" {
+            let m = group.small().unwrap_or(1);
+            let limit = if thousands.is_some() { 9 } else { 99 };
+            if and_pending || group.hundreds.is_some() || !(1..=limit).contains(&m) {
+                return None;
+            }
+            group = Group {
+                hundreds: Some(m),
+                ..Group::default()
+            };
+            after_scale = true;
+            continue;
+        } else if part == "thousand" {
+            let v = group.value().unwrap_or(1);
+            if and_pending || thousands.is_some() || v == 0 {
+                return None;
+            }
+            (thousands, group) = (Some(v), Group::default());
+            after_scale = true;
+            continue;
+        } else {
+            return None;
+        }
+        (after_scale, and_pending) = (false, false);
+    }
+    if and_pending {
+        return None;
+    }
+    match (thousands, group.value()) {
+        (None, None) => None,
+        (t, g) => Some(t.unwrap_or(0) * 1000 + g.unwrap_or(0)),
+    }
 }
 
+/// One German number word: digits, a unit or ten, a unit from 1 to 9
+/// joined to a ten by `und`, or `hundert` with an optional multiplier
+/// from 1 to 99 before it and a number below 100 after it.
 fn de_word(word: &str) -> Option<u128> {
     let low = word.to_lowercase();
     if let Some(v) = digits(&low)
@@ -165,26 +253,39 @@ fn de_word(word: &str) -> Option<u128> {
     }
     if let Some((unit, tens)) = low.split_once("und") {
         if let (Some(u), Some(t)) = (look(DE_UNITS, unit), look(DE_TENS, tens)) {
-            return Some(u + t);
+            return (1..=9).contains(&u).then_some(u + t);
         }
     }
     let (left, right) = low.split_once("hundert")?;
     let hundreds = if left.is_empty() {
         1
     } else {
-        look(DE_UNITS, left)?
+        de_word(left).filter(|h| (1..=99).contains(h))?
     };
-    let rest = if right.is_empty() { 0 } else { de_word(right)? };
-    hundreds.checked_mul(100)?.checked_add(rest)
+    let rest = if right.is_empty() {
+        0
+    } else {
+        de_word(right).filter(|r| *r < 100)?
+    };
+    Some(hundreds * 100 + rest)
 }
 
+/// A German cardinal: one word, or words that join into one around `und`
+/// or `hundert` ("fünf und zwanzig", "zwei hundert dreißig"). A sequence or
+/// range ("eins zwei drei", "zehn zwanzig", "drei zehn") is no number, so
+/// the span stays as dictated.
 fn de_number(words: &[String]) -> Option<u128> {
     match words {
         [] => None,
         [one] => de_word(one),
-        _ => words
-            .iter()
-            .try_fold(0u128, |acc, w| acc.checked_add(de_word(w)?)),
+        _ => {
+            let joined = words.concat().to_lowercase();
+            let joins = words.iter().any(|w| {
+                let w = w.to_lowercase();
+                w == "und" || w.contains("hundert")
+            });
+            joins.then(|| de_word(&joined)).flatten()
+        }
     }
 }
 
@@ -317,6 +418,68 @@ mod tests {
         assert_eq!(f("NUMBER", "-5", "de"), None);
         assert_eq!(f("UNIT", "-5 milliseconds", "en"), None);
         assert_eq!(f("UNIT", "milliseconds", "en"), None);
+    }
+
+    #[test]
+    fn a_sequence_or_range_is_never_summed_into_a_number() {
+        let n = |text: &str, lang: &str| f("NUMBER", text, lang);
+        for (text, want) in [
+            ("twenty-one", "21"),
+            ("ninety nine", "99"),
+            ("one hundred", "100"),
+            ("hundred and five", "105"),
+            ("nineteen hundred", "1900"),
+            ("two thousand and twenty-four", "2024"),
+            ("one thousand two hundred thirty four", "1234"),
+            ("5 thousand", "5000"),
+            ("2024", "2024"),
+            ("zero", "0"),
+        ] {
+            assert_eq!(n(text, "en").as_deref(), Some(want), "{text}");
+        }
+        for text in [
+            "one two three",
+            "five-six",
+            "five six",
+            "ten twenty",
+            "twenty thirty",
+            "nineteen eighty-four",
+            "three oh five",
+            "hundred hundred",
+            "two hundred three hundred",
+            "thousand thousand",
+            "one and two",
+            "two hundred and",
+            "twenty-ten",
+            "1 2 3",
+            "twenty 5",
+        ] {
+            assert_eq!(n(text, "en"), None, "{text}");
+        }
+        for (text, want) in [
+            ("fünf und zwanzig", "25"),
+            ("zwei hundert dreißig", "230"),
+            ("neunzehnhundert", "1900"),
+            ("hundertzwei", "102"),
+        ] {
+            assert_eq!(n(text, "de").as_deref(), Some(want), "{text}");
+        }
+        for text in [
+            "eins zwei drei",
+            "zehn zwanzig",
+            "drei zehn",
+            "hundert hundert",
+            "zwei hundert drei hundert",
+            "zehnundzwanzig",
+            "zwanzig und fünf",
+        ] {
+            assert_eq!(n(text, "de"), None, "{text}");
+        }
+        assert_eq!(
+            f("UNIT", "five six seconds", "en"),
+            None,
+            "a range before a unit stays"
+        );
     }
 
     #[test]

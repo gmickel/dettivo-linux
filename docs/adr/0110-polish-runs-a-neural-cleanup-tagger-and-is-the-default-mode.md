@@ -41,11 +41,12 @@ The ONNX Runtime 1.27.1 library is already installed beside the engines for `det
 ## Consequences
 
 - **Parity with the reference is a test.** The fixtures under `crates/dettivo-language/tests/fixtures/cleanup/` hold, for the 99 cases, the tagger's rows as the reference runtime computed them and every stage the reference decoder derived from them. The Rust decoder reproduces the atoms, the action path, the keep mask, the three tag sets and the text byte for byte, and passes 99 of 99 with no serious failure. The atomizer matches on 696 texts. The ignored test `the_engine_and_decoder_reproduce_the_reference_end_to_end` runs the engine binary on the bundle: on 2026-12-07, with ONNX Runtime 1.27.1, its rows differed from the reference runtime's (1.27.0) by 0, and all 99 texts matched.
-- **Four deliberate differences from the reference.** All four keep text the reference lost, and no fixture case shows them:
+- **Five deliberate differences from the reference.** All five keep text the reference lost or changed, and no fixture case shows them:
   - a closing mark between a backticked span and text glued to it stays in the atom;
   - doubled spaces inside a protected token stay;
   - an exact repeat is never deleted when it is a protected token or a strict negation, so "Do not not ship" keeps both `not`s and "cacheKey cachekey" both tokens; a plain stutter still goes;
-  - a word with a leading minus is never read as a number, so `-5` stays `-5`.
+  - a word with a leading minus is never read as a number, so `-5` stays `-5`;
+  - the number grammar reads words by position and never adds up a sequence or a range, so "one two three", "five-six" and "eins zwei drei" stay as dictated while "two thousand and twenty-four" and "zwei hundert dreißig" become `2024` and `230`.
 - **Cost.** With a warm engine, one take costs one `tag` per 200 atoms. The reference measured 16 ms at 32 tokens, 28 ms at 64, 53 ms at 128 and 97 ms at 256 for the forward pass on four threads (p50). The first take after the engine was reaped also pays the load, unless the dictation's start already warmed it.
 - **Download required.** A machine without the model polishes with the rules, as before. Nothing downloads the model on its own.
 - **One more engine binary.** The package installs it next to `dettivo-engine-diarize`, whose ONNX Runtime it shares. ADR 0003's list of engine processes gains `dettivo-engine-cleanup`.
