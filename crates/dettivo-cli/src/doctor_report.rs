@@ -203,6 +203,7 @@ pub fn human(report: &Value) -> String {
             (None, _) => format!("{} {}", show(&vad["model"]), show(&vad["readiness"])),
         },
     );
+    row("cleanup", crate::doctor_cleanup::line(&report["cleanup"]));
     row(
         "llm",
         format!(

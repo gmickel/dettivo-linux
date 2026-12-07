@@ -184,6 +184,11 @@ pub fn run(cli: &Cli, client: &Client) -> Result<(), Failure> {
         Err(_) => Value::Null,
     };
     report.insert("diarization".into(), diarization);
+    let cleanup = match probe("speech.models.status") {
+        Ok(_) => crate::doctor_cleanup::facts(client),
+        Err(_) => Value::Null,
+    };
+    report.insert("cleanup".into(), cleanup);
     report.insert(
         "history".into(),
         probe("transcripts.stats").unwrap_or(Value::Null),
