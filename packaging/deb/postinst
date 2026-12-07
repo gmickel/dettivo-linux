@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+  configure)
+    if [ -z "${2:-}" ]; then
+      cat <<'MSG'
+Dettivo is installed. In your user session, once:
+    systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
+    dettivo setup hyprland                          # the bindings on Hyprland (sway, niri likewise)
+Models download on first run; `dettivo doctor` names what is missing.
+MSG
+    else
+      cat <<'MSG'
+Dettivo is updated; `systemctl --user restart dettivod.socket dettivod.service` picks up the new daemon.
+MSG
+    fi
+    ;;
+esac

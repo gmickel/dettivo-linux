@@ -152,7 +152,7 @@ for library in "${nemo_libraries[@]}"; do
 done
 
 qt_build="${DETTIVO_QT_BUILD_DIR:-build/qt-release}"
-cmake -S qt -B "$qt_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake -S qt -B "$qt_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
 cmake --build "$qt_build"
 DESTDIR="$stage" cmake --install "$qt_build"
 

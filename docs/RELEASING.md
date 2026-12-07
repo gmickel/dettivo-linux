@@ -4,7 +4,7 @@ A release is a version bump and a tag. You prove the change the way every change
 
 ## Cutting a release
 
-1. Bump the version in `Cargo.toml`, the `pkgver` of the three recipes under `packaging/aur/` (then regenerate each `.SRCINFO` with `makepkg --printsrcinfo`), and `omarchy/manifest.json`. `scripts/packaging/lint.sh` and `scripts/lint-omarchy-plugin.sh` refuse a version that differs anywhere.
+1. Bump the version in `Cargo.toml`, the `pkgver` of the three recipes under `packaging/aur/` (then regenerate each `.SRCINFO` with `makepkg --printsrcinfo`), `Version:` in `packaging/rpm/dettivo.spec`, and `omarchy/manifest.json`. `scripts/packaging/lint.sh` and `scripts/lint-omarchy-plugin.sh` refuse a version that differs anywhere.
 2. Turn `## [Unreleased]` in `CHANGELOG.md` into `## [<version>] - <date>` and open a fresh `## [Unreleased]` above it.
 3. Merge that through a pull request like any change, then tag the merge commit:
 
@@ -66,7 +66,7 @@ The `aur` job runs only when the repository variable `AUR_PUBLISH` is `true` ([A
 
 ## The signed package repository
 
-`distribute.yml`'s `pacman-repo` job publishes each release to `https://pkg.dettivo.dev/arch/x86_64/`, the Cloudflare R2 bucket `dettivo-packages` ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). The installer is not in the bucket: users run `install.sh` from this repository on GitHub. The job needs five repository secrets:
+`distribute.yml`'s `pacman-repo`, `deb-repo` and `rpm-repo` jobs publish each release to `https://pkg.dettivo.dev/` (`arch/x86_64/`, `deb/debian-13/`, `deb/ubuntu-26.04/`, `rpm/fedora/x86_64/` and `rpm/opensuse/x86_64/`), backed by the Cloudflare R2 bucket `dettivo-packages` ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). `.github/workflows/packaging-distros.yml` builds and clean-container-tests the `.deb` and `.rpm` packages (including `dettivo --json doctor` and mock-microphone dictation) before `release.yml` attaches them to the GitHub Release. The installer is not in the bucket: users run `install.sh` from this repository on GitHub. The jobs need five repository secrets:
 
 | Secret | What |
 |---|---|
@@ -87,7 +87,11 @@ The key's master fingerprint is `1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB`. The 
 
   After a leak, revoke the old subkey in step 1 and shorten the wait in step 4 to what the leak demands; until a client refreshes, it still trusts the revoked subkey. Delivering the key through the package, so a normal upgrade refreshes it, is follow-up work due well before 2028-12-06.
 - **Narrower secrets, optional.** The five secrets are repository-wide. Moving them into a GitHub Environment, for example `pkg-publish`, that only `v*` tags and `main` may use, and adding `environment: pkg-publish` to the `pacman-repo` job, keeps them from any other workflow.
-- **Checking a release by hand.** `curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db.sig -o db.sig && curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db -o db && gpg --verify db.sig db` with the release key imported.
+- **RPM in-place signature checksums.** `rpmsign --addsign` writes the OpenPGP signature into the RPM header in place, so the signed `.rpm` published under `https://pkg.dettivo.dev/rpm/` has a different SHA-256 than the unsigned `.rpm` asset and `.rpm.sha256` on GitHub Releases. `.pkg.tar.zst` and `.deb` packages keep external signatures and remain byte-identical.
+- **Checking a release by hand.** With the release key imported:
+  - Arch: `curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db.sig -o db.sig && curl -fsSL https://pkg.dettivo.dev/arch/x86_64/dettivo.db -o db && gpg --verify db.sig db`
+  - Debian / Ubuntu: `curl -fsSL https://pkg.dettivo.dev/deb/debian-13/dists/trixie/InRelease -o InRelease && gpg --verify InRelease`
+  - Fedora / openSUSE: `curl -fsSL https://pkg.dettivo.dev/rpm/fedora/x86_64/repodata/repomd.xml.asc -o repomd.xml.asc && curl -fsSL https://pkg.dettivo.dev/rpm/fedora/x86_64/repodata/repomd.xml -o repomd.xml && gpg --verify repomd.xml.asc repomd.xml`
 
 ## The optional deep gate
 

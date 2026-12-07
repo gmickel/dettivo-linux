@@ -1,20 +1,22 @@
 # Installing
 
-One command puts Dettivo for Linux on an Omarchy or Arch machine, and one more enables it in your session. Nothing here needs a GPU: the engines run on Vulkan when a device is installed and on the CPU otherwise, and models download on first run ([docs/models.md](models.md)).
+One command puts Dettivo for Linux on Arch, Omarchy, Debian 13, Ubuntu 26.04 LTS, Fedora or openSUSE Tumbleweed (x86_64, Qt 6.8 or newer), and one more enables it in your session. Nothing here needs a GPU: the engines run on Vulkan when a device is installed and on the CPU otherwise, and models download on first run ([docs/models.md](models.md)).
 
 ## From the signed repository
 
 ```
-# adds the signed [dettivo] repository and installs Dettivo, after one yes
+# adds Dettivo's signed repository and installs Dettivo, after one yes
 curl -fsSL https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh | sh
 systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
-dettivo setup omarchy                           # the bindings, the bar plugin and the pill on Omarchy
+dettivo setup omarchy                           # on Omarchy; use `dettivo setup hyprland` (or sway / niri) elsewhere
 dettivo doctor                                  # what is installed, what is missing, which tier this machine is
 ```
 
-From then on `pacman -Syu` updates Dettivo; after an update, `systemctl --user restart dettivod` makes the new version answer. The installer comes from this repository on GitHub, not from the package host, so the bucket's credentials cannot change what you run. It reads `/etc/os-release` and runs on Arch Linux and distributions built on it, Omarchy included, on x86_64 with Qt 6.8 or newer. It downloads the repository's key and checks that the file holds Dettivo's release key and nothing else. It reads the `[dettivo]` entry pacman already resolves, includes and all: Dettivo's own is kept, and one that points elsewhere or does not require signed packages stops the installer until you fix it. Then it lists every command it will run with `sudo` and asks once before running them. `--dry-run` fetches and checks the key and prints the plan without changing anything; `--yes` skips the question. It never builds from source. Elsewhere it stops and says why: Debian 12, Ubuntu 24.10 and older ship a Qt older than 6.8, which Dettivo needs; packages for Debian 13, Ubuntu and Fedora and openSUSE with a new enough Qt, and a Nix flake, are planned; aarch64 comes later ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). `dettivo setup omarchy` offers the same repository when it is not configured yet, and `dettivo setup omarchy --check` reports it.
+From then on your system package manager (`pacman -Syu`, `apt upgrade`, `dnf upgrade` or `zypper dup`) updates Dettivo; after an update, `systemctl --user restart dettivod` makes the new version answer. The installer comes from this repository on GitHub, not from the package host, so the bucket's credentials cannot change what you run. It reads `/etc/os-release` and runs on Arch Linux (including Omarchy and Arch derivatives), Debian 13 (trixie), Ubuntu 26.04 LTS (resolute), Fedora (44 and 45) and openSUSE Tumbleweed, on x86_64 with Qt 6.8 or newer. It downloads the repository's key and checks that the file holds Dettivo's release key and nothing else. It checks any existing Dettivo repository configuration and refuses one that points elsewhere or omits signature verification. Then it lists every command it will run with `sudo` and asks once before running them. `--dry-run` fetches and checks the key and prints the plan without changing anything; `--yes` skips the question. It never builds from source. Elsewhere it stops and says why: Debian 12, Ubuntu 24.10 and older and openSUSE Leap ship a Qt older than 6.8, which Dettivo needs; interim Ubuntu releases older than 26.04 LTS are unsupported; NixOS uses the Nix flake; aarch64 comes later ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). On Omarchy, `dettivo setup omarchy` offers the same repository when it is not configured yet, and `dettivo setup omarchy --check` reports it.
 
 The same steps by hand, after checking that `gpg --show-keys KEY.gpg` prints one key with the fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`:
+
+### Arch Linux and Omarchy
 
 ```
 curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
@@ -24,7 +26,58 @@ printf '\n[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = 
 sudo pacman -Syu dettivo/dettivo-bin
 ```
 
-When the release key gets a new signing subkey, or its subkey a later expiry, pacman needs the updated public key before it accepts packages signed with it. The first two lines above fetch and add it again; the trust you gave the fingerprint stays ([docs/RELEASING.md](RELEASING.md#the-signed-package-repository)).
+### Debian 13 (trixie) and Ubuntu 26.04 LTS (resolute)
+
+```
+curl -fsSL https://pkg.dettivo.dev/KEY.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/dettivo-archive-keyring.gpg >/dev/null
+# Set DISTRO=debian-13 / SUITE=trixie on Debian 13, or DISTRO=ubuntu-26.04 / SUITE=resolute on Ubuntu 26.04 LTS
+sudo tee /etc/apt/sources.list.d/dettivo.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://pkg.dettivo.dev/deb/debian-13
+Suites: trixie
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/dettivo-archive-keyring.gpg
+EOF
+sudo apt-get update && sudo apt-get install dettivo
+```
+
+### Fedora (44, 45)
+
+```
+curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
+sudo rpm --import KEY.gpg
+sudo tee /etc/yum.repos.d/dettivo.repo >/dev/null <<'EOF'
+[dettivo]
+name=Dettivo for Linux
+baseurl=https://pkg.dettivo.dev/rpm/fedora/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkg.dettivo.dev/KEY.gpg
+EOF
+sudo dnf --refresh install dettivo
+```
+
+### openSUSE Tumbleweed
+
+```
+curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
+sudo rpm --import KEY.gpg
+sudo tee /etc/zypp/repos.d/dettivo.repo >/dev/null <<'EOF'
+[dettivo]
+name=Dettivo for Linux
+baseurl=https://pkg.dettivo.dev/rpm/opensuse/$basearch
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkg.dettivo.dev/KEY.gpg
+EOF
+sudo zypper refresh dettivo && sudo zypper install --from dettivo dettivo
+```
+
+When the release key gets a new signing subkey, or its subkey a later expiry, package managers need the updated public key before they accept packages signed with it. Re-run the key step above (or `install.sh`); the trust you gave the fingerprint stays ([docs/RELEASING.md](RELEASING.md#the-signed-package-repository)).
 
 ## From a GitHub release, once
 

@@ -68,9 +68,16 @@ jobs:
     with:
       release: true
 
+  distros:
+    name: distros
+    needs: prepare
+    uses: ./.github/workflows/packaging-distros.yml
+    with:
+      release: true
+
   publish:
     name: publish
-    needs: [prepare, rig]
+    needs: [prepare, rig, distros]
     if: needs.prepare.outputs.publish == 'true'
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -83,6 +90,10 @@ jobs:
           path: release
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
+          pattern: dettivo-pkg-*
+          path: release/distros
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
           name: release-notes
           path: release
       - run: |
@@ -90,6 +101,17 @@ jobs:
           version="${{ needs.prepare.outputs.version }}"
           test "$(cat release/dist/REVISION)" = "$GITHUB_SHA"
           (cd release && sha256sum --check --strict dist/ARTIFACT_SHA256SUMS)
+          # Verify each distro package artifact (debian-13, ubuntu-26.04, fedora, opensuse).
+          distro_assets=()
+          for d in debian-13 ubuntu-26.04 fedora opensuse; do
+            dir="release/distros/dettivo-pkg-$d"
+            test "$(cat "$dir/REVISION")" = "$GITHUB_SHA"
+            (cd "$dir" && sha256sum --check --strict ARTIFACT_SHA256SUMS)
+            asset="$(find "$dir" -maxdepth 1 \( -name "dettivo_${version}-*.deb" -o -name "dettivo-${version}-*.x86_64.rpm" \) -printf '%f\n')"
+            test "$(echo "$asset" | wc -l)" = 1 && test -n "$asset"
+            (cd "$dir" && sha256sum --check --strict "$asset.sha256")
+            distro_assets+=("$PWD/$dir/$asset" "$PWD/$dir/$asset.sha256")
+          done
           # The pacman package the rig installed in its clean container, so
           # Arch users can `pacman -U` it from the release while the AUR is
           # not published; its checksum travels beside it rather than in
@@ -104,12 +126,21 @@ jobs:
             --title "Dettivo for Linux ${version}" \
             --notes-file ../release-notes.md \
             "dettivo-${version}-linux-x86_64.tar.zst" SHA256SUMS \
-            "../build/aur/$pkg" "../build/aur/$pkg.sha256"
+            "../build/aur/$pkg" "../build/aur/$pkg.sha256" \
+            "${distro_assets[@]}"
           mkdir -p ../verify && cd ../verify
-          gh release download "v${version}" --repo "${GITHUB_REPOSITORY}" --pattern "dettivo-${version}-linux-x86_64.tar.zst" --pattern SHA256SUMS --pattern "$pkg" --pattern "$pkg.sha256"
+          gh release download "v${version}" --repo "${GITHUB_REPOSITORY}" \
+            --pattern "dettivo-${version}-linux-x86_64.tar.zst" \
+            --pattern SHA256SUMS \
+            --pattern "$pkg" --pattern "$pkg.sha256" \
+            --pattern "dettivo_${version}-*.deb" --pattern "dettivo_${version}-*.deb.sha256" \
+            --pattern "dettivo-${version}-*.x86_64.rpm" --pattern "dettivo-${version}-*.x86_64.rpm.sha256"
           sha256sum --check --strict SHA256SUMS
           sha256sum --check --strict "$pkg.sha256"
-          echo "release: v${version} published with $pkg, and every checksum verifies against the download"
+          for sum in dettivo_*.deb.sha256 dettivo-*.x86_64.rpm.sha256; do
+            sha256sum --check --strict "$sum"
+          done
+          echo "release: v${version} published with $pkg and deb/rpm assets, and every checksum verifies against the download"
         env:
           GH_TOKEN: ${{ github.token }}
 

@@ -37,10 +37,14 @@ scripts/packaging/test-package-engine.sh >/dev/null || report "scripts/packaging
 
 scripts/packaging/test-release-scripts.sh >/dev/null || report "scripts/packaging/test-release-scripts.sh failed"
 scripts/packaging/test-repo-arch.sh >/dev/null || report "scripts/packaging/test-repo-arch.sh failed"
+scripts/packaging/test-repo-deb.sh >/dev/null || report "scripts/packaging/test-repo-deb.sh failed"
+scripts/packaging/test-repo-rpm.sh >/dev/null || report "scripts/packaging/test-repo-rpm.sh failed"
 scripts/packaging/test-install-sh.sh >/dev/null || report "scripts/packaging/test-install-sh.sh failed"
 scripts/packaging/test-aur-status.sh >/dev/null || report "scripts/packaging/test-aur-status.sh failed"
 
 version="$(grep -m1 -E '^version = ' Cargo.toml | sed -E 's/version = "([^"]+)"/\1/')"
+spec_ver="$(awk '$1 == "Version:" { print $2; exit }' packaging/rpm/dettivo.spec)"
+[ "$spec_ver" = "$version" ] || report "packaging/rpm/dettivo.spec says Version: $spec_ver, Cargo.toml says $version"
 for name in dettivo-bin dettivo dettivo-engines-cuda; do
   dir="packaging/aur/$name"
   pkgver="$(sed -n -E 's/^pkgver=(.*)$/\1/p' "$dir/PKGBUILD")"
