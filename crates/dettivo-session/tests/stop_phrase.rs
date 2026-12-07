@@ -97,3 +97,77 @@ fn an_empty_stop_phrase_is_off() {
     session.stop().unwrap();
     assert_eq!(inserted(&rec), ["Send it, stop dictation."]);
 }
+
+#[test]
+fn a_hands_free_parakeet_take_with_stop_phrase_skips_held_rounds() {
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicUsize;
+
+    use dettivo_engine_proto::{Backend, RecognizeResult};
+    use dettivo_speech::{Capabilities, EngineError, PreloadSource, RecognizeRequest, SttEngine};
+
+    struct ParakeetGpu(AtomicUsize);
+    impl SttEngine for ParakeetGpu {
+        fn provider(&self) -> &str {
+            "parakeet"
+        }
+        fn capabilities(&self) -> Capabilities {
+            Capabilities {
+                supports_timestamps: true,
+                supports_streaming: false,
+                supported_languages: vec!["en".into()],
+                max_duration_seconds: 300,
+                supports_custom_vocabulary: false,
+                supports_model_deletion: true,
+            }
+        }
+        fn preload(&self, _: PreloadSource) -> Result<(), EngineError> {
+            Ok(())
+        }
+        fn recognize(
+            &self,
+            request: RecognizeRequest,
+            _: Duration,
+        ) -> Result<RecognizeResult, EngineError> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Ok(RecognizeResult {
+                text: "Keep talking".into(),
+                language: request.language,
+                segments: Vec::new(),
+                duration_ms: request.pcm.len() as u64 * 1000 / 16_000,
+                backend: Backend::Vulkan,
+            })
+        }
+        fn cancel(&self) {}
+        fn backend(&self) -> Option<Backend> {
+            Some(Backend::Vulkan)
+        }
+    }
+
+    let (dir, rec, session, _, feed) = rig("unused");
+    let engine = Arc::new(ParakeetGpu(AtomicUsize::new(0)));
+    let mut p = policy(dir.path(), false);
+    p.stop_phrase = "stop dictation".into();
+    let job = session
+        .start(p, engine.clone(), feed.clone(), None, Instant::now())
+        .unwrap()
+        .job_id;
+    assert!(session.set_hands_free(&job));
+    // Continuous speech past one 1.5 s round cadence without a pause:
+    // StopWatch stays idle and HeldRounds must not contend for the engine.
+    feed.speak(1_800);
+    std::thread::sleep(Duration::from_millis(1_700));
+    assert_eq!(
+        engine.0.load(Ordering::Relaxed),
+        0,
+        "HeldRounds must not decode during a hands-free take with stop_phrase"
+    );
+    let transcript = session.stop().unwrap();
+    assert_eq!(transcript.text, "Keep talking");
+    assert_eq!(inserted(&rec), ["Keep talking"]);
+    assert_eq!(
+        engine.0.load(Ordering::Relaxed),
+        1,
+        "only the whole-take release decode ran"
+    );
+}

@@ -50,12 +50,31 @@ fn ms(samples: usize) -> u64 {
 
 impl HeldRounds {
     /// Starts the thread; the first round runs one cadence from now.
-    pub(crate) fn start(engine: Arc<dyn SttEngine>, request: Request) -> Self {
+    /// While `paused` holds `true` (a hands-free take with a stop phrase
+    /// watching the same engine), no round starts.
+    pub(crate) fn start(
+        engine: Arc<dyn SttEngine>,
+        request: Request,
+        paused: Option<Arc<AtomicBool>>,
+    ) -> Self {
+        Self::start_with_cadence(
+            engine,
+            request,
+            paused,
+            Duration::from_millis(WINDOWS.cadence_ms),
+        )
+    }
+
+    fn start_with_cadence(
+        engine: Arc<dyn SttEngine>,
+        request: Request,
+        paused: Option<Arc<AtomicBool>>,
+        cadence: Duration,
+    ) -> Self {
         let (tx, rx) = mpsc::channel::<Vec<i16>>();
         let released = Arc::new(AtomicBool::new(false));
         let stop = released.clone();
         let parakeet = engine.provider() == "parakeet";
-        let cadence = Duration::from_millis(WINDOWS.cadence_ms);
         let thread = std::thread::Builder::new()
             .name("dictation-rounds".into())
             .spawn(move || {
@@ -84,6 +103,12 @@ impl HeldRounds {
                     }
                     let now = Instant::now();
                     if now < next {
+                        continue;
+                    }
+                    if paused.as_ref().is_some_and(|p| p.load(Ordering::Relaxed)) {
+                        while next <= Instant::now() {
+                            next += cadence;
+                        }
                         continue;
                     }
                     let (from, until) = held.rounds.window(&WINDOWS, ms(pcm.len()));
@@ -172,5 +197,132 @@ impl Drop for HeldRounds {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicUsize;
+
+    use dettivo_engine_proto::{RecognizeResult, Segment, Word};
+    use dettivo_speech::{Capabilities, EngineError, PreloadSource};
+
+    use super::*;
+
+    struct CountingParakeet {
+        calls: AtomicUsize,
+    }
+
+    impl SttEngine for CountingParakeet {
+        fn provider(&self) -> &str {
+            "parakeet"
+        }
+        fn capabilities(&self) -> Capabilities {
+            Capabilities {
+                supports_timestamps: true,
+                supports_streaming: false,
+                supported_languages: vec!["en".into()],
+                max_duration_seconds: 300,
+                supports_custom_vocabulary: false,
+                supports_model_deletion: true,
+            }
+        }
+        fn preload(&self, _: PreloadSource) -> Result<(), EngineError> {
+            Ok(())
+        }
+        fn recognize(
+            &self,
+            request: RecognizeRequest,
+            _: Duration,
+        ) -> Result<RecognizeResult, EngineError> {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            Ok(RecognizeResult {
+                text: "hello".into(),
+                language: request.language,
+                segments: vec![Segment {
+                    start_ms: 0,
+                    end_ms: 500,
+                    text: "hello".into(),
+                    words: vec![Word {
+                        start_ms: 0,
+                        end_ms: 500,
+                        text: "hello".into(),
+                        confidence: 1.0,
+                    }],
+                }],
+                duration_ms: request.pcm.len() as u64 * 1000 / 16_000,
+                backend: Backend::Vulkan,
+            })
+        }
+        fn cancel(&self) {}
+        fn backend(&self) -> Option<Backend> {
+            Some(Backend::Vulkan)
+        }
+    }
+
+    fn request() -> Request {
+        Box::new(|pcm| RecognizeRequest {
+            pcm,
+            language: "en".into(),
+            prompt: None,
+            vocabulary: None,
+            timestamps: true,
+        })
+    }
+
+    fn speech(ms: usize) -> Vec<i16> {
+        (0..ms * 16)
+            .map(|i| if i % 16 < 8 { 3_000 } else { -3_000 })
+            .collect()
+    }
+
+    #[test]
+    fn rounds_skip_decoding_while_paused_and_run_when_unpaused() {
+        let engine = Arc::new(CountingParakeet {
+            calls: AtomicUsize::new(0),
+        });
+        let hands_free = Arc::new(AtomicBool::new(true));
+        let rounds = HeldRounds::start_with_cadence(
+            engine.clone(),
+            request(),
+            Some(hands_free.clone()),
+            Duration::from_millis(30),
+        );
+        rounds.feed(&speech(500));
+        std::thread::sleep(Duration::from_millis(150));
+        assert_eq!(
+            engine.calls.load(Ordering::Relaxed),
+            0,
+            "no round may decode while paused/hands_free is true"
+        );
+
+        hands_free.store(false, Ordering::Relaxed);
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while engine.calls.load(Ordering::Relaxed) == 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let held = rounds.finish().expect("rounds thread returned Held");
+        assert!(held.ran >= 1, "rounds must run once unpaused");
+        assert_eq!(held.skipped, 0, "pausing does not count as a skipped round");
+    }
+
+    #[test]
+    fn rounds_run_without_a_pause_flag() {
+        let engine = Arc::new(CountingParakeet {
+            calls: AtomicUsize::new(0),
+        });
+        let rounds = HeldRounds::start_with_cadence(
+            engine.clone(),
+            request(),
+            None,
+            Duration::from_millis(30),
+        );
+        rounds.feed(&speech(500));
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while engine.calls.load(Ordering::Relaxed) == 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let held = rounds.finish().expect("rounds thread returned Held");
+        assert!(held.ran >= 1);
     }
 }

@@ -200,10 +200,15 @@ impl Worker {
                         }
                         if !rounds_decided && qualified {
                             rounds_decided = true;
-                            rounds = self
-                                .rounds_wanted()
-                                .then(|| HeldRounds::start(self.engine.clone(), self.request()));
-                            watch = (!self.policy.stop_phrase.trim().is_empty()).then(|| {
+                            let has_stop_phrase = !self.policy.stop_phrase.trim().is_empty();
+                            rounds = self.rounds_wanted().then(|| {
+                                HeldRounds::start(
+                                    self.engine.clone(),
+                                    self.request(),
+                                    has_stop_phrase.then(|| self.hands_free.clone()),
+                                )
+                            });
+                            watch = has_stop_phrase.then(|| {
                                 StopWatch::start(
                                     self.engine.clone(),
                                     self.request(),
