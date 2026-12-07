@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 
 use crate::client::Client;
 
+/// The catalogue provider of the diarization model sets.
+const PROVIDER: &str = "diarize";
 /// The Nemotron model set and the engine that loads it. A client depends
 /// on dettivo-proto alone, so the pair is named here as the daemon's
 /// `dettivo_speech::diarize::binary_for` names it.
@@ -24,16 +26,28 @@ fn engine_for(model: &str) -> &'static str {
     }
 }
 
-/// The row from `speech.models.status` (`models`) and the engine rows of
-/// the report (`engines`), for the model `[meetings.diarization] model`
-/// names.
-pub fn facts(models: &Value, engines: &Value, client: &Client) -> Value {
+/// The row from `speech.models.status` (`provider = "diarize"`) and the
+/// engine rows of the report (`engines`), for the model
+/// `[meetings.diarization] model` names.
+pub fn facts(engines: &Value, client: &Client) -> Value {
     let configured = client
         .call("config.get", json!({ "key": "meetings.diarization.model" }))
         .ok()
-        .and_then(|r| r["entries"][0]["value"].as_str().map(str::to_string))
+        .and_then(|r| {
+            r["entries"][0]["value"]
+                .as_str()
+                .map(str::trim)
+                .map(str::to_string)
+        })
+        .filter(|s| !s.is_empty())
         .unwrap_or_else(|| DEFAULT_MODEL.to_string());
-    row(models, engines, &configured)
+    let models = client
+        .call(
+            "speech.models.status",
+            json!({ "provider": PROVIDER, "model": configured }),
+        )
+        .unwrap_or(Value::Null);
+    row(&models, engines, &configured)
 }
 
 fn row(models: &Value, engines: &Value, configured: &str) -> Value {
@@ -41,7 +55,7 @@ fn row(models: &Value, engines: &Value, configured: &str) -> Value {
         .as_array()
         .and_then(|rows| {
             rows.iter()
-                .find(|r| r["provider"] == "diarize" && r["id"] == configured)
+                .find(|r| r["provider"] == PROVIDER && r["id"] == configured)
                 .cloned()
         })
         .unwrap_or(Value::Null);
@@ -51,7 +65,7 @@ fn row(models: &Value, engines: &Value, configured: &str) -> Value {
         .and_then(|rows| rows.iter().find(|r| r["binary"] == binary).cloned())
         .unwrap_or(Value::Null);
     json!({
-        "model": format!("diarize/{configured}"),
+        "model": format!("{PROVIDER}/{configured}"),
         "model_readiness": model["readiness"],
         "engine": engine,
     })
@@ -78,5 +92,9 @@ mod tests {
         let sherpa = row(&models, &engines, "diarization-en");
         assert_eq!(sherpa["model_readiness"], "ready");
         assert_eq!(sherpa["engine"]["binary"], "dettivo-engine-diarize");
+        let unknown = row(&Value::Null, &engines, "diarization-en");
+        assert!(unknown["model_readiness"].is_null());
+        let unlisted = row(&models, &engines, "not-in-catalogue");
+        assert!(unlisted["model_readiness"].is_null());
     }
 }
