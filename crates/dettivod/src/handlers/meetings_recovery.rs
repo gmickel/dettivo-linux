@@ -287,7 +287,7 @@ fn clear_transcript_sidecars(dir: &std::path::Path) -> Result<(), dettivo_storag
             object.retain(|key, _| {
                 matches!(
                     key.as_str(),
-                    "meeting_id" | "takes" | "journal" | "checkpoint_schema"
+                    "meeting_id" | "takes" | "dictation_spans" | "journal" | "checkpoint_schema"
                 )
             });
             std::fs::write(

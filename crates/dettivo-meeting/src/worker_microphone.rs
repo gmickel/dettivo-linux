@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use crate::journal::Journal;
 use crate::live::Command;
 use crate::machine::Shared;
+use crate::overlap::Release;
 use crate::worker::{TrackState, Worker};
 use crate::{State, Track};
 
@@ -19,6 +20,7 @@ impl Worker {
         if let Some(source) = t.source.take() {
             source.stop();
         }
+        self.release_held(t, journal, Release::All)?;
         t.writer
             .finish_take()
             .map_err(|e| format!("microphone take not closed: {e}"))?;

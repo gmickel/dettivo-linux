@@ -134,6 +134,7 @@ constexpr RouteKey kRouteKeys[] = {
     {"meetings", "meetings.diarization.voice_match"},
     {"meetings", "meetings.diarization.voice_check"},
     {"meetings", "meetings.delete_artifact_policy"},
+    {"meetings", "meetings.dictation_overlap"},
     {"meetings", "meetings.analysis.auto"},
     {"meetings", "meetings.analysis.timeout_ms"},
     {"meetings", "meetings.analysis.chunk_chars"},

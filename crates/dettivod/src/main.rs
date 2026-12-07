@@ -33,6 +33,7 @@ mod llm_engine;
 mod logging;
 mod media;
 mod meeting_jobs;
+mod meeting_overlap;
 mod meetings;
 mod meetings_archive;
 mod models;

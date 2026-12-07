@@ -18,8 +18,9 @@ use dettivo_storage::time::now_iso;
 
 use crate::checkpoint::{Checkpoint, CheckpointTake};
 use crate::journal::Journal;
-use crate::live::{Command, LiveHandle};
+use crate::live::LiveHandle;
 use crate::machine::{Active, Finalizations, Shared};
+use crate::overlap::{Held, Release, Spans};
 use crate::source::{Source, Sources};
 use crate::transcript::LiveTails;
 use crate::{Archive, Level, Policy, Publisher, State, Track};
@@ -37,6 +38,8 @@ pub(crate) struct TrackState {
     pub(crate) source: Option<Source>,
     pub(crate) writer: TakeWriter,
     pub(crate) retry_at: Option<Instant>,
+    /// Microphone chunks waiting out the dictation holdback (`overlap`).
+    pub(crate) held: Held,
 }
 
 pub(crate) struct Worker {
@@ -56,6 +59,8 @@ pub(crate) struct Worker {
     /// The live tails `meetings.segments` reads; this meeting's is
     /// registered at start and removed once its settled row is stored.
     pub(crate) tails: LiveTails,
+    /// The dictation spans, while the policy excludes dictation.
+    pub(crate) spans: Option<Spans>,
 }
 
 impl Worker {
@@ -187,6 +192,9 @@ impl Worker {
                 Ok(b) => busy |= b,
                 Err(e) => break Exit::Failed(e),
             }
+            if let Err(e) = self.release_held(&mut mic, &journal, Release::Due) {
+                break Exit::Failed(e);
+            }
             if Instant::now() >= next_checkpoint {
                 self.checkpoint(&mut mic, &mut sys, &journal, &shared);
                 next_checkpoint = Instant::now() + interval;
@@ -197,6 +205,10 @@ impl Worker {
             if !busy {
                 std::thread::sleep(Duration::from_millis(5));
             }
+        };
+        let exit = match self.release_held(&mut mic, &journal, Release::End) {
+            Err(e) if !matches!(exit, Exit::Failed(_)) => Exit::Failed(e),
+            _ => exit,
         };
         self.finish(&shared, &journal, exit, Some(mic), Some(sys));
     }
@@ -253,6 +265,7 @@ impl Worker {
             source,
             writer,
             retry_at: None,
+            held: Held::default(),
         })
     }
 
@@ -283,16 +296,7 @@ impl Worker {
             };
             busy = true;
             match event {
-                Event::Pcm { pcm: samples, .. } => {
-                    if let Err(e) = t.writer.write(&samples) {
-                        let reason = format!("{} take: {e}", t.track.prefix());
-                        journal.record("error", Some(t.track), None, Some(reason.clone()));
-                        return Err(reason);
-                    }
-                    if let Some(live) = &self.live {
-                        live.send(Command::Pcm(t.track, samples));
-                    }
-                }
+                Event::Pcm { pcm: samples, at } => self.captured(t, samples, at, journal)?,
                 Event::Level { rms, peak } => self.publisher.level(Level {
                     track: t.track,
                     rms,

@@ -11,9 +11,9 @@ While you dictate, one 36 px pill tells you what Dettivo is doing: the bars foll
 | Enhancing | a travelling gold thread and the raw first words | reserved for the polish spec; the state exists in the component |
 | Inserted | accent border, the insert icon, `Inserted into` and the target app in accent, the first words | the completion carries `insertion.outcome = inserted` |
 | Copied | the clipboard icon, `Copied to clipboard`, the reason and `Ctrl+V` | `copied_to_clipboard` |
-| Error | urgent dot and border, a title such as `No microphone`, the reason, the action in urgent | a `failed` session, a failed insertion, a silent take (`Nothing heard`), or a `failed` meeting (`Meeting failed`, the reason from the event) |
+| Error | urgent dot and border, a title such as `No microphone`, the reason, the action in urgent | a `failed` session, a failed insertion, a silent take (`Nothing heard`), a dictation refused because the meeting uses its engine (`Meeting recording`), or a `failed` meeting (`Meeting failed`, the reason from the event) |
 
-Inserted and Copied hide after `hide_after_ms`, Error after `error_hide_after_ms`, Listening and Transcribing when the session moves on. A cancelled session hides the pill, and so does a meeting's stop: the finalisation that follows a meeting is the app's and the CLI's to show, not the pill's. Every text is one line and elides; the first words are the transcript's first sentence, at most 72 characters. The pill never shows a spinner: the state is carried by the dot colour and the bars.
+Inserted and Copied hide after `hide_after_ms`, Error after `error_hide_after_ms`, Listening and Transcribing when the session moves on. A dictation during a meeting takes the pill, and once its outcome hides the pill shows the meeting's clock again. A cancelled session hides the pill, and so does a meeting's stop: the finalisation that follows a meeting is the app's and the CLI's to show, not the pill's. Every text is one line and elides; the first words are the transcript's first sentence, at most 72 characters. The pill never shows a spinner: the state is carried by the dot colour and the bars.
 
 ## Hosting
 

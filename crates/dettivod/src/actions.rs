@@ -1,8 +1,9 @@
 //! The dictation verbs as one path for every caller: the `dictation.*`
 //! handlers, a compositor binding through the CLI, the portal and the
 //! evdev backend. Every start captures the focused window before the
-//! microphone opens (FR-H2), and a hotkey press while a session runs is
-//! ignored with a log line, never a second session.
+//! microphone opens (FR-H2), and a hotkey press while a dictation runs is
+//! ignored with a log line, never a second session. A dictation may run
+//! beside a meeting (`meeting_overlap`, ADR 0106).
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -126,20 +127,41 @@ fn start_reserved(
     if daemon.dictation().snapshot().is_some() {
         return Err(session_error(SessionError::Active));
     }
-    if daemon.meetings().snapshot().is_some() {
-        return Err(JsonRpcError::new(
-            AppCode::Conflict,
-            "A meeting session is active",
-            ErrorDetails::conflict_kind("sessionActive"),
-        ));
+    // A meeting marks the span before the slow steps below, so its
+    // holdback still covers the pre-roll; a start that fails forgets it.
+    // One engine for the admission and the take, so a selection changed
+    // meanwhile never starts the take on the meeting's engine.
+    let min_hold = policy.min_hold;
+    let engine = daemon.engines().engine();
+    let marked = crate::meeting_overlap::admit(daemon, engine.provider(), pressed_at)?;
+    let started = start_admitted(daemon, &loaded, policy, engine, expected, pressed_at);
+    if marked {
+        if started.is_ok() {
+            daemon
+                .meetings()
+                .dictation_link()
+                .committed(pressed_at + min_hold);
+        } else {
+            daemon.meetings().dictation_link().discarded();
+        }
     }
+    started
+}
+
+fn start_admitted(
+    daemon: &Daemon,
+    loaded: &dettivo_core::config::Loaded,
+    policy: dettivo_session::Policy,
+    engine: Arc<dyn dettivo_speech::SttEngine>,
+    expected: Option<SessionTarget>,
+    pressed_at: Instant,
+) -> Result<Snapshot, JsonRpcError> {
     let target = match expected {
         Some(t) if !t.is_empty() => t,
         _ => capture_target(daemon),
     };
     daemon.engines().ensure_selected_verified()?;
-    let engine = daemon.engines().engine();
-    let vad = daemon.engines().voice_detector(&daemon.paths, &loaded);
+    let vad = daemon.engines().voice_detector(&daemon.paths, loaded);
     daemon.engines().preload_session_start();
     daemon
         .dictation()

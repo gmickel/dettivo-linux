@@ -1,6 +1,6 @@
 # 0046. Every session, job, download and connection has one owner and one deadline
 
-Status: Accepted 2026-09-06
+Status: Accepted 2026-09-06. Amended 2026-12-07 by [0106](0106-a-dictation-runs-beside-a-recording-meeting-and-stays-out-of-it.md): the capture reservation admits one meeting and one dictation.
 
 ## What this gives you
 
