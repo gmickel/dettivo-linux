@@ -474,3 +474,38 @@ license = "OpenMDW-1.1"
 redistribution = "NVIDIA Nemotron 3 Diarization weights (nvidia/Nemotron-3-Diarization, revision f667ed7) under the OpenMDW 1.1 licence, which permits redistribution with the licence"
 languages = ["multilingual"]
 quantization = "q8_0"
+
+# The dictation cleanup tagger (ADR 0110): an INT8 ONNX sequence tagger
+# fine-tuned from jhu-clsp/mmBERT-small that removes fillers, restarts and
+# self-corrections and restores punctuation, case and written forms in
+# seven European languages, with its tokenizer and runtime config, pinned
+# to repository revision 414a485. `dettivo-engine-cleanup` loads the
+# directory; Polish runs its rules while it is not downloaded.
+[[models]]
+provider = "cleanup"
+id = "dettivo-cleanup-v1"
+display_name = "Dictation cleanup (dettivo-cleanup-v1)"
+kind = "cleanup"
+file_name = "cleanup_tagger.int8_compact.onnx"
+size_bytes = 64314593
+url = "https://huggingface.co/guiltylemon/dettivo-cleanup-tagger/resolve/414a485f3120d4550f8bf5c340c5a25a0a26f10f/cleanup_tagger.int8_compact.onnx"
+sha256 = "4067a2da15feb7a711fb939a53bc2b6de41c8e7968d0d0c3434b69c12f37884b"
+license = "MIT"
+redistribution = "Dettivo cleanup tagger weights (guiltylemon/dettivo-cleanup-tagger, revision 414a485), fine-tuned from jhu-clsp/mmBERT-small, under the MIT licence, which permits redistribution with the licence notice"
+languages = ["multilingual"]
+quantization = "int8"
+default = true
+
+[[models.files]]
+file_name = "tokenizer.json"
+size_bytes = 2889916
+url = "https://huggingface.co/guiltylemon/dettivo-cleanup-tagger/resolve/414a485f3120d4550f8bf5c340c5a25a0a26f10f/tokenizer.json"
+sha256 = "2c7ccf4095598e70fbfa35ca9b8c4a35304b0cf1d3ef10cf745a77ac7a8408eb"
+license = "MIT"
+
+[[models.files]]
+file_name = "runtime_config.json"
+size_bytes = 29976
+url = "https://huggingface.co/guiltylemon/dettivo-cleanup-tagger/resolve/414a485f3120d4550f8bf5c340c5a25a0a26f10f/runtime_config.json"
+sha256 = "889551df1f17124db0515b0be1a6c73fa6d6fc6cc174eb001764e5b8d18c3ac7"
+license = "MIT"

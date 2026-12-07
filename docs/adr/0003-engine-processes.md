@@ -1,6 +1,6 @@
 # 0003. Inference runs in supervised engine processes
 
-Status: Accepted 2026-09-03
+Status: Accepted 2026-09-03. Amended 2026-12-07 by [0110](0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md): `dettivo-engine-cleanup` runs the Polish cleanup tagger as one more engine process.
 
 ## What this gives you
 

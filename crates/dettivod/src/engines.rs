@@ -2,8 +2,9 @@
 //! `[engines]`, the speech engine and model from `[speech]` (the provider
 //! picks the binary, the catalogue names the file), a preloader that
 //! warms the engine at start and after a model change, the local language
-//! model bound to `[llm] model` (ADR 0026), the dictation gate's voice
-//! pass, an idle reaper and the rows `speech.engines` and doctor show.
+//! model bound to `[llm] model` (ADR 0026), the cleanup tagger bound to
+//! `[polish] cleanup_model` (ADR 0110), the dictation gate's voice pass,
+//! an idle reaper and the rows `speech.engines` and doctor show.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -20,6 +21,7 @@ use dettivo_speech::preload::Preloader;
 use dettivo_speech::supervisor::{EngineStatus, EngineTransition, Settings, Supervisor};
 use dettivo_speech::{PreloadSource, SttEngine};
 
+use crate::cleanup_engine::CleanupTagger;
 use crate::llm_engine::LocalLlm;
 use crate::verify::Verifier;
 
@@ -30,6 +32,7 @@ pub const BINARIES: &[&str] = &[
     "dettivo-engine-llm",
     "dettivo-engine-diarize",
     "dettivo-engine-nemotron",
+    "dettivo-engine-cleanup",
 ];
 
 /// How often idle engines are checked.
@@ -63,6 +66,8 @@ pub struct Engines {
     selected: Mutex<Selected>,
     local_llm: Mutex<Arc<LocalLlm>>,
     analysis_llm: Mutex<Arc<LocalLlm>>,
+    /// The cleanup tagger, when `[polish] cleanup_model` names one.
+    cleanup: Mutex<Option<Arc<CleanupTagger>>>,
     /// The gate a catalogue model passes before an engine opens it.
     verifier: Verifier,
 }
@@ -94,6 +99,8 @@ impl Engines {
             verifier.clone(),
         ));
         let analysis_llm = analysis_llm(&supervisor, paths, loaded, &local_llm, &verifier);
+        let cleanup =
+            CleanupTagger::from_config(supervisor.clone(), paths, loaded, verifier.clone());
         Self {
             supervisor,
             selected: Mutex::new(Selected {
@@ -105,6 +112,7 @@ impl Engines {
             }),
             local_llm: Mutex::new(local_llm),
             analysis_llm: Mutex::new(analysis_llm),
+            cleanup: Mutex::new(cleanup.map(Arc::new)),
             verifier,
         }
     }
@@ -122,6 +130,14 @@ impl Engines {
     /// The local language model bound to the configuration in force.
     pub fn local_llm(&self) -> Arc<LocalLlm> {
         self.local_llm
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+
+    /// The cleanup tagger bound to the configuration in force.
+    pub fn cleanup(&self) -> Option<Arc<CleanupTagger>> {
+        self.cleanup
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .clone()
@@ -148,6 +164,13 @@ impl Engines {
             *self.analysis_llm.lock().unwrap_or_else(|p| p.into_inner()) =
                 analysis_llm(&self.supervisor, paths, loaded, &local, &self.verifier);
         }
+        *self.cleanup.lock().unwrap_or_else(|p| p.into_inner()) = CleanupTagger::from_config(
+            self.supervisor.clone(),
+            paths,
+            loaded,
+            self.verifier.clone(),
+        )
+        .map(Arc::new);
         let provider = loaded.config.speech.provider.clone();
         let model = selected_model_path(paths, loaded);
         let backend = backend_of(loaded, &provider);
@@ -310,6 +333,9 @@ impl Engines {
             (s.preloader.clone(), s.model.clone())
         };
         self.preload(preloader, model, PreloadSource::SessionStart);
+        if let Some(cleanup) = self.cleanup() {
+            cleanup.preload_session_start();
+        }
     }
 
     /// The supervisor itself, for an engine built outside this service

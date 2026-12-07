@@ -425,6 +425,7 @@ impl Inner {
                 dettivo_speech::catalogue::ModelKind::Speaker => "speaker",
                 dettivo_speech::catalogue::ModelKind::Llm => "llm",
                 dettivo_speech::catalogue::ModelKind::Diarization => "diarization",
+                dettivo_speech::catalogue::ModelKind::Cleanup => "cleanup",
             }
             .to_string(),
             languages: entry.languages.clone(),

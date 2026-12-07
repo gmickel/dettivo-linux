@@ -371,7 +371,7 @@ impl Default for Dictation {
     fn default() -> Self {
         Self {
             language: "auto".into(),
-            mode: "raw".into(),
+            mode: "deterministic_polish".into(),
             vocabulary: Vec::new(),
             vocabulary_boost: Default::default(),
             replacements: std::collections::BTreeMap::new(),

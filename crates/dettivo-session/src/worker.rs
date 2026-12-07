@@ -16,6 +16,7 @@ use dettivo_audio::takes::TakeWriter;
 use dettivo_speech::gate::{self, GateVerdict, VoiceDetector};
 use dettivo_speech::{EngineError, SttEngine};
 
+use dettivo_language::cleanup::{Cleanup, CleanupEngine};
 use dettivo_language::pipeline::{Mode, Settings};
 use dettivo_language::provider::LocalEngine;
 
@@ -60,6 +61,7 @@ pub(crate) struct Worker {
     pub(crate) archive: Option<Arc<dyn Archive>>,
     pub(crate) target: Option<SessionTarget>,
     pub(crate) local_llm: Option<Arc<dyn LocalEngine>>,
+    pub(crate) cleanup: Option<Arc<dyn CleanupEngine>>,
     pub(crate) vad: Option<Arc<dyn VoiceDetector>>,
 }
 
@@ -243,6 +245,11 @@ impl Worker {
                 rules: &self.policy.rules,
                 llm: &self.policy.llm,
                 local: self.local_llm.as_ref(),
+                cleanup: self.cleanup.as_ref().map(|engine| Cleanup {
+                    engine,
+                    asr: &self.policy.provider,
+                    language: &language,
+                }),
             },
         );
         tracing::info!(

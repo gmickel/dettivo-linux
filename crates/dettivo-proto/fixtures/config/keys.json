@@ -108,8 +108,8 @@
           "section": "dictation"
         },
         {
-          "default": "raw",
-          "doc": "raw (the engine's text with the raw pipeline), deterministic_polish (the Polish pass, no model; \"polish\" is the contract's alias) or enhanced (Polish, then a language model rewrite through [llm]; falls back to Polish with a notice when no provider answers in time).",
+          "default": "deterministic_polish",
+          "doc": "deterministic_polish (the Polish pass: the cleanup tagger of [polish] cleanup_model, or its rules while the model is not downloaded; \"polish\" is the contract's alias), raw (the engine's text with the raw pipeline) or enhanced (Polish, then a language model rewrite through [llm]; falls back to Polish with a notice when no provider answers in time).",
           "key": "dictation.mode",
           "kind": "text",
           "section": "dictation"
@@ -933,6 +933,13 @@
           "doc": "Per-app presets keyed by the Wayland app id or X11 class (\"prefix*\" matches a family); style, post_processors and custom_preset may override the preset's defaults. Thunderbird is the shipped example; code editors, terminals and chat apps have built-in defaults a profile overrides.",
           "key": "polish.apps",
           "kind": "table",
+          "section": "polish"
+        },
+        {
+          "default": "dettivo-cleanup-v1",
+          "doc": "The cleanup tagger the Polish pass runs (docs/polish.md): a catalogue model under <models>/cleanup/ that `dettivo speech download --provider cleanup --model dettivo-cleanup-v1` fetches. Empty runs the rules only, as does a model that is not downloaded yet.",
+          "key": "polish.cleanup_model",
+          "kind": "text",
           "section": "polish"
         },
         {

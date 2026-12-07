@@ -25,6 +25,8 @@ pub enum ModelKind {
     Llm,
     /// A speaker diarization model set (segmentation plus embedding).
     Diarization,
+    /// The dictation cleanup tagger (model, tokenizer and runtime config).
+    Cleanup,
 }
 
 /// An archive member a downloaded file is unpacked to: the download is
@@ -161,7 +163,7 @@ impl ModelEntry {
 
     /// The engine loads a directory rather than one file (a model set).
     pub fn loads_directory(&self) -> bool {
-        self.kind == ModelKind::Diarization
+        matches!(self.kind, ModelKind::Diarization | ModelKind::Cleanup)
     }
 }
 
@@ -393,7 +395,12 @@ mod tests {
             d.download_bytes(),
             files[0].size_bytes + files[1].size_bytes
         );
-        assert_eq!(c.download_providers(), ["whisper", "parakeet", "diarize"]);
+        assert_eq!(
+            c.download_providers(),
+            ["whisper", "parakeet", "diarize", "cleanup"]
+        );
+        let tagger = c.default_for("cleanup").unwrap();
+        assert!(tagger.loads_directory() && tagger.available && tagger.files().len() == 3);
         let mut c = Catalogue::builtin();
         let i = c.models.iter().position(|m| m.id == "diarization").unwrap();
         c.models[i].unpack.as_mut().unwrap().format = "zip".into();
@@ -432,7 +439,10 @@ mod tests {
         assert!(c.models_of("parakeet").iter().all(|m| m.available));
         let v2 = c.find("parakeet", "parakeet-v2").unwrap();
         assert!(v2.english_only && v2.file_name.ends_with(".gguf"));
-        assert_eq!(c.providers(), ["whisper", "parakeet", "llm", "diarize"]);
+        assert_eq!(
+            c.providers(),
+            ["whisper", "parakeet", "llm", "diarize", "cleanup"]
+        );
         assert_eq!(c.stt_providers(), ["whisper", "parakeet"]);
         assert!(c.find("whisper", "tiny.en").unwrap().english_only);
     }

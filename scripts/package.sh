@@ -136,6 +136,8 @@ for bin in dettivod dettivo dettivo-mcp dettivo-qa; do
   install -m 755 "$target/$bin" "$stage/usr/bin/$bin"
 done
 install -m 755 "$target/dettivo-engine-diarize" "$stage/usr/lib/dettivo/engines/dettivo-engine-diarize"
+# The cleanup tagger (ADR 0110) loads the libonnxruntime.so staged below.
+install -m 755 "$target/dettivo-engine-cleanup" "$stage/usr/lib/dettivo/engines/dettivo-engine-cleanup"
 for ggml in "${ggml_engines[@]}"; do
   install -m 755 "$prebuilt/dettivo-engine-$ggml" "$stage/usr/lib/dettivo/engines/dettivo-engine-$ggml"
 done

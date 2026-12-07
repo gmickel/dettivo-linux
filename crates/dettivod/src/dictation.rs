@@ -341,6 +341,12 @@ impl Dictation {
         self.session.set_local_llm(Some(engine));
     }
 
+    /// Attaches the cleanup tagger the Polish pass runs (ADR 0110), or
+    /// detaches it when `[polish] cleanup_model` is empty.
+    pub fn set_cleanup(&self, engine: Option<Arc<dyn dettivo_language::cleanup::CleanupEngine>>) {
+        self.session.set_cleanup(engine);
+    }
+
     /// Stops and finishes the session for a release that arrived at
     /// `released_at`.
     pub fn stop(&self, released_at: Instant) -> Result<Transcript, SessionError> {

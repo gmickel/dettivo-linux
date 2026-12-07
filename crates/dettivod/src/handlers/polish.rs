@@ -7,6 +7,7 @@ use dettivo_core::config::edit;
 use dettivo_core::config::polish_schema::{
     AppEntry, PolishRule, Preset, Style, validate_rule_content,
 };
+use dettivo_language::cleanup::Cleanup;
 use dettivo_language::pipeline::{self, Mode, Settings};
 use dettivo_language::policy::{RulesConfig, normalize_site_pattern};
 use dettivo_proto::error::{AppCode, ErrorDetails, JsonRpcError};
@@ -334,6 +335,8 @@ pub fn test(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError>
     let rules = RulesConfig::from_config(&polish);
     let local: std::sync::Arc<dyn dettivo_language::provider::LocalEngine> =
         daemon.engines().local_llm();
+    let cleanup: Option<std::sync::Arc<dyn dettivo_language::cleanup::CleanupEngine>> =
+        daemon.engines().cleanup().map(|c| c as _);
     let outcome = pipeline::run_for_site(
         mode,
         &p.input,
@@ -347,6 +350,13 @@ pub fn test(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError>
             rules: &rules,
             llm: &loaded.config.llm,
             local: Some(&local),
+            // A sample has no take: the tagger hears no speech engine and
+            // the configured language.
+            cleanup: cleanup.as_ref().map(|engine| Cleanup {
+                engine,
+                asr: "unknown",
+                language: &loaded.config.dictation.language,
+            }),
         },
     );
     json(TestResult {

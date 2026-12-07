@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
+use dettivo_language::cleanup::CleanupEngine;
 use dettivo_language::provider::LocalEngine;
 use dettivo_speech::SttEngine;
 use dettivo_speech::gate::VoiceDetector;
@@ -81,6 +82,9 @@ pub struct Session {
     /// The daemon's local language model engine, frozen per session at
     /// its start (ADR 0026).
     local_llm: Mutex<Option<Arc<dyn LocalEngine>>>,
+    /// The daemon's cleanup tagger, frozen per session at its start
+    /// (ADR 0110); without it Polish runs its rules.
+    cleanup: Mutex<Option<Arc<dyn CleanupEngine>>>,
     /// The voice activity pass of the speech gate, frozen per session at
     /// its start; without it the level stage decides alone.
     vad: Mutex<Option<Arc<dyn VoiceDetector>>>,
@@ -104,6 +108,7 @@ impl Session {
             inserter,
             archive: None,
             local_llm: Mutex::new(None),
+            cleanup: Mutex::new(None),
             vad: Mutex::new(None),
             release_waiting: Arc::default(),
         }
@@ -119,6 +124,12 @@ impl Session {
     /// pass reaches; a session starting afterwards freezes it.
     pub fn set_local_llm(&self, engine: Option<Arc<dyn LocalEngine>>) {
         *self.local_llm.lock().unwrap_or_else(|p| p.into_inner()) = engine;
+    }
+
+    /// Installs (or clears) the cleanup tagger the Polish pass runs; a
+    /// session starting afterwards freezes it.
+    pub fn set_cleanup(&self, engine: Option<Arc<dyn CleanupEngine>>) {
+        *self.cleanup.lock().unwrap_or_else(|p| p.into_inner()) = engine;
     }
 
     /// Replaces the inserter (S-08 swaps in the backend chain).
@@ -264,6 +275,11 @@ impl Session {
             target,
             local_llm: self
                 .local_llm
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone(),
+            cleanup: self
+                .cleanup
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
                 .clone(),

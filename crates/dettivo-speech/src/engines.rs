@@ -26,6 +26,8 @@ pub const PARAKEET_BINARY: &str = dettivo_engine_proto::warm_up::PARAKEET_BINARY
 pub const LLM_BINARY: &str = "dettivo-engine-llm";
 /// The diarization engine binary name (ADR 0035).
 pub const DIARIZE_BINARY: &str = "dettivo-engine-diarize";
+/// The dictation cleanup tagger's engine binary name (ADR 0110).
+pub const CLEANUP_BINARY: &str = "dettivo-engine-cleanup";
 /// The supervisor slot of the voice activity pass: a second Whisper engine
 /// process holding only the Silero model, so it never evicts a recognizer.
 pub const VAD_SLOT: &str = "dettivo-engine-whisper/vad";

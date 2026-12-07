@@ -171,7 +171,7 @@ QJsonArray configEntries()
                            {QStringLiteral("source"), QStringLiteral("default")}};
     };
     return {entry("hotkeys.hold", QStringLiteral("F9")), entry("hotkeys.toggle", QStringLiteral("SUPER CTRL, X")),
-            entry("dictation.mode", QStringLiteral("raw")), entry("audio.input_device", QString())};
+            entry("dictation.mode", QStringLiteral("deterministic_polish")), entry("audio.input_device", QString())};
 }
 
 void apply(StatusModel *statusModel, EnginesModel *enginesModel, HistoryModel *history, ConfigBinding *config,
