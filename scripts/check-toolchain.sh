@@ -40,6 +40,7 @@ need_cmd cargo-clippy "clippy" "pacman -S rust, or rustup component add clippy"
 need_cmd cmake "CMake" "pacman -S cmake"
 need_cmd ninja "Ninja build backend" "pacman -S ninja"
 need_cmd patch "GNU patch; both diarization providers build the calibrated C API" "pacman -S patch"
+need_cmd bsdtar "bsdtar; the diarization build unpacks the ONNX Runtime headers from a zip" "pacman -S libarchive"
 need_cmd jq "JSON tool; the plugin, settings and docs lints read the fixtures with it" "pacman -S jq"
 need_cmd Xvfb "headless X server; the Qt hosts' software-renderer fallback tests run on it (ADR 0077)" "pacman -S xorg-server-xvfb"
 if ! command -v c++ >/dev/null 2>&1 && ! command -v g++ >/dev/null 2>&1 && ! command -v clang++ >/dev/null 2>&1; then
