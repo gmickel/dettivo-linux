@@ -87,6 +87,7 @@ usr/lib/dettivo/qml/Dettivo/app/history/HistoryRoute.qml
 usr/lib/dettivo/qml/Dettivo/app/history/HistoryRow.qml
 usr/lib/dettivo/qml/Dettivo/app/history/RerunDialog.qml
 usr/lib/dettivo/qml/Dettivo/app/history/SearchField.qml
+usr/lib/dettivo/qml/Dettivo/app/history/TeachDialog.qml
 usr/lib/dettivo/qml/Dettivo/app/meetings/AnalysisBlock.qml
 usr/lib/dettivo/qml/Dettivo/app/meetings/AnalysisCard.qml
 usr/lib/dettivo/qml/Dettivo/app/meetings/AnalysisRail.qml
@@ -182,6 +183,7 @@ usr/lib/dettivo/qml/Dettivo/icons/delete.svg
 usr/lib/dettivo/qml/Dettivo/icons/dettivo-light.svg
 usr/lib/dettivo/qml/Dettivo/icons/dettivo.svg
 usr/lib/dettivo/qml/Dettivo/icons/dot.svg
+usr/lib/dettivo/qml/Dettivo/icons/edit.svg
 usr/lib/dettivo/qml/Dettivo/icons/engine.svg
 usr/lib/dettivo/qml/Dettivo/icons/export.svg
 usr/lib/dettivo/qml/Dettivo/icons/history.svg
