@@ -92,6 +92,8 @@ apt_no_sig="$work/apt-no-sig.sources"
 grep -v '^Signed-By:' "$apt_ok" >"$apt_no_sig"
 apt_trusted_yes="$work/apt-trusted-yes.sources"
 { cat "$apt_ok"; echo "Trusted: yes"; } >"$apt_trusted_yes"
+apt_indented_sig="$work/apt-indented-sig.sources"
+sed 's/^Signed-By:/ Signed-By:/' "$apt_ok" >"$apt_indented_sig"
 
 dnf_ok="$work/dnf-ok.repo"
 cat >"$dnf_ok" <<EOF
@@ -117,10 +119,13 @@ enabled=1
 autorefresh=1
 gpgcheck=1
 repo_gpgcheck=1
+pkg_gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 EOF
 zypp_bad_url="$work/zypp-bad-url.repo"
 sed "s|file://$work/base|https://mirror.example.invalid|" "$zypp_ok" >"$zypp_bad_url"
+zypp_no_pkg_sig="$work/zypp-no-pkg-sig.repo"
+grep -v '^pkg_gpgcheck=' "$zypp_ok" >"$zypp_no_pkg_sig"
 
 run() { # run <os-release> [args...]: output and status
   local release="$1"
@@ -172,6 +177,7 @@ APT_SOURCES="$apt_ok" expect 0 "already lists the signed Dettivo repository" "$d
 APT_SOURCES="$apt_bad_uri" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
 APT_SOURCES="$apt_no_sig" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
 APT_SOURCES="$apt_trusted_yes" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
+APT_SOURCES="$apt_indented_sig" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
 
 # Fedora 44/45: signed DNF repository with gpgcheck=1 + repo_gpgcheck=1 + local key.
 QT="6.10.2" expect 0 "baseurl=file://$work/base/rpm/fedora/\$basearch" "$fedora44" --dry-run
@@ -187,6 +193,7 @@ QT="6.12.1-1.1" expect 0 "baseurl=file://$work/base/rpm/opensuse/\$basearch" "$t
 QT="6.12.1-1.1" expect 0 "zypper --non-interactive install --from dettivo dettivo" "$tumbleweed" --dry-run --yes
 ZYPP_REPO="$zypp_ok" expect 0 "already lists the signed [dettivo] repository" "$tumbleweed" --dry-run
 ZYPP_REPO="$zypp_bad_url" expect 1 "does not match Dettivo's signed zypper configuration" "$tumbleweed" --dry-run
+ZYPP_REPO="$zypp_no_pkg_sig" expect 1 "does not match Dettivo's signed zypper configuration" "$tumbleweed" --dry-run
 
 # The key must be Dettivo's, and alone.
 FINGERPRINT=1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB expect 1 "not Dettivo's release key" "$arch" --dry-run

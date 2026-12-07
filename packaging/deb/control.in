@@ -1,5 +1,5 @@
 Package: dettivo
-Version: @VERSION@-1~@SUITE@
+Version: @VERSION@-1.@SUITE@
 Architecture: amd64
 Maintainer: Gordon Mickel <gordon@mickel.tech>
 Homepage: https://github.com/gmickel/dettivo-linux

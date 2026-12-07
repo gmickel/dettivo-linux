@@ -59,11 +59,11 @@ at_least() {
     awk -v have="$1" -v want="$2" 'BEGIN { split(have, h, "."); split(want, w, "."); exit !((h[1] + 0 > w[1] + 0) || (h[1] + 0 == w[1] + 0 && h[2] + 0 >= w[2] + 0)) }'
 }
 
-# Strip comment and blank lines and trim outer whitespace so existing repo
-# files must match Dettivo's exact signed stanza (rejecting extras such as
-# Trusted: yes or pkg_gpgcheck=0).
+# Strip comment and blank lines and trim trailing whitespace only. Leading
+# whitespace is preserved because Deb822 treats indented lines as field
+# continuations (an indented Signed-By line would be ignored by APT).
 canonical_lines() {
-    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' -e '/^#/d' "$1"
+    sed -e 's/[[:space:]]*$//' -e '/^$/d' -e '/^#/d' "$1"
 }
 
 [ "$ARCH" = x86_64 ] || refuse "Dettivo's packages are built for x86_64; $ARCH is not supported yet."
@@ -306,13 +306,14 @@ enabled=1
 autorefresh=1
 gpgcheck=1
 repo_gpgcheck=1
+pkg_gpgcheck=1
 gpgkey=file://$RPM_KEY
 EOF
         if [ -r "$ZYPP_REPO" ]; then
             canonical_lines "$ZYPP_REPO" >"$work/actual.repo"
             canonical_lines "$work/expected.repo" >"$work/want.repo"
             cmp -s "$work/actual.repo" "$work/want.repo" ||
-                refuse "$ZYPP_REPO does not match Dettivo's signed zypper configuration for $rpm_url (with gpgcheck=1, repo_gpgcheck=1 and gpgkey=file://$RPM_KEY). Remove or fix that file, then run this again."
+                refuse "$ZYPP_REPO does not match Dettivo's signed zypper configuration for $rpm_url (with gpgcheck=1, repo_gpgcheck=1, pkg_gpgcheck=1 and gpgkey=file://$RPM_KEY). Remove or fix that file, then run this again."
             configured=1
         fi
         zypper_yes=""

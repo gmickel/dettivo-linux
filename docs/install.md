@@ -14,12 +14,16 @@ dettivo doctor                                  # what is installed, what is mis
 
 From then on your system package manager (`pacman -Syu`, `apt upgrade`, `dnf upgrade` or `zypper dup`) updates Dettivo; after an update, `systemctl --user restart dettivod` makes the new version answer. The installer comes from this repository on GitHub, not from the package host, so the bucket's credentials cannot change what you run. It reads `/etc/os-release` and runs on Arch Linux (including Omarchy and Arch derivatives), Debian 13 (trixie), Ubuntu 26.04 LTS (resolute), Fedora (44 and 45) and openSUSE Tumbleweed, on x86_64 with Qt 6.8 or newer. It downloads the repository's key and checks that the file holds Dettivo's release key and nothing else. It checks any existing Dettivo repository configuration and refuses one that points elsewhere or omits signature verification. Then it lists every command it will run with `sudo` and asks once before running them. `--dry-run` fetches and checks the key and prints the plan without changing anything; `--yes` skips the question. It never builds from source. Elsewhere it stops and says why: Debian 12, Ubuntu 24.10 and older and openSUSE Leap ship a Qt older than 6.8, which Dettivo needs; interim Ubuntu releases older than 26.04 LTS are unsupported; NixOS uses the Nix flake; aarch64 comes later ([ADR 0113](adr/0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md)). On Omarchy, `dettivo setup omarchy` offers the same repository when it is not configured yet, and `dettivo setup omarchy --check` reports it.
 
-The same steps by hand, after checking that `gpg --show-keys KEY.gpg` prints one key with the fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`:
+First fetch `KEY.gpg` and confirm that `gpg --show-keys KEY.gpg` prints one key with the fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB` before running any privileged command below:
+
+```
+curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
+gpg --show-keys KEY.gpg
+```
 
 ### Arch Linux and Omarchy
 
 ```
-curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
 sudo pacman-key --add KEY.gpg
 sudo pacman-key --lsign-key 1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB
 printf '\n[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = https://pkg.dettivo.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
@@ -28,11 +32,9 @@ sudo pacman -Syu dettivo/dettivo-bin
 
 ### Debian 13 (trixie) and Ubuntu 26.04 LTS (resolute)
 
-First fetch and verify `KEY.gpg` as above, then install the dearmored key and repository stanza for your distribution:
+Install the verified key into `/usr/share/keyrings/dettivo-archive-keyring.gpg`:
 
 ```
-curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
-gpg --show-keys KEY.gpg
 gpg --dearmor < KEY.gpg | sudo tee /usr/share/keyrings/dettivo-archive-keyring.gpg >/dev/null
 sudo chmod 644 /usr/share/keyrings/dettivo-archive-keyring.gpg
 ```
@@ -68,8 +70,6 @@ sudo apt-get update && sudo apt-get install dettivo
 ### Fedora (44, 45)
 
 ```
-curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
-gpg --show-keys KEY.gpg
 sudo install -Dm644 KEY.gpg /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 sudo tee /etc/yum.repos.d/dettivo.repo >/dev/null <<'EOF'
@@ -87,8 +87,6 @@ sudo dnf --refresh install dettivo
 ### openSUSE Tumbleweed
 
 ```
-curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
-gpg --show-keys KEY.gpg
 sudo install -Dm644 KEY.gpg /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 sudo tee /etc/zypp/repos.d/dettivo.repo >/dev/null <<'EOF'
@@ -99,6 +97,7 @@ enabled=1
 autorefresh=1
 gpgcheck=1
 repo_gpgcheck=1
+pkg_gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 EOF
 sudo zypper refresh dettivo && sudo zypper install --from dettivo dettivo

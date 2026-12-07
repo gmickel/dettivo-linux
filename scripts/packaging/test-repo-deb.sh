@@ -55,13 +55,13 @@ stub_deb() {
   printf 'stub %s\n' "$ver" >"$dir/usr/share/doc/dettivo/README"
   cat >"$dir/DEBIAN/control" <<EOF
 Package: dettivo
-Version: ${ver}-1~${suite}
+Version: ${ver}-1.${suite}
 Architecture: amd64
 Maintainer: Test <test@example.invalid>
 Description: Stub dettivo package
 EOF
-  dpkg-deb --root-owner-group --build "$dir" "$work/dettivo_${ver}-1~${suite}_amd64.deb" >/dev/null
-  echo "$work/dettivo_${ver}-1~${suite}_amd64.deb"
+  dpkg-deb --root-owner-group --build "$dir" "$work/dettivo_${ver}-1.${suite}_amd64.deb" >/dev/null
+  echo "$work/dettivo_${ver}-1.${suite}_amd64.deb"
 }
 
 export GNUPGHOME="$work/sign"
@@ -71,8 +71,10 @@ dir="$("$scripts/repo-deb.sh" "$d1" debian-13 "$work/tree-1")"
 [ "$dir" = "$work/tree-1/deb/debian-13" ] || fail "unexpected repo-deb output: $dir"
 "$scripts/repo-deb.sh" "$d2" debian-13 "$work/tree-2" >/dev/null
 
-# Verify subkey signature and byte-identical .deb in pool.
-cmp -s "$d1" "$dir/pool/main/d/dettivo/$(basename "$d1")" || fail "pool .deb must equal input .deb"
+# Verify subkey signature and content-addressed byte-identical .deb in pool.
+d1_sha12="$(sha256sum "$d1" | cut -c1-12)"
+d1_rel="pool/main/d/dettivo/$d1_sha12/$(basename "$d1")"
+cmp -s "$d1" "$dir/$d1_rel" || fail "pool .deb must equal input .deb"
 for sig_cmd in "gpg --status-fd 1 --verify $dir/dists/trixie/Release.gpg $dir/dists/trixie/Release" \
                "gpg --status-fd 1 --verify $dir/dists/trixie/InRelease"; do
   # shellcheck disable=SC2086
@@ -103,9 +105,9 @@ good_base="$(publish base-good good)"
 plan="$(upload "$good_base" "$work/tree-1" --dry-run)" || fail "dry run on valid tree failed"
 first_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | head -n 1)"
 last_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | tail -n 1)"
-[ "$first_upload" = "deb/debian-13/pool/main/d/dettivo/dettivo_0.0.1-1~trixie_amd64.deb" ] || fail "deb must upload first: $first_upload"
+[ "$first_upload" = "deb/debian-13/$d1_rel" ] || fail "deb must upload first: $first_upload"
 [ "$last_upload" = "deb/debian-13/dists/trixie/InRelease" ] || fail "InRelease must upload last: $last_upload"
-printf '%s\n' "$plan" | grep -q 'dettivo_0.0.1-1~trixie_amd64.deb (public, max-age=31536000, immutable)' || fail ".deb must be immutable"
+printf '%s\n' "$plan" | grep -q "$d1_rel (public, max-age=31536000, immutable)" || fail ".deb must be immutable"
 printf '%s\n' "$plan" | grep -q 'dists/trixie/InRelease (no-cache)' || fail "InRelease must be no-cache"
 
 upload "$(publish base-other other)" "$work/tree-1" --dry-run >/dev/null 2>&1 &&

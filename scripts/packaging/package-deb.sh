@@ -4,7 +4,7 @@
 # (resolute) container (ADR 0113).
 #
 # Usage: scripts/packaging/package-deb.sh --suite <trixie|resolute> <stage-or-tarball> [out-dir]
-# Writes <out-dir>/dettivo_<version>-1~<suite>_amd64.deb and its .sha256,
+# Writes <out-dir>/dettivo_<version>-1.<suite>_amd64.deb and its .sha256,
 # checks the package's file list against packaging/manifest.txt, and prints
 # the .deb path on the last line.
 set -euo pipefail
@@ -30,7 +30,7 @@ out="${2:-$root/build/deb}"
 command -v dpkg-deb >/dev/null || fail "dpkg-deb is not installed"
 
 version="$(grep -m1 -E '^version = ' "$root/Cargo.toml" | sed -E 's/version = "([^"]+)"/\1/')"
-pkg_version="${version}-1~${suite}"
+pkg_version="${version}-1.${suite}"
 pkg_name="dettivo_${pkg_version}_amd64.deb"
 
 work="$(mktemp -d)"

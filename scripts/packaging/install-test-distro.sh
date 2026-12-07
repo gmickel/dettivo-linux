@@ -109,6 +109,7 @@ enabled=1
 autorefresh=1
 gpgcheck=1
 repo_gpgcheck=1
+pkg_gpgcheck=1
 gpgkey=file://$key_file
 EOF
       zypper --non-interactive --gpg-auto-import-keys refresh dettivo

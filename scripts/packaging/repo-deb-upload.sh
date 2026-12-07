@@ -43,11 +43,17 @@ bin_rel="dists/$suite/main/binary-amd64"
 dist_rel="dists/$suite"
 [ -d "$root_dir/$pool_rel" ] || fail "$root_dir/$pool_rel is missing; run scripts/packaging/repo-deb.sh"
 
-mapfile -t packages < <(find "$root_dir/$pool_rel" -maxdepth 1 -name "dettivo_*-1~${suite}_amd64.deb" -printf '%f\n')
+mapfile -t packages < <(cd "$root_dir" && find "$pool_rel" -mindepth 2 -maxdepth 2 -name "dettivo_*-1.${suite}_amd64.deb" -printf '%p\n' 2>/dev/null)
 [ "${#packages[@]}" = 1 ] || fail "$root_dir/$pool_rel must hold exactly one dettivo .deb, not ${#packages[@]}"
-package="${packages[0]}"
-
-pkg_rel="$pool_rel/$package"
+pkg_rel="${packages[0]}"
+case "$pkg_rel" in
+  "$pool_rel"/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/dettivo_*-1."${suite}"_amd64.deb) ;;
+  *) fail "unexpected .deb path: $pkg_rel" ;;
+esac
+deb_sha12="$(sha256sum "$root_dir/$pkg_rel" | cut -c1-12)"
+[ "${pkg_rel#"$pool_rel"/}" = "$deb_sha12/$(basename "$pkg_rel")" ] ||
+  fail "$pkg_rel directory prefix does not match its SHA-256 ($deb_sha12)"
+package="$(basename "$pkg_rel")"
 meta_files=(
   "$bin_rel/Packages"
   "$bin_rel/Packages.gz"
@@ -176,7 +182,7 @@ fi
 # Verify public read-back (metadata, signatures and .deb) before disabling rollback.
 for attempt in 1 2 3 4 5; do
   rm -rf "$work/readback"
-  mkdir -p "$work/readback/$bin_rel" "$work/readback/$pool_rel"
+  mkdir -p "$work/readback/$bin_rel" "$work/readback/$(dirname "$pkg_rel")"
   if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/InRelease" "$base/$prefix/$dist_rel/InRelease" &&
     curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release" "$base/$prefix/$dist_rel/Release" &&
     curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release.gpg" "$base/$prefix/$dist_rel/Release.gpg" &&

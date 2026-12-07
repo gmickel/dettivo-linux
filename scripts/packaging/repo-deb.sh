@@ -24,13 +24,13 @@ esac
 [ -s "$GNUPGHOME/signing-key" ] || fail "$GNUPGHOME/signing-key is missing; run scripts/packaging/signing-key.sh first"
 key="$(head -n 1 "$GNUPGHOME/signing-key")"
 
-for tool in apt-ftparchive gzip gpg; do
+for tool in apt-ftparchive gzip gpg sha256sum; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
 name="$(basename "$package")"
 case "$name" in
-  dettivo_*-1~"${suite}"_amd64.deb) ;;
+  dettivo_*-1."${suite}"_amd64.deb) ;;
   *) fail "$name is not a dettivo amd64 .deb for $distro ($suite)" ;;
 esac
 [ -f "$package" ] || fail "$package is missing"
@@ -38,7 +38,8 @@ esac
 dir="$out/deb/$distro"
 [ ! -e "$dir" ] || [ -z "$(ls -A "$dir")" ] || fail "$dir is not empty"
 
-pool="$dir/pool/main/d/dettivo"
+sha12="$(sha256sum "$package" | cut -c1-12)"
+pool="$dir/pool/main/d/dettivo/$sha12"
 bin_dir="$dir/dists/$suite/main/binary-amd64"
 dist_dir="$dir/dists/$suite"
 mkdir -p "$pool" "$bin_dir"
@@ -70,5 +71,5 @@ for file in "$pool/$name" "$bin_dir/Packages" "$bin_dir/Packages.gz" \
 done
 gpg --quiet --verify "$dist_dir/Release.gpg" "$dist_dir/Release" 2>/dev/null || fail "Release.gpg does not verify"
 gpg --quiet --verify "$dist_dir/InRelease" 2>/dev/null || fail "InRelease does not verify"
-grep -q "^Filename: pool/main/d/dettivo/$name$" "$bin_dir/Packages" || fail "Packages does not list $name"
+grep -q "^Filename: pool/main/d/dettivo/$sha12/$name$" "$bin_dir/Packages" || fail "Packages does not list $sha12/$name"
 echo "$dir"
