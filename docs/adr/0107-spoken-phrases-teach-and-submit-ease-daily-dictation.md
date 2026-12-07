@@ -29,4 +29,3 @@ A dictation into an agent prompt took a key press to start, a key press to stop 
 - A Return goes only where the text went. `crates/dettivod/tests/submit.rs` drives a toggle take into the QA mock window: the Return follows after the delay, and a `dictation.cancel` within it leaves the text alone. `dettivo dictation reinsert-last` carries no window guard, so it sends no Return.
 - With the default 100 ms delay, cancelling the Return is in practice out of reach; `docs/insertion.md` says to raise it.
 - The clipboard is read through the same snapshot path as `clipboard_paste` (32 MiB, 1 s), for its first text type. The QA mock has no clipboard, so the read is covered by unit tests of the substitution and of the type choice, not end to end.
-- `config.toml`'s default text moved from a Rust string to `crates/dettivo-core/src/config/default.toml` behind `include_str!`, so the commented default can grow past the 500-line Rust limit.
