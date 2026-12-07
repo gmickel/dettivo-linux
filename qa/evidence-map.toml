@@ -5923,7 +5923,7 @@ id = "polish-runs-a-neural-cleanup-tagger"
 rids = ["R1"]
 kind = "unit"
 ref = "dettivo-core::default_file_parses_to_the_default_config"
-note = "Existing three dictation modes and config.toml schema remain compatible."
+note = "The default config file parses cleanly with the three dictation modes and existing config schema."
 
 [[spec.route]]
 rids = ["R1"]
@@ -5935,37 +5935,37 @@ note = "The polish.* IPC contract fixtures keep their existing methods and shape
 rids = ["R2"]
 kind = "unit"
 ref = "dettivod::speech_engines_reports_the_whisper_binary"
-note = "speech.engines registers dettivo-engine-cleanup in the daemon's engine table alongside the other engine binaries."
+note = "speech.engines lists dettivo-engine-cleanup in the daemon's engine table alongside the other engine binaries."
 
 [[spec.route]]
 rids = ["R2"]
 kind = "unit"
 ref = "dettivo-engine-cleanup::upstream_edges_resolve"
-note = "dettivo-engine-cleanup builds as its own engine binary declaring dettivo-engine-proto as its only workspace dependency."
+note = "dettivo-engine-cleanup declares dettivo-engine-proto as its upstream workspace dependency."
 
 [[spec.route]]
 rids = ["R2"]
 kind = "unit"
 ref = "xtask::full_workspace_passes"
-note = "Workspace edge checks keep dettivo-engine-cleanup isolated on dettivo-engine-proto and keep dettivo-language and dettivod free of engine bindings."
+note = "xtask's workspace edge allowlist permits dettivo-engine-cleanup to depend only on dettivo-engine-proto and omits engine bindings from dettivo-language and dettivod."
 
 [[spec.route]]
 rids = ["R2", "R6"]
 kind = "unit"
 ref = "dettivo-language::the_tagger_cleans_the_text_and_names_its_model"
-note = "deterministic_polish invokes a CleanupEngine implementation and reports model cleanup:dettivo-cleanup-v1 with unchanged policy hash."
+note = "deterministic_polish invokes a CleanupEngine implementation and reports model cleanup:dettivo-cleanup-v1."
 
 [[spec.route]]
 rids = ["R3", "R6"]
 kind = "unit"
 ref = "dettivo-language::any_failure_runs_the_rules_and_says_so"
-note = "Missing, late, failing, or incomplete tagger responses fall back to the deterministic rules reporting model deterministic."
+note = "Absent engine, engine error, and word-count mismatch fall back to the deterministic rules reporting model deterministic."
 
 [[spec.route]]
 rids = ["R3"]
 kind = "unit"
 ref = "dettivod::an_empty_cleanup_model_key_brings_no_cleanup_download"
-note = "An empty [polish] cleanup_model runs the deterministic rules without queueing or loading the cleanup model."
+note = "An empty [polish] cleanup_model queues no cleanup model download."
 
 [[spec.route]]
 rids = ["R4"]
@@ -5995,7 +5995,7 @@ note = "Local end-to-end parity test runs dettivo-engine-cleanup against the mod
 rids = ["R5"]
 kind = "unit"
 ref = "dettivo-speech::the_diarization_model_set_lists_both_files"
-note = "Catalogue::builtin() validates every file's size, 64-hex SHA-256, and allowlisted host URL, and asserts the default cleanup model is an available 3-file directory bundle."
+note = "Catalogue::builtin() validates non-zero file sizes, 64-hex SHA-256 format, and allowlisted host URLs, and asserts the default cleanup model is an available 3-file directory bundle."
 
 [[spec.route]]
 rids = ["R5"]

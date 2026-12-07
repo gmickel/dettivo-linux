@@ -62,12 +62,12 @@ pub(crate) fn agrees(
         let Some(mut direct) = read(method) else {
             return false;
         };
-        if method == "meetings.auto.status" {
+        if method == "meetings.auto.status"
+            && let Some(result) = direct.get_mut("result").and_then(Value::as_object_mut)
+        {
             // system.diagnostics strips active_offer for privacy while the
             // direct RPC may carry an open offer.
-            if let Some(result) = direct["result"].as_object_mut() {
-                result.remove("active_offer");
-            }
+            result.remove("active_offer");
         }
         crate::replay::replies_agree(
             method,
@@ -140,10 +140,10 @@ mod tests {
         let want = fixture("system/diagnostics.json")["response"].clone();
         let offer = json!({
             "offer_id": "offer_1",
-            "title": "Weekly sync",
-            "source_app": "firefox",
-            "source_kind": "browser",
-            "detected_at_ms": 1_700_000_000_000u64,
+            "app_name": "Google Meet",
+            "inferred_title": "Weekly sync",
+            "browser_host": "meet.google.com",
+            "downgraded_from_auto": false,
         });
         let read_with_offer = |method: &str| {
             let probe = &want["result"]["probes"][method];
@@ -162,6 +162,29 @@ mod tests {
         let mut leaked = want.clone();
         leaked["result"]["probes"]["meetings.auto.status"]["result"]["active_offer"] =
             offer.clone();
+        assert!(
+            dettivo_proto::catalog::round_trip_result(
+                "meetings.auto.status",
+                &leaked["result"]["probes"]["meetings.auto.status"]["result"],
+            )
+            .is_ok()
+        );
         assert!(!agrees(&want, &leaked, read_with_offer));
+
+        let mut failed = want.clone();
+        failed["result"]["probes"]["meetings.auto.status"] = json!({
+            "state": "failure",
+            "result": null,
+            "error": want["result"]["probes"]["llm.engine.status"]["error"].clone()
+        });
+        let read_with_failure = |method: &str| {
+            let probe = &failed["result"]["probes"][method];
+            Some(if probe["state"] == "success" {
+                json!({"jsonrpc":"2.0","id":"probe", "result":probe["result"]})
+            } else {
+                json!({"jsonrpc":"2.0","id":"probe", "error":probe["error"]})
+            })
+        };
+        assert!(agrees(&want, &failed, read_with_failure));
     }
 }
