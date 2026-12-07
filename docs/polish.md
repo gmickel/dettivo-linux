@@ -1,6 +1,6 @@
 # Polish
 
-Dictation has three modes. `raw` gives you the engine's words with your replacements and spoken punctuation applied, and the tokens you dictate kept whole: `index.ts`, `src/app/index.ts`, `https://example.com/docs`, `gordon@mickel.tech`, `v1.2.3`, `foo.bar()` and a backticked span come back byte for byte, with no sentence end on a dot inside them and no replacement rewriting inside them ([docs/dictation.md](dictation.md), `[dictation] protect_tokens`). `deterministic_polish`, the default, cleans them up: fillers, openers, stutters and self-corrections gone, punctuation and capitals restored, spoken numbers, times, units and addresses written out, and those same tokens left exactly as dictated. A 61 MB cleanup tagger does this on your CPU in tens of milliseconds. It cleans English, German, French, Spanish, Italian, Portuguese and Dutch, and writes out numbers, times, units and addresses spoken in English or German. Until you download it, Polish runs its rules instead, and nothing leaves the machine either way. `enhanced` sends the take to a language model for a rewrite and keeps the Polish version whenever the model is slow, missing or wrong, telling you which of the three happened.
+Dictation has three modes. `raw` gives you the engine's words with your replacements and spoken punctuation applied, and the tokens you dictate kept whole: `index.ts`, `src/app/index.ts`, `https://example.com/docs`, `gordon@mickel.tech`, `v1.2.3`, `foo.bar()` and a backticked span come back byte for byte, with no sentence end on a dot inside them and no replacement rewriting inside them ([docs/dictation.md](dictation.md), `[dictation] protect_tokens`). `deterministic_polish`, the default, cleans them up: fillers, openers, stutters and self-corrections gone, punctuation and capitals restored, spoken numbers, times, units and addresses written out, and those same tokens left exactly as dictated. A 67 MB cleanup model does this on your CPU in tens of milliseconds. It cleans English, German, French, Spanish, Italian, Portuguese and Dutch, and writes out numbers, times, units and addresses spoken in English or German. It downloads with your speech model, and until it is on disk Polish runs its rules instead; nothing leaves the machine either way. `enhanced` sends the take to a language model for a rewrite and keeps the Polish version whenever the model is slow, missing or wrong, telling you which of the three happened.
 
 Set the mode you want in `config.toml` and forget about it:
 
@@ -37,11 +37,13 @@ model     deterministic  policy 58b1816f
 
 ## The cleanup tagger
 
-Download it once:
+The model comes with your speech model. Downloading one, in first run, Settings / Models or with `dettivo speech download`, queues `cleanup/dettivo-cleanup-v1` behind it, after the voice gate's model. If your speech model was already on disk, Settings / Polish has a **Cleanup model** row under the dictation mode with a `Download · 67 MB` button, or fetch it from the command line:
 
 ```
 dettivo speech download --provider cleanup --model dettivo-cleanup-v1
 ```
+
+The row reads `Ready` once the model is on disk, and its switch turns the tagger off (`[polish] cleanup_model = ""`, the rules only) or back on. `dettivo doctor` reports the model on its `cleanup` line, with the command above while it is missing.
 
 From the next take on, Polish runs the tagger and `dettivo polish test` names `cleanup:dettivo-cleanup-v1` as the model. The tagger reads each word of the take and decides four things:
 
