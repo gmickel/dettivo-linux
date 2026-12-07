@@ -29,7 +29,7 @@ pub(crate) fn agrees(
     let Ok(got) = serde_json::from_value::<DiagnosticsResult>(got) else {
         return false;
     };
-    if want.probes.len() != 13 || want.probes.keys().ne(got.probes.keys()) {
+    if want.probes.len() != 14 || want.probes.keys().ne(got.probes.keys()) {
         return false;
     }
     got.probes.iter().all(|(method, probe)| {
@@ -41,6 +41,9 @@ pub(crate) fn agrees(
                 if probe.error.is_some()
                     || dettivo_proto::catalog::round_trip_result(method, result).is_err()
                 {
+                    return false;
+                }
+                if method == "meetings.auto.status" && result.get("active_offer").is_some() {
                     return false;
                 }
                 json!({"jsonrpc":"2.0", "id":"probe", "result":result})
@@ -56,9 +59,16 @@ pub(crate) fn agrees(
             }
             ProbeState::Unknown => return probe.result.is_none() && probe.error.is_none(),
         };
-        let Some(direct) = read(method) else {
+        let Some(mut direct) = read(method) else {
             return false;
         };
+        if method == "meetings.auto.status"
+            && let Some(result) = direct.get_mut("result").and_then(Value::as_object_mut)
+        {
+            // system.diagnostics strips active_offer for privacy while the
+            // direct RPC may carry an open offer.
+            result.remove("active_offer");
+        }
         crate::replay::replies_agree(
             method,
             &crate::replay::normalise(method, observed),
@@ -123,5 +133,58 @@ mod tests {
         let mut bad = want.clone();
         bad["result"]["probes"]["llm.engine.status"]["error"]["message"] = json!("lost failure");
         assert!(!agrees(&want, &bad, read));
+    }
+
+    #[test]
+    fn diagnostics_requires_meetings_auto_status_to_redact_active_offer() {
+        let want = fixture("system/diagnostics.json")["response"].clone();
+        let offer = json!({
+            "offer_id": "offer_1",
+            "app_name": "Google Meet",
+            "inferred_title": "Weekly sync",
+            "browser_host": "meet.google.com",
+            "downgraded_from_auto": false,
+        });
+        let read_with_offer = |method: &str| {
+            let probe = &want["result"]["probes"][method];
+            let mut result = probe["result"].clone();
+            if method == "meetings.auto.status" {
+                result["active_offer"] = offer.clone();
+            }
+            Some(if probe["state"] == "success" {
+                json!({"jsonrpc":"2.0","id":"probe", "result":result})
+            } else {
+                json!({"jsonrpc":"2.0","id":"probe", "error":probe["error"]})
+            })
+        };
+        assert!(agrees(&want, &want, read_with_offer));
+
+        let mut leaked = want.clone();
+        leaked["result"]["probes"]["meetings.auto.status"]["result"]["active_offer"] =
+            offer.clone();
+        assert!(
+            dettivo_proto::catalog::round_trip_result(
+                "meetings.auto.status",
+                &leaked["result"]["probes"]["meetings.auto.status"]["result"],
+            )
+            .is_ok()
+        );
+        assert!(!agrees(&want, &leaked, read_with_offer));
+
+        let mut failed = want.clone();
+        failed["result"]["probes"]["meetings.auto.status"] = json!({
+            "state": "failure",
+            "result": null,
+            "error": want["result"]["probes"]["llm.engine.status"]["error"].clone()
+        });
+        let read_with_failure = |method: &str| {
+            let probe = &failed["result"]["probes"][method];
+            Some(if probe["state"] == "success" {
+                json!({"jsonrpc":"2.0","id":"probe", "result":probe["result"]})
+            } else {
+                json!({"jsonrpc":"2.0","id":"probe", "error":probe["error"]})
+            })
+        };
+        assert!(agrees(&want, &failed, read_with_failure));
     }
 }

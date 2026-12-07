@@ -85,7 +85,7 @@ case " $id $like " in
     *" arch "*)
         family="arch" ;;
     *" nixos "*)
-        refuse "$name is not supported by this script; use the Nix flake (see $DOCS)." ;;
+        refuse "on $name, install Dettivo from its Nix flake: nix --extra-experimental-features 'nix-command flakes' profile add github:gmickel/dettivo-linux (or add it to your system's flake, as the guide shows)." ;;
     *" ubuntu "*)
         if ! at_least "${version:-0}" 25.04; then
             refuse "$name ships a Qt older than 6.8, which Dettivo needs; Ubuntu 26.04 LTS or newer is supported."

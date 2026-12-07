@@ -46,7 +46,7 @@ The hosting and the key exist:
 | Arch Linux, Omarchy and Arch-based distributions | signed pacman repository and the `pacman -U` asset | |
 | Debian 13 (trixie) and Ubuntu 26.04 LTS (resolute) | signed APT repositories and `.deb` release assets (`dettivo`) | |
 | Fedora (44, 45) and openSUSE Tumbleweed | signed DNF/zypper repositories and `.rpm` release assets (`dettivo`) | |
-| NixOS | refused by `install.sh` | Nix flake |
+| NixOS | Nix flake ([ADR 0114](0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md)) | |
 | Debian 12, Ubuntu 24.10 and older, openSUSE Leap | refused: their Qt is older than 6.8 | not supported |
 | aarch64 | refused | later |
 

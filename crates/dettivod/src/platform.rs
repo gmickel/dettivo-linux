@@ -1,9 +1,8 @@
 //! The `system.capabilities` answer: the contract's flag set with the
 //! Linux additions, and the platform block detected from the session.
 
-use std::path::Path;
-
 use dettivo_core::config::polish_schema::{Preset, Style};
+use dettivo_engine_proto::backend::vulkan_device_present;
 use dettivo_proto::capabilities::{
     AuthCaps, AutomationCaps, Capabilities, ConfigCaps, ExportFormat, FormatCaps, HistoryCaps,
     HotkeyCaps, InsertCaps, InsertMode, IpcMode, KnowledgeCaps, LlmCaps, MeetingCaps, PlatformCaps,
@@ -142,17 +141,9 @@ pub fn platform(
 }
 
 /// `vulkan` when an ICD is installed; the engines run on Vulkan (ADR 0004).
+/// The engines decide with the same check.
 fn detect_gpu() -> Option<String> {
-    let has_icd = |dir: &str| {
-        std::fs::read_dir(Path::new(dir))
-            .map(|mut entries| entries.any(|e| e.is_ok()))
-            .unwrap_or(false)
-    };
-    if has_icd("/usr/share/vulkan/icd.d") || has_icd("/etc/vulkan/icd.d") {
-        Some("vulkan".to_string())
-    } else {
-        None
-    }
+    vulkan_device_present().then(|| "vulkan".to_string())
 }
 
 #[cfg(test)]

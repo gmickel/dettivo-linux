@@ -8,15 +8,24 @@ use std::path::Path;
 
 use crate::messages::{Backend, BackendPreference};
 
+/// Where the Vulkan loader finds installable client drivers: the
+/// distribution's directories, and the one NixOS links its drivers into.
+pub const ICD_DIRS: [&str; 3] = [
+    "/usr/share/vulkan/icd.d",
+    "/etc/vulkan/icd.d",
+    "/run/opengl-driver/share/vulkan/icd.d",
+];
+
+/// The reason given when none of [`ICD_DIRS`] holds a driver.
+pub const NO_VULKAN_DEVICE: &str = "no Vulkan device (no ICD under /usr/share/vulkan/icd.d, /etc/vulkan/icd.d or /run/opengl-driver/share/vulkan/icd.d)";
+
 /// True when a Vulkan installable client driver is present.
 pub fn vulkan_device_present() -> bool {
-    ["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"]
-        .iter()
-        .any(|d| {
-            std::fs::read_dir(Path::new(d))
-                .map(|mut e| e.next().is_some())
-                .unwrap_or(false)
-        })
+    ICD_DIRS.iter().any(|d| {
+        std::fs::read_dir(Path::new(d))
+            .map(|mut e| e.next().is_some())
+            .unwrap_or(false)
+    })
 }
 
 /// Decides the backend to try first and why; `vulkan_built_in` says
@@ -41,7 +50,7 @@ pub fn choose(
     } else if !vulkan_built_in {
         Some("this build has no Vulkan backend".to_string())
     } else if !vulkan_device_present() {
-        Some("no Vulkan device (no ICD under /usr/share/vulkan/icd.d or /etc/vulkan/icd.d)".into())
+        Some(NO_VULKAN_DEVICE.into())
     } else {
         None
     };

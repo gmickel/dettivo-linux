@@ -212,7 +212,7 @@ expect 1 "ships a Qt older than 6.8" "$debian12" --dry-run
 expect 1 "ships a Qt older than 6.8" "$ubuntu2404" --dry-run
 expect 1 "Ubuntu 26.04 LTS" "$ubuntu2504" --dry-run
 expect 1 "openSUSE Tumbleweed" "$leap" --dry-run
-expect 1 "use the Nix flake" "$nixos" --dry-run
+expect 1 "flakes' profile add github:gmickel/dettivo-linux" "$nixos" --dry-run
 expect 1 "Dettivo publishes packages for Arch Linux" "$gentoo" --dry-run
 expect 1 "is missing, so the distribution is unknown" "$work/none" --dry-run
 expect 2 "unknown option --force" "$arch" --force
