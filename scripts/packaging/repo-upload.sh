@@ -7,11 +7,14 @@
 # and the package must not be older than the one the live database lists
 # (DETTIVO_ALLOW_DOWNGRADE=1 publishes an older one on purpose). Then the
 # package and its signature go up, immutable, and the databases after
-# them, no-cache, each signature beside its database. If the job stops
-# while the databases are going up, the live ones it saved first are put
-# back, so the repository never stays with a database and a signature
-# from different releases. KEY.gpg is never written. Afterwards the public
-# database is read back and compared with the one uploaded.
+# them, no-cache, each signature beside its database. The live databases
+# are read before anything is written, and if the job stops while the new
+# ones are going up they are put back, so a failed publish does not leave
+# a database with another release's signature (a client syncing during
+# the seconds between the two writes may still see the pair mismatch and
+# succeeds on the next sync). KEY.gpg is never written. Afterwards the
+# public database is read back, compared with the one uploaded and its
+# signature checked.
 #
 # Usage: scripts/packaging/repo-upload.sh [--dry-run] <tree>
 #   <tree> holds arch/x86_64/ from scripts/packaging/repo-arch.sh and
@@ -81,10 +84,42 @@ published="$(printf '%s\n' "$listing" | awk -F: '$1 == "fpr" { print $10; exit }
 [ "$published" = "$expected" ] || fail "$base/KEY.gpg is ${published:-not a key}, not the release key $expected"
 gpg --quiet --import "$work/KEY.gpg" 2>/dev/null
 
-# --- every signature is the release key's
+# --- every signature is the release key's: good, by a key neither
+# expired nor revoked, and naming the release key as its primary.
+signed_by_release() { # signed_by_release <signature> <file>
+  local status
+  status="$(gpg --status-fd 1 --verify "$1" "$2" 2>/dev/null)" || return 1
+  grep -q '^\[GNUPG:\] GOODSIG ' <<<"$status" || return 1
+  if grep -qE '^\[GNUPG:\] (BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|KEYEXPIRED|KEYREVOKED|SIGEXPIRED)( |$)' <<<"$status"; then
+    return 1
+  fi
+  [ "$(awk '$2 == "VALIDSIG" { print $12; exit }' <<<"$status")" = "$expected" ]
+}
 for file in "$package" "${databases[@]}"; do
-  primary="$(gpg --status-fd 1 --verify "$arch/$file.sig" "$arch/$file" 2>/dev/null | awk '$2 == "VALIDSIG" { print $12; exit }')"
-  [ "$primary" = "$expected" ] || fail "arch/x86_64/$file.sig is not a valid signature by the release key"
+  signed_by_release "$arch/$file.sig" "$arch/$file" || fail "arch/x86_64/$file.sig is not a good signature by the release key"
+done
+
+# --- a snapshot of the live databases, before anything is written: the
+# live version comes from it, and a failed publish puts it back. Only
+# "not there" counts as absent; any other read failure stops the publish
+# here, while nothing has changed.
+fetch_live() { # fetch_live <key> <file>: 0 saved, 1 absent
+  if curl -fsSL -H 'Cache-Control: no-cache' -o "$2" "$base/$1" 2>/dev/null; then
+    return 0
+  fi
+  rm -f "$2"
+  local code
+  code="$(curl -sS -o /dev/null -w '%{http_code}' "$base/$1" 2>/dev/null || true)"
+  case "$base:$code" in
+    *:404 | file://*) return 1 ;;
+    *) fail "$base/$1 could not be read (HTTP ${code:-none}); nothing was changed" ;;
+  esac
+}
+mkdir "$work/previous"
+for db in "${databases[@]}"; do
+  for file in "$db" "$db.sig"; do
+    fetch_live "arch/x86_64/$file" "$work/previous/$file" || true
+  done
 done
 
 # --- not older than the live release
@@ -92,17 +127,9 @@ version() { tar -xOf "$1" --wildcards '*/desc' 2>/dev/null | awk 'found { print;
 new="$(version "$arch/dettivo.db")"
 [ -n "$new" ] || fail "arch/x86_64/dettivo.db lists no version"
 live=""
-if curl -fsSL -o "$work/live.db" "$base/arch/x86_64/dettivo.db" 2>/dev/null; then
-  live="$(version "$work/live.db")"
+if [ -f "$work/previous/dettivo.db" ]; then
+  live="$(version "$work/previous/dettivo.db")"
   [ -n "$live" ] || fail "the live $base/arch/x86_64/dettivo.db lists no version"
-else
-  # Only "not there" means nothing is published yet; any other failure
-  # stops the publish rather than skip the check.
-  code="$(curl -sS -o /dev/null -w '%{http_code}' "$base/arch/x86_64/dettivo.db" 2>/dev/null || true)"
-  case "$base:$code" in
-    *:404 | file://*) ;;
-    *) fail "$base/arch/x86_64/dettivo.db could not be read (HTTP ${code:-none})" ;;
-  esac
 fi
 if [ -n "$live" ] && [ "$(vercmp "$new" "$live")" -lt 0 ] && [ "${DETTIVO_ALLOW_DOWNGRADE:-}" != 1 ]; then
   fail "dettivo-bin $new is older than the published $live; set DETTIVO_ALLOW_DOWNGRADE=1 to publish it anyway"
@@ -121,25 +148,24 @@ put() { # put <file> <key> <cache-control>
 put "$arch/$package" "arch/x86_64/$package" "$immutable"
 put "$arch/$package.sig" "arch/x86_64/$package.sig" "$immutable"
 if [ "$dry_run" = 0 ]; then
-  # The live databases, to put back if the job stops half way.
-  mkdir "$work/previous"
-  for db in "${databases[@]}"; do
-    for file in "$db" "$db.sig"; do
-      curl -fsSL -o "$work/previous/$file" "$base/arch/x86_64/$file" 2>/dev/null || rm -f "$work/previous/$file"
-    done
-  done
+  # Puts the snapshot back if the job stops before the databases are all
+  # up, and says so when that fails too.
   # shellcheck disable=SC2329
   restore() {
     echo "repo-upload: the databases did not all go up; putting the previous ones back" >&2
+    local failed=0
     for db in "${databases[@]}"; do
       for file in "$db.sig" "$db"; do
         if [ -f "$work/previous/$file" ]; then
-          put "$work/previous/$file" "arch/x86_64/$file" "$fresh" || true
+          put "$work/previous/$file" "arch/x86_64/$file" "$fresh" || failed=1
         else
-          s3 s3 rm --quiet --endpoint-url "$R2_ENDPOINT" "s3://$bucket/arch/x86_64/$file" || true
+          s3 s3 rm --quiet --endpoint-url "$R2_ENDPOINT" "s3://$bucket/arch/x86_64/$file" || failed=1
         fi
       done
     done
+    if [ "$failed" = 1 ]; then
+      echo "repo-upload: putting the previous databases back failed too; publish a release again now" >&2
+    fi
   }
 fi
 meta_started=1
@@ -155,7 +181,7 @@ for attempt in 1 2 3 4 5; do
   curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.db" "$base/arch/x86_64/dettivo.db" &&
     curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.db.sig" "$base/arch/x86_64/dettivo.db.sig" &&
     cmp -s "$work/check.db" "$arch/dettivo.db" &&
-    gpg --quiet --verify "$work/check.db.sig" "$work/check.db" 2>/dev/null && {
+    signed_by_release "$work/check.db.sig" "$work/check.db" && {
     echo "repo-upload: $base/arch/x86_64/dettivo.db lists dettivo-bin $new and verifies"
     exit 0
   }

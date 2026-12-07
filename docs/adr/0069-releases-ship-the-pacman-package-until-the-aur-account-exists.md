@@ -1,6 +1,6 @@
 # 0069. Releases ship the pacman package until the AUR account exists
 
-Status: Accepted 2026-09-25, amends 0064 (the AUR job runs only when switched on); amended by 0113 (the signed pacman repository brings updates)
+Status: Accepted 2026-09-25, amends 0064 (the AUR job runs only when switched on); amended by 0113: the signed pacman repository now brings updates and the install docs lead with it, so what follows about pacman -U being the install path and about manual updates describes the decision as it stood in 2026-09 and still holds only for the one-off package
 
 ## What this gives you
 

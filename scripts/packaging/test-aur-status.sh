@@ -19,6 +19,7 @@ printf '<html><script>anubis challenge</script></html>\n' >>"$work/challenge.htm
 printf '{"resultcount":0,"results":[],"type":"multiinfo","version":5}\n' >>"$work/free.json"
 printf '{\n  "resultcount": 1,\n  "results": [ { "Name": "dettivo-bin", "Version": "0.5.1-1" } ],\n  "type": "multiinfo",\n  "version": 5\n}\n' >>"$work/taken.json"
 printf '{"error":"Incorrect request type specified.","resultcount":0,"results":[],"type":"error","version":5}\n' >>"$work/error.json"
+printf '{"resultcount":1,"results":[0],"type":"multiinfo","version":5}\n' >>"$work/malformed.json"
 
 check() { # check <page> <info>
   DETTIVO_AUR_REGISTER_URL="file://$work/$1" DETTIVO_AUR_INFO_URL="file://$work/$2" "$status"
@@ -32,5 +33,6 @@ out="$(check challenge.html free.json)"
   fail "a challenge page must read unknown: $out"
 check closed.html missing.json >/dev/null 2>&1 && fail "an RPC that does not answer must exit non-zero"
 check closed.html error.json >/dev/null 2>&1 && fail "an RPC error must exit non-zero, never report the names free"
+check closed.html malformed.json >/dev/null 2>&1 && fail "malformed rows must exit non-zero, never report the names free"
 
 echo "test-aur-status: ok"

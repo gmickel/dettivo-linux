@@ -88,15 +88,18 @@ need gpg "install gnupg with pacman"
 need pacman-conf "this is not an Arch system"
 
 # The Qt the distribution's repositories offer (an Arch derivative can
-# lag behind Arch).
+# lag behind Arch), else the one installed; with neither known, stop
+# rather than guess.
 qt="${DETTIVO_QT_VERSION:-}"
 if [ -z "$qt" ] && command -v pacman >/dev/null 2>&1; then
     qt="$(LC_ALL=C pacman -Si qt6-base 2>/dev/null | awk '$1 == "Version" { print $3; exit }')"
+    if [ -z "$qt" ]; then
+        qt="$(LC_ALL=C pacman -Q qt6-base 2>/dev/null | awk '{ print $2; exit }')"
+    fi
 fi
+[ -n "$qt" ] || refuse "pacman does not say which Qt it offers; update the package databases with sudo pacman -Syu, then run this again."
 qt="${qt#*:}"
-if [ -n "$qt" ] && ! at_least "${qt%%-*}" 6.8; then
-    refuse "$name offers Qt ${qt%%-*}; Dettivo needs Qt 6.8 or newer."
-fi
+at_least "${qt%%-*}" 6.8 || refuse "$name offers Qt ${qt%%-*}; Dettivo needs Qt 6.8 or newer."
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
@@ -115,20 +118,24 @@ say "The key is Dettivo's release key ($FINGERPRINT)."
 server="$BASE/arch/\$arch"
 configured=0
 if [ -r "$PACMAN_CONF" ] && pacman-conf --config "$PACMAN_CONF" --repo-list 2>/dev/null | grep -qx dettivo; then
-    have_server="$(pacman-conf --config "$PACMAN_CONF" --repo dettivo Server 2>/dev/null | head -n 1)"
-    # The repository's own SigLevel, else the global one it inherits.
+    # Every server pacman would try must be Dettivo's.
+    servers="$(pacman-conf --config "$PACMAN_CONF" --repo dettivo Server 2>/dev/null || true)"
+    others="$(printf '%s\n' "$servers" | grep -vxF "$BASE/arch/$ARCH" || true)"
+    if [ -z "$servers" ] || [ -n "$others" ]; then
+        refuse "$PACMAN_CONF already has a [dettivo] repository at $(printf '%s' "${others:-no server}" | tr '\n' ' '), not $server. Remove that entry, then run this again."
+    fi
+    # The repository's own SigLevel, else the global one it inherits; it
+    # must require signatures by trusted keys on packages and database.
     have_sig="$(pacman-conf --config "$PACMAN_CONF" --repo dettivo SigLevel 2>/dev/null | tr '\n' ' ')"
     if [ -z "${have_sig% }" ]; then
         have_sig="$(pacman-conf --config "$PACMAN_CONF" SigLevel 2>/dev/null | tr '\n' ' ')"
     fi
-    case "$have_server" in
-        "$BASE/arch/$ARCH" | "$server") ;;
-        *) refuse "$PACMAN_CONF already has a [dettivo] repository at ${have_server:-no server}, not $server. Remove that entry, then run this again." ;;
-    esac
-    case " $have_sig " in
-        *" PackageRequired "*) ;;
-        *) refuse "$PACMAN_CONF's [dettivo] repository does not require signed packages (${have_sig:-no SigLevel}); Dettivo's needs SigLevel = Required DatabaseRequired. Fix that entry, then run this again." ;;
-    esac
+    for need_level in PackageRequired PackageTrustedOnly DatabaseRequired DatabaseTrustedOnly; do
+        case " $have_sig " in
+            *" $need_level "*) ;;
+            *) refuse "$PACMAN_CONF's [dettivo] repository has SigLevel ${have_sig:-unset}, without $need_level; Dettivo's needs SigLevel = Required DatabaseRequired TrustedOnly. Fix that entry, then run this again." ;;
+        esac
+    done
     configured=1
 fi
 
@@ -148,7 +155,7 @@ else
     say "This adds the signed [dettivo] repository to $PACMAN_CONF:"
     say ""
     say "[dettivo]"
-    say "SigLevel = Required DatabaseRequired"
+    say "SigLevel = Required DatabaseRequired TrustedOnly"
     say "Server = $server"
 fi
 say ""
@@ -205,7 +212,7 @@ step "${prefix}pacman-key --add KEY.gpg" as_root pacman-key --add "$key"
 step "${prefix}pacman-key --lsign-key $FINGERPRINT" as_root pacman-key --lsign-key "$FINGERPRINT"
 if [ "$configured" = 0 ]; then
     say "+ ${prefix}tee -a $PACMAN_CONF"
-    printf '\n[dettivo]\nSigLevel = Required DatabaseRequired\nServer = %s\n' "$server" |
+    printf '\n[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = %s\n' "$server" |
         as_root tee -a "$PACMAN_CONF" >/dev/null || refuse "appending to $PACMAN_CONF failed; the key steps before it ran."
 fi
 if [ "$yes" = 1 ]; then

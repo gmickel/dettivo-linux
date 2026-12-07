@@ -39,7 +39,9 @@ curl -fsSL --max-time 30 -o "$info" "$info_url" 2>/dev/null || {
   exit 2
 }
 command -v jq >/dev/null || { echo "aur-status: jq is not installed (pacman -S jq)" >&2; exit 2; }
-jq -e '.type == "multiinfo" and (.results | type == "array")' "$info" >/dev/null 2>&1 || {
+# A multiinfo answer whose rows are all packages with a name, as many as
+# it counts; anything else is malformed and says nothing about the names.
+jq -e '.type == "multiinfo" and (.results | type == "array") and (.resultcount == (.results | length)) and all(.results[]; type == "object" and (.Name | type == "string"))' "$info" >/dev/null 2>&1 || {
   echo "aur-status: the AUR RPC did not answer with package info: $(jq -r '.error // .type // "unreadable"' "$info" 2>/dev/null || echo unreadable)" >&2
   exit 2
 }

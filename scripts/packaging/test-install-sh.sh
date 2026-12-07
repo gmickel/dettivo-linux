@@ -6,9 +6,9 @@
 # older than 6.8, a distribution whose Qt is older (for good) and one whose
 # packages are not published yet, each with its reason; it reads the
 # repository pacman actually resolves, so an existing [dettivo] entry is
-# kept when it is Dettivo's and refused when it points elsewhere or does
-# not require signatures; and without a terminal or --yes it changes
-# nothing. Every case runs with --dry-run or stops before a command.
+# kept when it is Dettivo's and refused when any server points elsewhere
+# or it does not require trusted signatures on packages and database; and
+# without a terminal or --yes it changes nothing. Every case runs with --dry-run or stops before a command.
 #
 # Usage: scripts/packaging/test-install-sh.sh
 # Skips (exit 0) without gpg or pacman-conf.
@@ -67,10 +67,12 @@ conf() { # conf <name> <repository lines...>: a pacman.conf
 }
 fresh="$(conf fresh)"
 mkdir -p "$work/pacman.d"
-printf '%s\n' "[dettivo]" "SigLevel = Required DatabaseRequired" "Server = file://$work/base/arch/\$arch" >>"$work/pacman.d/dettivo.conf"
+printf '%s\n' "[dettivo]" "SigLevel = Required DatabaseRequired TrustedOnly" "Server = file://$work/base/arch/\$arch" >>"$work/pacman.d/dettivo.conf"
 included="$(conf included "Include = $work/pacman.d/*.conf")"
 elsewhere="$(conf elsewhere "[dettivo]" "Server = https://mirror.example.invalid/arch/\$arch")"
 unsigned="$(conf unsigned "[dettivo]" "SigLevel = Never" "Server = file://$work/base/arch/\$arch")"
+trustall="$(conf trustall "[dettivo]" "SigLevel = PackageRequired DatabaseNever TrustAll" "Server = file://$work/base/arch/\$arch")"
+second="$(conf second "[dettivo]" "SigLevel = Required DatabaseRequired TrustedOnly" "Server = file://$work/base/arch/\$arch" "Server = https://mirror.example.invalid/arch/\$arch")"
 
 run() { # run <os-release> [args...]: output and status
   local release="$1"
@@ -103,7 +105,9 @@ out="$(PACMAN_CONF="$included" run "$arch" --dry-run)" || fail "Dettivo's own en
 printf '%s\n' "$out" | grep -q "already lists the signed \[dettivo\] repository" || fail "an included entry must be found"
 printf '%s\n' "$out" | grep -q "tee -a" && fail "a configured repository must not be added again"
 PACMAN_CONF="$elsewhere" expect 1 "not file://$work/base/arch/\$arch" "$arch" --dry-run
-PACMAN_CONF="$unsigned" expect 1 "does not require signed packages" "$arch" --dry-run
+PACMAN_CONF="$unsigned" expect 1 "without PackageRequired" "$arch" --dry-run
+PACMAN_CONF="$trustall" expect 1 "without PackageTrustedOnly" "$arch" --dry-run
+PACMAN_CONF="$second" expect 1 "https://mirror.example.invalid/arch/x86_64" "$arch" --dry-run
 
 # The key must be Dettivo's, and alone.
 FINGERPRINT=1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB expect 1 "not Dettivo's release key" "$arch" --dry-run

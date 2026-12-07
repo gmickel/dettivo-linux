@@ -20,7 +20,7 @@ The same steps by hand, after checking that `gpg --show-keys KEY.gpg` prints one
 curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
 sudo pacman-key --add KEY.gpg
 sudo pacman-key --lsign-key 1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB
-printf '\n[dettivo]\nSigLevel = Required DatabaseRequired\nServer = https://pkg.dettivo.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+printf '\n[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = https://pkg.dettivo.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
 sudo pacman -Syu dettivo/dettivo-bin
 ```
 

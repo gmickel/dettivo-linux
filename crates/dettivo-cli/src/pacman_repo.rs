@@ -31,7 +31,9 @@ const PACMAN_CONF: &str = "/etc/pacman.conf";
 
 /// The section the repository adds; `$arch` is pacman's.
 pub fn block() -> String {
-    format!("[dettivo]\nSigLevel = Required DatabaseRequired\nServer = {BASE}/arch/$arch\n")
+    format!(
+        "[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = {BASE}/arch/$arch\n"
+    )
 }
 
 /// The `[dettivo]` repository in a pacman configuration.
@@ -60,26 +62,39 @@ pub fn repo(conf: &Path) -> Repo {
     if !query(&["--repo-list"]).lines().any(|l| l == "dettivo") {
         return Repo::Absent;
     }
-    let server = query(&["--repo", "dettivo", "Server"]);
-    let server = server.lines().next().unwrap_or("");
-    if !server.starts_with(&format!("{BASE}/arch/")) {
+    // Every server pacman would try must be Dettivo's x86_64 repository.
+    let ours = format!("{BASE}/arch/x86_64");
+    let servers = query(&["--repo", "dettivo", "Server"]);
+    let others: Vec<&str> = servers.lines().filter(|s| *s != ours).collect();
+    if servers.trim().is_empty() || !others.is_empty() {
         return Repo::Conflicting(format!(
             "[dettivo] points at {}, not {BASE}/arch/$arch",
-            if server.is_empty() {
-                "no server"
+            if others.is_empty() {
+                "no server".to_string()
             } else {
-                server
+                others.join(", ")
             }
         ));
     }
+    // Its own SigLevel, else the global one it inherits, must require
+    // signatures by trusted keys on packages and database.
     let mut level = query(&["--repo", "dettivo", "SigLevel"]);
     if level.trim().is_empty() {
         level = query(&["SigLevel"]);
     }
-    if !level.lines().any(|l| l.trim() == "PackageRequired") {
-        return Repo::Conflicting(
-            "[dettivo] does not require signed packages; it needs SigLevel = Required DatabaseRequired".into(),
-        );
+    let needed = [
+        "PackageRequired",
+        "PackageTrustedOnly",
+        "DatabaseRequired",
+        "DatabaseTrustedOnly",
+    ];
+    if let Some(missing) = needed
+        .iter()
+        .find(|n| !level.lines().any(|l| l.trim() == **n))
+    {
+        return Repo::Conflicting(format!(
+            "[dettivo] has no {missing} in its SigLevel; it needs SigLevel = Required DatabaseRequired TrustedOnly"
+        ));
     }
     Repo::Ours
 }
@@ -283,7 +298,29 @@ mod tests {
         write(&format!(
             "[options]\nArchitecture = x86_64\n\n[dettivo]\nSigLevel = Never\nServer = {BASE}/arch/$arch\n"
         ));
-        assert!(matches!(repo(&conf), Repo::Conflicting(why) if why.contains("signed packages")));
+        assert!(matches!(repo(&conf), Repo::Conflicting(why) if why.contains("PackageRequired")));
+        write(&format!(
+            "[options]\nArchitecture = x86_64\n\n[dettivo]\nSigLevel = PackageRequired DatabaseNever TrustAll\nServer = {BASE}/arch/$arch\n"
+        ));
+        assert!(
+            matches!(repo(&conf), Repo::Conflicting(_)),
+            "TrustAll is not Dettivo's"
+        );
+        write(&format!(
+            "[options]\nArchitecture = x86_64\n\n{}Server = https://elsewhere.invalid/arch/$arch\n",
+            block()
+        ));
+        assert!(
+            matches!(repo(&conf), Repo::Conflicting(why) if why.contains("elsewhere.invalid")),
+            "every server counts"
+        );
+        write(&format!(
+            "[options]\nArchitecture = x86_64\n\n[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = {BASE}/arch/aarch64\n"
+        ));
+        assert!(
+            matches!(repo(&conf), Repo::Conflicting(_)),
+            "another architecture is not ours"
+        );
     }
 
     #[test]
@@ -300,7 +337,7 @@ mod tests {
         assert_eq!(sole_fingerprint("pub:-:255:22:x\n"), None);
         assert_eq!(
             block(),
-            "[dettivo]\nSigLevel = Required DatabaseRequired\nServer = https://pkg.dettivo.dev/arch/$arch\n"
+            "[dettivo]\nSigLevel = Required DatabaseRequired TrustedOnly\nServer = https://pkg.dettivo.dev/arch/$arch\n"
         );
     }
 
