@@ -75,6 +75,7 @@ const STATEFUL: &[&str] = &[
     "llm/engine.status.json",
     "transcripts/rerun.json",
     "transcripts/cancel.json",
+    "transcripts/transcribe.json",
     "transcripts/import.json",
     "transcripts/import.error-conflict-already-in-progress.json",
     "transcripts/export.json",

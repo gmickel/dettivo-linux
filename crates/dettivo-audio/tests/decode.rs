@@ -115,5 +115,134 @@ fn decode_to_wav_writes_sixteen_k_mono_and_honours_the_length_limit() {
         decode::decode_to_wav(&fixture("tone.wav"), "audio/wav", &limit, Some(0)).unwrap_err();
     assert_eq!(err, DecodeError::TooLong { max_seconds: 0 });
     assert!(!limit.exists(), "a refused decode leaves no file");
-    assert_eq!(decode::content_types().count(), 11);
+    assert_eq!(decode::content_types().count(), 17);
+}
+
+fn ffmpeg_available() -> bool {
+    std::process::Command::new("ffmpeg")
+        .arg("-version")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+#[test]
+fn opus_and_video_containers_decode_to_sixteen_k_mono() {
+    if !ffmpeg_available() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let wav = fixture("tone.wav");
+
+    let cases: &[(&str, &str, &[&str])] = &[
+        ("clip.opus", "audio/opus", &["-c:a", "libopus", "-f", "ogg"]),
+        (
+            "clip.webm",
+            "video/webm",
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=64x64:d=1",
+                "-map",
+                "1:v:0",
+                "-map",
+                "0:a:0",
+                "-c:v",
+                "libvpx",
+                "-c:a",
+                "libopus",
+                "-shortest",
+            ],
+        ),
+        (
+            "clip.mp4",
+            "video/mp4",
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=64x64:d=1",
+                "-map",
+                "1:v:0",
+                "-map",
+                "0:a:0",
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "aac",
+                "-shortest",
+            ],
+        ),
+        (
+            "clip.mkv",
+            "video/x-matroska",
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=64x64:d=1",
+                "-map",
+                "1:v:0",
+                "-map",
+                "0:a:0",
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "libopus",
+                "-shortest",
+            ],
+        ),
+        (
+            "clip.mov",
+            "video/quicktime",
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black:s=64x64:d=1",
+                "-map",
+                "1:v:0",
+                "-map",
+                "0:a:0",
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "aac",
+                "-shortest",
+            ],
+        ),
+    ];
+
+    for (filename, content_type, ffmpeg_args) in cases {
+        let src = dir.path().join(filename);
+        let status = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-nostdin", "-y", "-i"])
+            .arg(&wav)
+            .args(*ffmpeg_args)
+            .arg(&src)
+            .status()
+            .expect("run ffmpeg");
+        assert!(status.success(), "ffmpeg failed generating {filename}");
+
+        let out = dir.path().join(format!("{filename}.wav"));
+        let (info, written) = decode::decode_to_wav(&src, content_type, &out, Some(5))
+            .unwrap_or_else(|e| panic!("{filename} ({content_type}): {e}"));
+        assert_eq!(info.content_type, *content_type);
+        assert!(
+            (13_500..=18_500).contains(&written),
+            "{filename}: unexpected sample count {written}"
+        );
+        let reader = hound::WavReader::open(&out).unwrap();
+        assert_eq!(reader.spec().sample_rate, 16_000);
+        assert_eq!(reader.spec().channels, 1);
+    }
+
+    // Length limit enforced on ffmpeg fallback path too.
+    let opus = dir.path().join("clip.opus");
+    let over = dir.path().join("over.wav");
+    let err = decode::decode_to_wav(&opus, "audio/opus", &over, Some(0)).unwrap_err();
+    assert_eq!(err, DecodeError::TooLong { max_seconds: 0 });
+    assert!(!over.exists());
 }

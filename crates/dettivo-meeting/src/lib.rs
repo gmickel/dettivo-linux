@@ -10,7 +10,8 @@
 //! holds the post-meeting speaker pass's track reader and assignment
 //! rule (ADR 0035), `voice_check` its second opinion from each sentence's
 //! voice (ADR 0076); `transcript` reads the transcript so far, live until
-//! the settled row replaces it (ADR 0071).
+//! the settled row replaces it (ADR 0071); `overlap` keeps a dictation
+//! beside the meeting out of its microphone track.
 
 pub mod checkpoint;
 pub mod diarize;
@@ -19,6 +20,7 @@ pub mod journal;
 pub mod levels;
 pub mod live;
 pub mod machine;
+pub mod overlap;
 pub mod recovery;
 mod sentences;
 pub mod source;
@@ -148,6 +150,9 @@ pub struct Policy {
     pub transcribe: dettivo_transcribe::Settings,
     /// The vocabulary prompt, when any.
     pub prompt: Option<String>,
+    /// `[meetings] dictation_overlap = "exclude"`: a dictation beside the
+    /// meeting is silence on its microphone track (`overlap`).
+    pub exclude_dictation: bool,
 }
 
 /// A state change for the publisher, with the bounded live metadata the

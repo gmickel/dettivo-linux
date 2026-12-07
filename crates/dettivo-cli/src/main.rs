@@ -31,6 +31,7 @@ mod rest;
 mod setup;
 mod speech;
 mod speech_lines;
+mod transcribe;
 mod transfer;
 mod vocabulary;
 mod vocabulary_suggest;
@@ -136,6 +137,8 @@ pub enum Command {
         #[command(flatten)]
         args: insert::InsertArgs,
     },
+    /// Transcribe an audio or video file to stdout without polluting History unless `--save` is passed.
+    Transcribe(transcribe::TranscribeArgs),
     /// transcripts.* methods: list, get, latest, search, delete, rerun, export, import.
     History {
         /// Which history verb.
@@ -310,6 +313,7 @@ fn run(cli: &Cli) -> Result<(), exit::Failure> {
         Command::Config { what } => commands::config(cli, &client, what),
         Command::Speech { what } => speech::run(cli, &client, what),
         Command::Dictation { what } => commands::dictation(cli, &client, what),
+        Command::Transcribe(args) => transcribe::run(cli, &client, args),
         Command::History { what } => history::run(cli, &client, what),
         Command::Meetings { what } => meetings::run(cli, &client, what),
         Command::Audio { what } => meetings::audio(cli, &client, what),

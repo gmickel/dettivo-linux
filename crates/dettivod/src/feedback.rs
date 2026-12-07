@@ -1,8 +1,10 @@
 //! What a session does to the rest of the desktop (FR-H5, FR-H6): hands
 //! the take's start and end to the media service (`[audio]
 //! while_dictating`, ADR 0091), and plays the start, stop and error cues.
-//! Both are off by default, read at each transition, and silent during a
-//! meeting. A tap puts media back without a stop cue.
+//! Both are off by default, read at each transition, and silent while a
+//! meeting captures, so neither reaches its system track. A tap puts media
+//! back without a stop cue. It also tells a capturing meeting where the
+//! take's span ends (`meeting_overlap`).
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -10,6 +12,7 @@ use std::sync::{Arc, RwLock};
 use dettivo_audio::playback::{Cue, Player};
 use dettivo_core::config::Loaded;
 use dettivo_core::config::schema::WhileDictating;
+use dettivo_meeting::overlap::DictationLink;
 use dettivo_session::{State, StateChange, TAP};
 
 use crate::media::{self, Media};
@@ -19,6 +22,7 @@ pub struct Feedback {
     config: Arc<RwLock<Loaded>>,
     player: Player,
     media: Media,
+    meeting: DictationLink,
 }
 
 /// True when a cue may play: sounds are on and no meeting runs.
@@ -58,32 +62,44 @@ pub fn effect_of(change: &StateChange) -> Option<Effect> {
 
 impl Feedback {
     /// Cue files go under `cache_dir`; `mock_log` names the QA file that
-    /// records cue names instead of playing them.
-    pub fn new(config: Arc<RwLock<Loaded>>, cache_dir: PathBuf, mock_log: Option<PathBuf>) -> Self {
+    /// records cue names instead of playing them; `meeting` is the
+    /// meeting service's side of a dictation.
+    pub fn new(
+        config: Arc<RwLock<Loaded>>,
+        cache_dir: PathBuf,
+        mock_log: Option<PathBuf>,
+        meeting: DictationLink,
+    ) -> Self {
         Self {
             config,
             player: Player::new(cache_dir, mock_log),
             media: Media::new(Box::new(media::Wpctl), Box::new(media::Mpris)),
+            meeting,
         }
     }
 
-    /// Whether a meeting is being captured. No meeting subsystem exists
-    /// yet (S-23 brings it and its flag), so nothing is ever in a meeting.
+    /// Whether a meeting's streams are recording.
     fn meeting_active(&self) -> bool {
-        false
+        self.meeting.capturing()
     }
 
+    /// The media action and whether sounds are on; a capturing meeting
+    /// leaves media alone, since muting or ducking the output would reach
+    /// its system track.
     fn settings(&self) -> (WhileDictating, bool) {
         let loaded = self.config.read().unwrap_or_else(|p| p.into_inner());
         let c = &loaded.config;
-        (
-            media::effective(c.audio.while_dictating, c.hotkeys.pause_media),
-            c.hotkeys.sounds,
-        )
+        let media = if self.meeting_active() {
+            WhileDictating::Nothing
+        } else {
+            media::effective(c.audio.while_dictating, c.hotkeys.pause_media)
+        };
+        (media, c.hotkeys.sounds)
     }
 
     /// Applies a session transition.
     pub fn on_state(&self, change: &StateChange) {
+        crate::meeting_overlap::on_state(&self.meeting, change);
         let Some(effect) = effect_of(change) else {
             return;
         };

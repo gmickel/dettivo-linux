@@ -41,7 +41,7 @@ pub fn health(daemon: &Daemon) -> Result<Value, JsonRpcError> {
         } else {
             RecordingState::Idle
         },
-        active_jobs: u32::from(active || meeting).saturating_add(jobs),
+        active_jobs: (u32::from(active) + u32::from(meeting)).saturating_add(jobs),
         uptime_seconds: daemon.uptime_seconds(),
     })
 }

@@ -16,6 +16,7 @@ use std::time::Instant;
 use dettivo_speech::SttEngine;
 use dettivo_storage::meetings::{MeetingArtifacts, MeetingRow, MeetingStatus};
 
+use crate::overlap::{DictationLink, Spans};
 use crate::source::Sources;
 use crate::transcript::LiveTails;
 use crate::worker::Worker;
@@ -48,6 +49,8 @@ pub struct Snapshot {
     pub live_last_end_ms: u64,
     /// The failure reason when `Failed`.
     pub error: Option<String>,
+    /// The provider of the engine the meeting transcribes with.
+    pub provider: String,
 }
 
 impl Snapshot {
@@ -81,6 +84,8 @@ pub(crate) struct Active {
     pub(crate) stop: Arc<AtomicBool>,
     pub(crate) cancel: Arc<AtomicBool>,
     pub(crate) worker: Option<std::thread::JoinHandle<()>>,
+    /// The dictation spans, while the policy excludes dictation.
+    pub(crate) spans: Option<Spans>,
 }
 
 /// The shared slot the worker updates.
@@ -220,14 +225,17 @@ impl Session {
             live_segment_count: 0,
             live_last_end_ms: 0,
             error: None,
+            provider: engine.provider().to_string(),
         };
         let stop = Arc::new(AtomicBool::new(false));
         let cancel = Arc::new(AtomicBool::new(false));
+        let spans = policy.exclude_dictation.then(Spans::default);
         *guard = Some(Active {
             snapshot: snapshot.clone(),
             stop: stop.clone(),
             cancel: cancel.clone(),
             worker: None,
+            spans: spans.clone(),
         });
         // The tail is readable from the first instant the meeting is.
         if policy.live {
@@ -253,6 +261,7 @@ impl Session {
             finalizing: self.finalizing.clone(),
             live: None,
             tails: self.tails.clone(),
+            spans,
         };
         let shared = self.active.clone();
         let running = Running::new(&self.running);
@@ -321,6 +330,14 @@ impl Session {
             state: State::Cancelled,
             ..snapshot
         })
+    }
+
+    /// The meeting's side of a dictation beside it, whichever meeting is
+    /// active when the dictation asks.
+    pub fn dictation_link(&self) -> DictationLink {
+        DictationLink {
+            active: self.active.clone(),
+        }
     }
 
     /// The active meeting, if any.

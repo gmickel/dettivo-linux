@@ -138,6 +138,7 @@ The `dettivo` command keeps the macOS tree and adds the verbs below; `dettivo do
 | `dettivo history delete` | `transcripts.delete` | `history.methods`. |
 | `dettivo history rerun` | `transcripts.rerun` | `history.methods`. |
 | `dettivo history cancel` | `transcripts.cancel` | ADR 0022: a job stopped between two chunks. |
+| `dettivo transcribe` | `transcripts.transcribe` | Stdout-first audio and video file transcription (`txt`, `srt`, `vtt`, `json`); leaves History untouched unless `--save` is passed. |
 | `dettivo meetings segments` | `meetings.segments`, with `meeting.segment` events under `--follow` | ADR 0071: the transcript so far as lines on the meeting clock; `--since` reads what is new after a cursor, `--json` prints the answer with the cursor, `--follow` prints the backlog before it streams. |
 | `dettivo meetings notes` | `meetings.notes.get`, `meetings.notes.set` | ADR 0036. |
 | `dettivo meetings analyze` | `meetings.analyze` | ADR 0036. |
@@ -235,6 +236,7 @@ Every contract item, one row each. `just lint-deltas` reads the copied contract,
 | `transcripts.rerun` | method | implemented | Linux addition; `history.methods`. A meeting re-run is `NOT_IMPLEMENTED`. |
 | `transcripts.stats` | method | implemented | Linux addition; `history.methods`. |
 | `transcripts.cancel` | method | implemented | Linux addition; `history.methods`. |
+| `transcripts.transcribe` | method | implemented | Linux addition: transcribes a committed audio or video upload (`txt`, `srt`, `vtt`, `json`, `raw` / `polish` / `enhanced`) without writing to History unless `save = true`. |
 | `insert.perform` | method | implemented | `bundle_id` carries the app id or window class; the result carries the `backend` block; `source_ref` reads the history store. |
 | `polish.rules.list` | method | implemented | |
 | `polish.rules.create` | method | implemented | |
@@ -257,7 +259,7 @@ Every contract item, one row each. `just lint-deltas` reads the copied contract,
 | `automation.macros.audit.list` | method | deferred | `automation.dictation_macro_audit = false`. |
 | `events.subscribe` | method | implemented | Accepts the five Linux topics as well. |
 | `events.unsubscribe` | method | implemented | |
-| `transfer.begin` | method | implemented | Upload content types: the macOS list plus `audio/flac`, `audio/ogg` and `application/zip`. |
+| `transfer.begin` | method | implemented | Upload content types: the macOS list plus `audio/flac`, `audio/ogg`, `audio/opus`, `audio/webm`, `video/mp4`, `video/quicktime`, `video/x-matroska`, `video/webm`, and `application/zip`. |
 | `transfer.chunk` | method | implemented | Chunks arrive in order from 1; one more than `max_inflight` ahead is `RATE_LIMITED_LOCAL`. |
 | `transfer.pull` | method | implemented | Chunks from 1; `eof` on the last. |
 | `transfer.commit` | method | implemented | An upload's chunk count and SHA-256 are checked. |

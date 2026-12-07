@@ -28,6 +28,7 @@ pub mod polish;
 pub mod speech;
 pub mod speech_vocabulary;
 pub mod system;
+pub mod transcribe;
 pub mod transcripts;
 pub mod transfer;
 
@@ -236,6 +237,7 @@ pub fn resolve(method: &str) -> Option<Handler> {
             transcripts::stats(daemon)
         },
         "transcripts.cancel" => |daemon, _ctx, value| transcripts::cancel(daemon, value),
+        "transcripts.transcribe" => |daemon, _ctx, value| transcribe::transcribe(daemon, value),
         "transfer.begin" => |daemon, _ctx, value| transfer::begin(daemon, value),
         "transfer.chunk" => |daemon, _ctx, value| transfer::chunk(daemon, value),
         "transfer.pull" => |daemon, _ctx, value| transfer::pull(daemon, value),

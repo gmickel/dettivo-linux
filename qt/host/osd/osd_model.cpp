@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace dettivo {
 
@@ -51,10 +52,12 @@ OsdModel::OsdModel(DaemonLink *link, const OsdSettings &settings, QObject *paren
             if (connected) {
                 m_link->subscribe(topics());
                 refreshFromStatus();
-            } else if (m_state == QStringLiteral("listening") || m_state == QStringLiteral("transcribing")) {
+            } else {
                 // A daemon that went away mid-session cannot finish it; the
                 // pill hides rather than showing a stale state.
-                hide();
+                m_meetingRecording = false;
+                if (m_state == QStringLiteral("listening") || m_state == QStringLiteral("transcribing"))
+                    hide();
             }
         });
     }
@@ -141,7 +144,28 @@ void OsdModel::hide()
 
 void OsdModel::pillHidden()
 {
-    hide();
+    endDictationPill();
+}
+
+void OsdModel::endDictationPill()
+{
+    if (m_meetingRecording)
+        showMeeting();
+    else if (m_pendingMeetingFailed) {
+        const QString reason = std::exchange(m_pendingMeetingFailureReason, {});
+        m_pendingMeetingFailed = false;
+        show(QStringLiteral("error"),
+             Texts{tr("Meeting failed"), {}, {}, {}, {}, {}, reason.isEmpty() ? tr("the capture ended") : reason, tr("run dettivo doctor")});
+    } else
+        hide();
+}
+
+void OsdModel::showMeeting()
+{
+    m_meeting = true;
+    m_level = 0.0;
+    emit levelChanged();
+    show(QStringLiteral("listening"), Texts{{}, meetingClock(m_meetingBaseMs + m_meetingSince.elapsed()), {}, {}, {}, {}, {}, {}});
 }
 
 QString OsdModel::meetingClock(qint64 ms)
@@ -198,31 +222,38 @@ void OsdModel::applyEngineState(const QJsonObject &payload)
         m_engineLabel = engineLabel(str(payload, "binary"), str(payload, "model"));
 }
 
-// A meeting shows as Listening with its elapsed time for as long as it
-// records; the stop, the finalisation and the settled states take the
-// pill away, and a failed meeting names the reason.
 void OsdModel::applyMeetingState(const QJsonObject &payload)
 {
     const QString state = str(payload, "state");
-    if (state == QStringLiteral("recording")) {
-        m_meeting = true;
+    const QString id = str(payload, "meeting_id");
+    if (state != QStringLiteral("recording") && m_meetingRecording && !id.isEmpty() && id != m_meetingId)
+        return;
+    const bool dictating = m_meetingRecording && !m_meeting && m_state != QStringLiteral("hidden");
+    m_meetingRecording = state == QStringLiteral("recording");
+    m_meetingId = id;
+    if (m_meetingRecording) {
+        m_pendingMeetingFailed = false;
+        m_pendingMeetingFailureReason.clear();
         m_meetingBaseMs = qint64(payload.value(QStringLiteral("duration_ms")).toDouble(0.0));
         m_meetingSince.start();
-        m_level = 0.0;
-        emit levelChanged();
-        show(QStringLiteral("listening"), Texts{{}, meetingClock(m_meetingBaseMs), {}, {}, {}, {}, {}, {}});
+        if (!dictating)
+            showMeeting();
         return;
     }
-    if (!m_meeting)
-        return;
     if (state == QStringLiteral("failed")) {
         const QString reason = str(payload, "reason");
+        if (!m_meeting && m_state != QStringLiteral("hidden")) {
+            m_pendingMeetingFailed = true;
+            m_pendingMeetingFailureReason = reason;
+            return;
+        }
         m_meeting = false;
         show(QStringLiteral("error"),
              Texts{tr("Meeting failed"), {}, {}, {}, {}, {}, reason.isEmpty() ? tr("the capture ended") : reason, tr("run dettivo doctor")});
         return;
     }
-    hide();
+    if (m_meeting)
+        hide();
 }
 
 void OsdModel::applyDictationState(const QJsonObject &payload)
@@ -231,11 +262,8 @@ void OsdModel::applyDictationState(const QJsonObject &payload)
     const QString previous = str(payload, "previous_state");
     if (state == QStringLiteral("recording") && previous == QStringLiteral("recording")
         && str(payload, "reason") == QStringLiteral("locked")) {
-        // The same take, locked by a double tap: the release no longer ends it.
         show(QStringLiteral("listening"), Texts{{}, tr("locked · press to finish"), {}, {}, {}, {}, {}, {}});
     } else if (state == QStringLiteral("recording")) {
-        // A new take: a completion of the previous one still waiting out
-        // its beat belongs to that take and is dropped when it fires.
         ++m_take;
         m_meeting = false;
         m_level = 0.0;
@@ -244,12 +272,11 @@ void OsdModel::applyDictationState(const QJsonObject &payload)
     } else if (state == QStringLiteral("transcribing")) {
         show(QStringLiteral("transcribing"), Texts{{}, {}, m_engineLabel, QStringLiteral("0.0 s"), {}, {}, {}, {}});
     } else if (state == QStringLiteral("inserting")) {
-        // Still the engine's moment for the person watching.
     } else if (state == QStringLiteral("idle")) {
         if (previous == QStringLiteral("inserting"))
             completeAfterDwell(payload);
         else if (previous != QStringLiteral("failed") && previous != QStringLiteral("cancelled"))
-            hide();
+            endDictationPill();
     } else if (state == QStringLiteral("failed")) {
         applyFailure(str(payload, "reason"));
     } else if (state == QStringLiteral("cancelled")) {
@@ -258,14 +285,11 @@ void OsdModel::applyDictationState(const QJsonObject &payload)
             show(QStringLiteral("error"),
                  Texts{tr("Nothing heard"), {}, {}, {}, {}, {}, tr("the take was silent"), tr("try again")});
         else
-            hide();
+            endDictationPill();
     }
 }
 
-// A completion that lands inside the Transcribing beat waits for the beat
-// to end; a newer take, a failure, a cancel or a hide in the meantime
-// wins and the completion is dropped: the state name alone is not enough,
-// since the next take can be transcribing by the time the beat ends.
+// Holds completion until the Transcribing beat ends; a newer take or exit supersedes it.
 void OsdModel::completeAfterDwell(const QJsonObject &payload)
 {
     if (m_state != QStringLiteral("transcribing")) {
@@ -320,6 +344,7 @@ void OsdModel::applyCompletion(const QJsonObject &payload)
 void OsdModel::applyFailure(const QString &reason)
 {
     ++m_take;
+    m_meeting = false; // the error owns the pill until it hides
     Texts t;
     if (reason.startsWith(QStringLiteral("device lost"))) {
         t.title = tr("No microphone");
@@ -330,6 +355,10 @@ void OsdModel::applyFailure(const QString &reason)
         t.title = tr("Engine failed");
         t.reason = reason;
         t.action = tr("run dettivo doctor");
+    } else if (reason.startsWith(QStringLiteral("the meeting"))) {
+        t.title = tr("Meeting recording");
+        t.reason = reason;
+        t.action = tr("dictate with another model");
     } else if (reason.startsWith(QStringLiteral("capture"))) {
         t.title = tr("No microphone");
         t.reason = reason;

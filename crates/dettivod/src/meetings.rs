@@ -17,6 +17,7 @@ use dettivo_audio::Target;
 use dettivo_audio::mock::MockCapture;
 use dettivo_audio::service::AudioService;
 use dettivo_core::config::Loaded;
+use dettivo_core::config::schema::DictationOverlap;
 use dettivo_core::paths::Paths;
 use dettivo_core::state::State as StateFile;
 use dettivo_meeting::machine::{Finalizing, Session, Snapshot};
@@ -289,6 +290,7 @@ impl Meetings {
             prompt: dettivo_speech::vocabulary_prompt(
                 &dettivo_core::config::vocabulary_schema::terms(&d.vocabulary),
             ),
+            exclude_dictation: m.dictation_overlap == DictationOverlap::Exclude,
         }
     }
 
@@ -328,6 +330,11 @@ impl Meetings {
     /// Cancels the meeting and waits for its worker.
     pub fn cancel(&self) -> Result<Snapshot, MeetingError> {
         self.session.cancel()
+    }
+
+    /// The meeting's side of a dictation beside it.
+    pub fn dictation_link(&self) -> dettivo_meeting::overlap::DictationLink {
+        self.session.dictation_link()
     }
 
     /// The active meeting.

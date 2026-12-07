@@ -48,6 +48,7 @@ dettivo  Talk to the Dettivo daemon
 ├─ insert --mode --text --kind --id --expected-target-bundle-id --expected-target-pid  Insert text into the focused window (insert.perform); `undo` and `target` are Linux additions
 │  ├─ undo*  Take the last insertion back (insert.undo, within the undo window)
 │  └─ target*  Show the focused window and every backend's availability (insert.target)
+├─ transcribe* <file> --format --language --provider --model --mode --save  Transcribe an audio or video file to stdout without polluting History unless `--save` is passed
 ├─ history  transcripts.* methods: list, get, latest, search, delete, rerun, export, import
 │  ├─ list --limit --app --since  transcripts.list: the newest items first
 │  ├─ get <id> --words  transcripts.get: the final text of one item, or its segments and words
