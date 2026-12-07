@@ -184,20 +184,21 @@ fn headers(out: &Path) -> PathBuf {
     if verified(&headers) {
         return headers;
     }
-    // A verified copy under its upstream name in SHERPA_ONNX_ARCHIVE_DIR is
-    // read in place; that directory is never written, so a read-only one
-    // or one two builds share stays as it is. Otherwise the zip lands in
-    // this build's own directory, and DETTIVO_SOURCE_CACHE shares it.
+    // The zip is verified and unpacked as this build's own copy, so nothing
+    // can swap it between the two. A copy under its upstream name in
+    // SHERPA_ONNX_ARCHIVE_DIR seeds it; that directory is only read, so a
+    // read-only one or one two builds share stays as it is, and a file
+    // there that cannot be read or does not hash right is a miss.
+    // DETTIVO_SOURCE_CACHE or the download fills the miss.
     let name = ORT_ARCHIVE_URL.rsplit('/').next().expect("archive name");
-    let supplied = env::var_os("SHERPA_ONNX_ARCHIVE_DIR")
-        .map(|dir| PathBuf::from(dir).join(name))
-        .filter(|p| p.is_file() && super::sha256_of(p) == ORT_ARCHIVE_SHA256);
-    let archive = supplied.unwrap_or_else(|| {
-        let archive = out.join("archives").join(name);
-        fs::create_dir_all(out.join("archives")).expect("source archive directory");
-        super::fetch(ORT_ARCHIVE_URL, &archive, ORT_ARCHIVE_SHA256);
-        archive
-    });
+    let archive = out.join("archives").join(name);
+    fs::create_dir_all(out.join("archives")).expect("source archive directory");
+    if let Some(dir) = env::var_os("SHERPA_ONNX_ARCHIVE_DIR") {
+        if fs::copy(PathBuf::from(dir).join(name), &archive).is_err() {
+            let _ = fs::remove_file(&archive);
+        }
+    }
+    super::fetch(ORT_ARCHIVE_URL, &archive, ORT_ARCHIVE_SHA256);
     let unpacked = out.join("ort-unpacked");
     let _ = fs::remove_dir_all(&unpacked);
     fs::create_dir_all(&unpacked).expect("ONNX Runtime unpack directory");

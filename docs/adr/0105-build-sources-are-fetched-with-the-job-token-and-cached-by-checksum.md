@@ -23,4 +23,4 @@ The per-binding `*_ARCHIVE_DIR` variables already let a build read archives from
 
 - When the curl request follows GitHub's redirect to codeload.github.com or release-assets.githubusercontent.com, it drops the header, as curl does for every cross-host redirect, so that last request stays anonymous. The cache is what keeps a cold build off the network.
 - The first run of a job after a pin change, or after the cache is evicted, still downloads.
-- Each job's cache holds about 66 MB, the size of the twelve files, in the workspace beside the model caches.
+- Each job's cache holds about 66 MB, the size of the twelve files, in the workspace beside the model caches. ADR 0112 replaces the five headers with one zip: eight files, about 75 MB.

@@ -4,7 +4,7 @@ Status: Accepted 2026-12-07, amends 0105
 
 ## What this gives you
 
-The diarization engine builds from a clean checkout again, and the diarization models download and verify again, with every byte checked against the same SHA-256 pins as before. Neither now depends on a URL whose content can change.
+The diarization engine builds from a clean checkout again, and the diarization models download and verify again, with every byte checked against the same SHA-256 pins as before. The headers come from a checksum-pinned archive, so a replaced upload fails the build loudly instead of changing it, and the embeddings from a revision-pinned URL, whose content cannot change.
 
 ## Situation
 
@@ -19,7 +19,7 @@ For the embeddings, re-pinning to the new bytes would leave the build exposed to
 
 ## Decision
 
-- **Headers from the pinned zip.** `source_build.rs` fetches the 9 MB `onnxruntime-libs` zip under its own SHA-256 (`3b49aa3c...`), unpacks only the five headers with bsdtar, and checks each against its existing pin before the build uses it. The header pins are unchanged. The zip lands in `DETTIVO_SOURCE_CACHE` by its checksum like every other source. A verified copy under its upstream name in `SHERPA_ONNX_ARCHIVE_DIR` is read in place; the build never writes that directory for it, so a read-only directory or one that CPU and CUDA builds share works. Otherwise the zip downloads into the build's own directory. `scripts/check-toolchain.sh` names bsdtar (libarchive, which pacman itself depends on).
+- **Headers from the pinned zip.** `source_build.rs` fetches the 9 MB `onnxruntime-libs` zip under its own SHA-256 (`3b49aa3c...`), unpacks only the five headers with bsdtar, and checks each against its existing pin before the build uses it. The header pins are unchanged. The zip lands in `DETTIVO_SOURCE_CACHE` by its checksum like every other source. The build verifies and unpacks its own copy of the zip in its own directory. A copy under its upstream name in `SHERPA_ONNX_ARCHIVE_DIR` seeds it, and that directory is only read, so a read-only directory or one that CPU and CUDA builds share works; an unreadable or wrong file there counts as a miss, which the cache or the download fills. `scripts/check-toolchain.sh` names bsdtar (libarchive, which pacman itself depends on).
 - **Embeddings from the fixed revision.** The catalogue and `scripts/models/fetch-diarization-model.sh` download both embeddings from `https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301.../<file>`. The size and SHA-256 pins are unchanged, so an installed model stays verified and nothing is fetched again.
 - **No pin is relaxed.** A file that does not hash to its pin still fails the build or the download, as before.
 
