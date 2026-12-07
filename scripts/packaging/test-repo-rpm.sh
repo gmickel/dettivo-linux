@@ -80,8 +80,12 @@ dir="$("$scripts/repo-rpm.sh" "$r1" fedora "$work/tree-1")"
 [ "$dir" = "$work/tree-1/rpm/fedora/x86_64" ] || fail "unexpected repo-rpm output: $dir"
 "$scripts/repo-rpm.sh" "$r2" fedora "$work/tree-2" >/dev/null
 
-# Verify rpmsign modified the RPM in place (different sha256 from unsigned stub).
-! cmp -s "$r1" "$dir/$(basename "$r1")" || fail "rpmsign must embed a signature changing the RPM bytes"
+# Verify rpmsign modified the RPM in place (different sha256 from unsigned stub)
+# and placed it under a content-addressed packages/<sha12>/ directory.
+signed_rpm="$(find "$dir/packages" -mindepth 2 -maxdepth 2 -name "$(basename "$r1")" -printf '%p\n')"
+[ -f "$signed_rpm" ] || fail "signed RPM not found under packages/<sha12>/"
+! cmp -s "$r1" "$signed_rpm" || fail "rpmsign must embed a signature changing the RPM bytes"
+rpm_rel="${signed_rpm#"$dir"/}"
 signer="$(gpg --status-fd 1 --verify "$dir/repodata/repomd.xml.asc" "$dir/repodata/repomd.xml" 2>/dev/null | awk '$2 == "VALIDSIG" { print $3; exit }')"
 [ "$signer" = "$(subkey good)" ] || fail "repomd.xml.asc not signed by chosen subkey"
 
@@ -107,9 +111,9 @@ good_base="$(publish base-good good)"
 plan="$(upload "$good_base" "$work/tree-1" --dry-run)" || fail "dry run on valid RPM tree failed"
 first_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | head -n 1)"
 last_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | tail -n 1)"
-[ "$first_upload" = "rpm/fedora/x86_64/dettivo-0.0.1-1.fedora.x86_64.rpm" ] || fail "RPM must upload first: $first_upload"
+[ "$first_upload" = "rpm/fedora/x86_64/$rpm_rel" ] || fail "RPM must upload first: $first_upload"
 [ "$last_upload" = "rpm/fedora/x86_64/repodata/repomd.xml" ] || fail "repomd.xml must upload last: $last_upload"
-printf '%s\n' "$plan" | grep -q 'dettivo-0.0.1-1.fedora.x86_64.rpm (public, max-age=31536000, immutable)' || fail "RPM must be immutable"
+printf '%s\n' "$plan" | grep -q "$rpm_rel (public, max-age=31536000, immutable)" || fail "RPM must be immutable"
 printf '%s\n' "$plan" | grep -q 'repodata/repomd.xml (no-cache)' || fail "repomd.xml must be no-cache"
 
 upload "$(publish base-other other)" "$work/tree-1" --dry-run >/dev/null 2>&1 &&
@@ -123,12 +127,16 @@ touch "$work/tree-extra/rpm/fedora/x86_64/stray"
 upload "$good_base" "$work/tree-extra" --dry-run >/dev/null 2>&1 &&
   fail "extra file must be refused"
 
-# Downgrade guard against a live 0.0.2 base.
+# Downgrade guard against a live 0.0.2 base, plus tampered live repomd refusal.
 cp -a "$work/tree-2/rpm" "$work/base-good/"
 upload "$good_base" "$work/tree-1" --dry-run >/dev/null 2>&1 &&
   fail "downgrade without DETTIVO_ALLOW_DOWNGRADE=1 must fail"
 DETTIVO_ALLOW_DOWNGRADE=1 upload "$good_base" "$work/tree-1" --dry-run >/dev/null ||
   fail "downgrade with DETTIVO_ALLOW_DOWNGRADE=1 must pass"
+cp -a "$work/base-good" "$work/base-tampered"
+printf '<!-- tampered -->\n' >>"$work/base-tampered/rpm/fedora/x86_64/repodata/repomd.xml"
+upload "file://$work/base-tampered" "$work/tree-2" --dry-run >/dev/null 2>&1 &&
+  fail "tampered live repomd.xml must be refused"
 
 # Mid-upload rollback test with a stand-in aws binary that fails on repomd.xml.
 mkdir -p "$work/fakebin" "$work/bucket"

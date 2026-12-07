@@ -119,12 +119,16 @@ touch "$work/tree-extra/deb/debian-13/stray"
 upload "$good_base" "$work/tree-extra" --dry-run >/dev/null 2>&1 &&
   fail "extra file must be refused"
 
-# Downgrade guard against a live 0.0.2 base.
+# Downgrade guard against a live 0.0.2 base, plus tampered live Packages refusal.
 cp -a "$work/tree-2/deb" "$work/base-good/"
 upload "$good_base" "$work/tree-1" --dry-run >/dev/null 2>&1 &&
   fail "downgrade without DETTIVO_ALLOW_DOWNGRADE=1 must fail"
 DETTIVO_ALLOW_DOWNGRADE=1 upload "$good_base" "$work/tree-1" --dry-run >/dev/null ||
   fail "downgrade with DETTIVO_ALLOW_DOWNGRADE=1 must pass"
+cp -a "$work/base-good" "$work/base-tampered"
+printf 'X-Tampered: yes\n' >>"$work/base-tampered/deb/debian-13/dists/trixie/main/binary-amd64/Packages"
+upload "file://$work/base-tampered" "$work/tree-2" --dry-run >/dev/null 2>&1 &&
+  fail "tampered live Packages must be refused"
 
 # Mid-upload rollback test with a stand-in aws binary that fails on InRelease.
 mkdir -p "$work/fakebin" "$work/bucket"

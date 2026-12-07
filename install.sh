@@ -17,8 +17,8 @@
 #
 # For tests and mirrors: DETTIVO_PKG_BASE, DETTIVO_INSTALL_KEY_FINGERPRINT,
 # DETTIVO_OS_RELEASE, DETTIVO_PACMAN_CONF, DETTIVO_APT_SOURCES,
-# DETTIVO_APT_KEYRING, DETTIVO_DNF_REPO, DETTIVO_ZYPP_REPO, DETTIVO_ARCH
-# and DETTIVO_QT_VERSION override what the script reads.
+# DETTIVO_APT_KEYRING, DETTIVO_DNF_REPO, DETTIVO_ZYPP_REPO, DETTIVO_RPM_KEY,
+# DETTIVO_ARCH and DETTIVO_QT_VERSION override what the script reads.
 set -eu
 
 BASE="${DETTIVO_PKG_BASE:-https://pkg.dettivo.dev}"
@@ -29,6 +29,7 @@ APT_SOURCES="${DETTIVO_APT_SOURCES:-/etc/apt/sources.list.d/dettivo.sources}"
 APT_KEYRING="${DETTIVO_APT_KEYRING:-/usr/share/keyrings/dettivo-archive-keyring.gpg}"
 DNF_REPO="${DETTIVO_DNF_REPO:-/etc/yum.repos.d/dettivo.repo}"
 ZYPP_REPO="${DETTIVO_ZYPP_REPO:-/etc/zypp/repos.d/dettivo.repo}"
+RPM_KEY="${DETTIVO_RPM_KEY:-/etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo}"
 ARCH="${DETTIVO_ARCH:-$(uname -m)}"
 DOCS="https://github.com/gmickel/dettivo-linux/blob/main/docs/install.md"
 
@@ -58,23 +59,11 @@ at_least() {
     awk -v have="$1" -v want="$2" 'BEGIN { split(have, h, "."); split(want, w, "."); exit !((h[1] + 0 > w[1] + 0) || (h[1] + 0 == w[1] + 0 && h[2] + 0 >= w[2] + 0)) }'
 }
 
-# Check an existing INI-style RPM repo file (DNF or zypper) for exact baseurl,
-# gpgcheck=1, repo_gpgcheck=1, and gpgkey=$BASE/KEY.gpg.
-check_rpm_repo() {
-    repo_file="$1"
-    want_url="$2"
-    want_url_arch="$3"
-    got_url="$(sed -n 's/^[[:space:]]*baseurl[[:space:]]*=[[:space:]]*//p' "$repo_file" | tr -d '[:space:]')"
-    if [ "$got_url" != "$want_url" ] && [ "$got_url" != "$want_url_arch" ]; then
-        refuse "$repo_file points to ${got_url:-nothing}, not $want_url. Remove or fix that file, then run this again."
-    fi
-    grep -Eq '^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*1[[:space:]]*$' "$repo_file" ||
-        refuse "$repo_file does not set gpgcheck=1. Fix that file, then run this again."
-    grep -Eq '^[[:space:]]*repo_gpgcheck[[:space:]]*=[[:space:]]*1[[:space:]]*$' "$repo_file" ||
-        refuse "$repo_file does not set repo_gpgcheck=1. Fix that file, then run this again."
-    got_key="$(sed -n 's/^[[:space:]]*gpgkey[[:space:]]*=[[:space:]]*//p' "$repo_file" | tr -d '[:space:]')"
-    [ "$got_key" = "$BASE/KEY.gpg" ] ||
-        refuse "$repo_file sets gpgkey=${got_key:-unset}, not $BASE/KEY.gpg. Fix that file, then run this again."
+# Strip comment and blank lines and trim outer whitespace so existing repo
+# files must match Dettivo's exact signed stanza (rejecting extras such as
+# Trusted: yes or pkg_gpgcheck=0).
+canonical_lines() {
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' -e '/^#/d' "$1"
 }
 
 [ "$ARCH" = x86_64 ] || refuse "Dettivo's packages are built for x86_64; $ARCH is not supported yet."
@@ -236,16 +225,19 @@ case "$family" in
         ;;
     deb)
         deb_uri="$BASE/deb/$deb_distro"
+        cat >"$work/expected.sources" <<EOF
+Types: deb
+URIs: $deb_uri
+Suites: $deb_suite
+Components: main
+Architectures: amd64
+Signed-By: $APT_KEYRING
+EOF
         if [ -r "$APT_SOURCES" ]; then
-            got_uri="$(sed -n 's/^URIs:[[:space:]]*//p' "$APT_SOURCES" | tr -d '[:space:]')"
-            got_suite="$(sed -n 's/^Suites:[[:space:]]*//p' "$APT_SOURCES" | tr -d '[:space:]')"
-            got_signed="$(sed -n 's/^Signed-By:[[:space:]]*//p' "$APT_SOURCES" | tr -d '[:space:]')"
-            [ "$got_uri" = "$deb_uri" ] ||
-                refuse "$APT_SOURCES points to ${got_uri:-nothing}, not $deb_uri. Remove or fix that file, then run this again."
-            [ "$got_suite" = "$deb_suite" ] ||
-                refuse "$APT_SOURCES uses suite ${got_suite:-unset}, not $deb_suite. Remove or fix that file, then run this again."
-            [ "$got_signed" = "$APT_KEYRING" ] ||
-                refuse "$APT_SOURCES sets Signed-By to ${got_signed:-unset}, not $APT_KEYRING. Remove or fix that file, then run this again."
+            canonical_lines "$APT_SOURCES" >"$work/actual.sources"
+            canonical_lines "$work/expected.sources" >"$work/want.sources"
+            cmp -s "$work/actual.sources" "$work/want.sources" ||
+                refuse "$APT_SOURCES does not match Dettivo's signed APT configuration for $deb_uri ($deb_suite). Remove or fix that file, then run this again."
             configured=1
         fi
         apt_yes=""
@@ -256,12 +248,7 @@ case "$family" in
         else
             say "This writes the signed Dettivo repository to $APT_SOURCES:"
             say ""
-            say "Types: deb"
-            say "URIs: $deb_uri"
-            say "Suites: $deb_suite"
-            say "Components: main"
-            say "Architectures: amd64"
-            say "Signed-By: $APT_KEYRING"
+            cat "$work/expected.sources" >&2
         fi
         say ""
         say "These commands run as root:"
@@ -273,8 +260,22 @@ case "$family" in
         ;;
     dnf)
         rpm_url="$BASE/rpm/$rpm_distro/\$basearch"
+        # Pin gpgkey to the local root-owned copy of the checked key so DNF5
+        # never fetches a second, unchecked key from the network during dnf -y.
+        cat >"$work/expected.repo" <<EOF
+[dettivo]
+name=Dettivo for Linux
+baseurl=$rpm_url
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file://$RPM_KEY
+EOF
         if [ -r "$DNF_REPO" ]; then
-            check_rpm_repo "$DNF_REPO" "$rpm_url" "$BASE/rpm/$rpm_distro/$ARCH"
+            canonical_lines "$DNF_REPO" >"$work/actual.repo"
+            canonical_lines "$work/expected.repo" >"$work/want.repo"
+            cmp -s "$work/actual.repo" "$work/want.repo" ||
+                refuse "$DNF_REPO does not match Dettivo's signed DNF configuration for $rpm_url (with gpgcheck=1, repo_gpgcheck=1 and gpgkey=file://$RPM_KEY). Remove or fix that file, then run this again."
             configured=1
         fi
         dnf_yes=""
@@ -285,25 +286,33 @@ case "$family" in
         else
             say "This writes the signed [dettivo] repository to $DNF_REPO:"
             say ""
-            say "[dettivo]"
-            say "name=Dettivo for Linux"
-            say "baseurl=$rpm_url"
-            say "enabled=1"
-            say "gpgcheck=1"
-            say "repo_gpgcheck=1"
-            say "gpgkey=$BASE/KEY.gpg"
+            cat "$work/expected.repo" >&2
         fi
         say ""
         say "These commands run as root:"
-        say "  ${prefix}rpm --import KEY.gpg              # the key checked above"
+        say "  ${prefix}install -Dm644 KEY.gpg $RPM_KEY"
+        say "  ${prefix}rpm --import $RPM_KEY"
         [ "$configured" = 0 ] && say "  ${prefix}install -Dm644 dettivo.repo $DNF_REPO"
         say "  ${prefix}dnf${dnf_yes} --refresh install dettivo"
         say ""
         ;;
     zypper)
         rpm_url="$BASE/rpm/$rpm_distro/\$basearch"
+        cat >"$work/expected.repo" <<EOF
+[dettivo]
+name=Dettivo for Linux
+baseurl=$rpm_url
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file://$RPM_KEY
+EOF
         if [ -r "$ZYPP_REPO" ]; then
-            check_rpm_repo "$ZYPP_REPO" "$rpm_url" "$BASE/rpm/$rpm_distro/$ARCH"
+            canonical_lines "$ZYPP_REPO" >"$work/actual.repo"
+            canonical_lines "$work/expected.repo" >"$work/want.repo"
+            cmp -s "$work/actual.repo" "$work/want.repo" ||
+                refuse "$ZYPP_REPO does not match Dettivo's signed zypper configuration for $rpm_url (with gpgcheck=1, repo_gpgcheck=1 and gpgkey=file://$RPM_KEY). Remove or fix that file, then run this again."
             configured=1
         fi
         zypper_yes=""
@@ -314,18 +323,12 @@ case "$family" in
         else
             say "This writes the signed [dettivo] repository to $ZYPP_REPO:"
             say ""
-            say "[dettivo]"
-            say "name=Dettivo for Linux"
-            say "baseurl=$rpm_url"
-            say "enabled=1"
-            say "autorefresh=1"
-            say "gpgcheck=1"
-            say "repo_gpgcheck=1"
-            say "gpgkey=$BASE/KEY.gpg"
+            cat "$work/expected.repo" >&2
         fi
         say ""
         say "These commands run as root:"
-        say "  ${prefix}rpm --import KEY.gpg              # the key checked above"
+        say "  ${prefix}install -Dm644 KEY.gpg $RPM_KEY"
+        say "  ${prefix}rpm --import $RPM_KEY"
         [ "$configured" = 0 ] && say "  ${prefix}install -Dm644 dettivo.repo $ZYPP_REPO"
         say "  ${prefix}zypper${zypper_yes} refresh dettivo"
         say "  ${prefix}zypper${zypper_yes} install --from dettivo dettivo"
@@ -397,15 +400,7 @@ case "$family" in
         gpg --homedir "$work/gnupg" --dearmor -o "$work/dettivo.gpg" "$key" || refuse "could not dearmor KEY.gpg"
         step "${prefix}install -Dm644 KEY.gpg(dearmored) $APT_KEYRING" as_root install -Dm644 "$work/dettivo.gpg" "$APT_KEYRING"
         if [ "$configured" = 0 ]; then
-            cat >"$work/dettivo.sources" <<EOF
-Types: deb
-URIs: $deb_uri
-Suites: $deb_suite
-Components: main
-Architectures: amd64
-Signed-By: $APT_KEYRING
-EOF
-            step "${prefix}install -Dm644 dettivo.sources $APT_SOURCES" as_root install -Dm644 "$work/dettivo.sources" "$APT_SOURCES"
+            step "${prefix}install -Dm644 dettivo.sources $APT_SOURCES" as_root install -Dm644 "$work/expected.sources" "$APT_SOURCES"
         fi
         step "${prefix}apt-get update" as_root apt-get update
         if [ "$yes" = 1 ]; then
@@ -421,18 +416,10 @@ EOF
     dnf)
         need dnf "this does not look like a DNF system"
         need rpm "rpm is required to import the signing key"
-        step "${prefix}rpm --import KEY.gpg" as_root rpm --import "$key"
+        step "${prefix}install -Dm644 KEY.gpg $RPM_KEY" as_root install -Dm644 "$key" "$RPM_KEY"
+        step "${prefix}rpm --import $RPM_KEY" as_root rpm --import "$RPM_KEY"
         if [ "$configured" = 0 ]; then
-            cat >"$work/dettivo.repo" <<EOF
-[dettivo]
-name=Dettivo for Linux
-baseurl=$rpm_url
-enabled=1
-gpgcheck=1
-repo_gpgcheck=1
-gpgkey=$BASE/KEY.gpg
-EOF
-            step "${prefix}install -Dm644 dettivo.repo $DNF_REPO" as_root install -Dm644 "$work/dettivo.repo" "$DNF_REPO"
+            step "${prefix}install -Dm644 dettivo.repo $DNF_REPO" as_root install -Dm644 "$work/expected.repo" "$DNF_REPO"
         fi
         if [ "$yes" = 1 ]; then
             step "${prefix}dnf -y --refresh install dettivo" as_root dnf -y --refresh install dettivo
@@ -447,19 +434,10 @@ EOF
     zypper)
         need zypper "this does not look like a zypper system"
         need rpm "rpm is required to import the signing key"
-        step "${prefix}rpm --import KEY.gpg" as_root rpm --import "$key"
+        step "${prefix}install -Dm644 KEY.gpg $RPM_KEY" as_root install -Dm644 "$key" "$RPM_KEY"
+        step "${prefix}rpm --import $RPM_KEY" as_root rpm --import "$RPM_KEY"
         if [ "$configured" = 0 ]; then
-            cat >"$work/dettivo.repo" <<EOF
-[dettivo]
-name=Dettivo for Linux
-baseurl=$rpm_url
-enabled=1
-autorefresh=1
-gpgcheck=1
-repo_gpgcheck=1
-gpgkey=$BASE/KEY.gpg
-EOF
-            step "${prefix}install -Dm644 dettivo.repo $ZYPP_REPO" as_root install -Dm644 "$work/dettivo.repo" "$ZYPP_REPO"
+            step "${prefix}install -Dm644 dettivo.repo $ZYPP_REPO" as_root install -Dm644 "$work/expected.repo" "$ZYPP_REPO"
         fi
         if [ "$yes" = 1 ]; then
             step "${prefix}zypper --non-interactive refresh dettivo" as_root zypper --non-interactive refresh dettivo

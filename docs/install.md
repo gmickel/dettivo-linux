@@ -28,9 +28,18 @@ sudo pacman -Syu dettivo/dettivo-bin
 
 ### Debian 13 (trixie) and Ubuntu 26.04 LTS (resolute)
 
+First fetch and verify `KEY.gpg` as above, then install the dearmored key and repository stanza for your distribution:
+
 ```
-curl -fsSL https://pkg.dettivo.dev/KEY.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/dettivo-archive-keyring.gpg >/dev/null
-# Set DISTRO=debian-13 / SUITE=trixie on Debian 13, or DISTRO=ubuntu-26.04 / SUITE=resolute on Ubuntu 26.04 LTS
+curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
+gpg --show-keys KEY.gpg
+gpg --dearmor < KEY.gpg | sudo tee /usr/share/keyrings/dettivo-archive-keyring.gpg >/dev/null
+sudo chmod 644 /usr/share/keyrings/dettivo-archive-keyring.gpg
+```
+
+On Debian 13 (trixie):
+
+```
 sudo tee /etc/apt/sources.list.d/dettivo.sources >/dev/null <<'EOF'
 Types: deb
 URIs: https://pkg.dettivo.dev/deb/debian-13
@@ -42,11 +51,27 @@ EOF
 sudo apt-get update && sudo apt-get install dettivo
 ```
 
+On Ubuntu 26.04 LTS (resolute):
+
+```
+sudo tee /etc/apt/sources.list.d/dettivo.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://pkg.dettivo.dev/deb/ubuntu-26.04
+Suites: resolute
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/dettivo-archive-keyring.gpg
+EOF
+sudo apt-get update && sudo apt-get install dettivo
+```
+
 ### Fedora (44, 45)
 
 ```
 curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
-sudo rpm --import KEY.gpg
+gpg --show-keys KEY.gpg
+sudo install -Dm644 KEY.gpg /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
+sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 sudo tee /etc/yum.repos.d/dettivo.repo >/dev/null <<'EOF'
 [dettivo]
 name=Dettivo for Linux
@@ -54,7 +79,7 @@ baseurl=https://pkg.dettivo.dev/rpm/fedora/$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=https://pkg.dettivo.dev/KEY.gpg
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 EOF
 sudo dnf --refresh install dettivo
 ```
@@ -63,7 +88,9 @@ sudo dnf --refresh install dettivo
 
 ```
 curl -fsSLO https://pkg.dettivo.dev/KEY.gpg
-sudo rpm --import KEY.gpg
+gpg --show-keys KEY.gpg
+sudo install -Dm644 KEY.gpg /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
+sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 sudo tee /etc/zypp/repos.d/dettivo.repo >/dev/null <<'EOF'
 [dettivo]
 name=Dettivo for Linux
@@ -72,7 +99,7 @@ enabled=1
 autorefresh=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=https://pkg.dettivo.dev/KEY.gpg
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 EOF
 sudo zypper refresh dettivo && sudo zypper install --from dettivo dettivo
 ```

@@ -2,9 +2,11 @@
 # Publish one signed APT repository tree to the package bucket behind
 # https://pkg.dettivo.dev/deb/<distro>/ (Cloudflare R2, ADR 0113).
 # Mirrors scripts/packaging/repo-upload.sh: validates tree allowlist, live
-# KEY.gpg, Release.gpg/InRelease signatures, checksums, downgrade guard,
-# uploads .deb immutable first and APT metadata no-cache last with live
-# snapshot rollback on failure, then reads back and verifies InRelease.
+# KEY.gpg, Release.gpg/InRelease signatures (and proves InRelease body equals
+# Release), checksums, authenticated live snapshot for downgrade guard and
+# rollback, uploads .deb immutable first and APT metadata no-cache last, and
+# only disables rollback after public read-back of Release, Release.gpg,
+# InRelease, Packages(.gz) and .deb verifies.
 #
 # Usage: scripts/packaging/repo-deb-upload.sh [--dry-run] <debian-13|ubuntu-26.04> <tree>
 set -euo pipefail
@@ -79,31 +81,55 @@ mkdir -m 700 "$work/gnupg"
 export GNUPGHOME="$work/gnupg"
 r2_verify_published_key "$base" "$expected" "$work"
 
-# Verify both signatures and the hash chain Release -> Packages -> .deb.
-r2_signed_by_release "$expected" "$root_dir/$dist_rel/Release.gpg" "$root_dir/$dist_rel/Release" ||
-  fail "$prefix/$dist_rel/Release.gpg is not a good signature by the release key"
-r2_signed_by_release "$expected" "$root_dir/$dist_rel/InRelease" ||
-  fail "$prefix/$dist_rel/InRelease is not a good signature by the release key"
+# verify_apt_meta <base_dir> <label>: verify Release.gpg, InRelease (proving
+# its clearsigned body equals Release) and Packages/Packages.gz SHA256 hashes.
+verify_apt_meta() {
+  local dir="$1" label="$2"
+  local body="$work/inrelease-$label.body" idx idx_sha
+  r2_signed_by_release "$expected" "$dir/$dist_rel/Release.gpg" "$dir/$dist_rel/Release" ||
+    fail "$label $dist_rel/Release.gpg is not a good signature by the release key"
+  r2_signed_by_release "$expected" "$dir/$dist_rel/InRelease" ||
+    fail "$label $dist_rel/InRelease is not a good signature by the release key"
+  gpg --quiet --output "$body" --decrypt "$dir/$dist_rel/InRelease" 2>/dev/null ||
+    fail "$label $dist_rel/InRelease could not be decrypted"
+  cmp -s "$body" "$dir/$dist_rel/Release" ||
+    fail "$label $dist_rel/InRelease body does not match Release"
+  for idx in "main/binary-amd64/Packages" "main/binary-amd64/Packages.gz"; do
+    idx_sha="$(sha256sum "$dir/$dist_rel/$idx" | awk '{ print $1 }')"
+    grep -qE "^ $idx_sha +[0-9]+ $idx$" "$dir/$dist_rel/Release" ||
+      fail "$label Release SHA256 does not match $idx"
+  done
+}
 
+# Verify candidate signatures and full hash chain Release -> Packages -> .deb.
+verify_apt_meta "$root_dir" "candidate"
 deb_sha="$(sha256sum "$root_dir/$pkg_rel" | awk '{ print $1 }')"
 grep -qx "SHA256: $deb_sha" "$root_dir/$bin_rel/Packages" || fail "Packages SHA256 does not match $package"
-for idx in "main/binary-amd64/Packages" "main/binary-amd64/Packages.gz"; do
-  idx_sha="$(sha256sum "$root_dir/$dist_rel/$idx" | awk '{ print $1 }')"
-  grep -qE "^ $idx_sha +[0-9]+ $idx$" "$root_dir/$dist_rel/Release" || fail "Release SHA256 does not match $idx"
-done
 
-# Snapshot live metadata before any write for downgrade check and rollback.
+# Snapshot and authenticate live metadata before any write.
+live_count=0
 for rel in "${meta_files[@]}"; do
-  r2_fetch_live "$base" "$prefix/$rel" "$work/previous/$rel" || true
+  if r2_fetch_live "$base" "$prefix/$rel" "$work/previous/$rel"; then
+    live_count=$((live_count + 1))
+  fi
 done
+if [ "$live_count" -ne 0 ] && [ "$live_count" -ne "${#meta_files[@]}" ]; then
+  fail "live $base/$prefix metadata is incomplete ($live_count/${#meta_files[@]} files); refusing to continue"
+fi
 
-pkg_version() { awk '$1 == "Version:" { print $2; exit }' "$1"; }
+pkg_version() {
+  awk '
+    $1 == "Package:" { pkg = $2 }
+    $1 == "Version:" && pkg == "dettivo" { print $2; exit }
+  ' "$1"
+}
 new="$(pkg_version "$root_dir/$bin_rel/Packages")"
-[ -n "$new" ] || fail "$prefix/$bin_rel/Packages lists no Version"
+[ -n "$new" ] || fail "$prefix/$bin_rel/Packages lists no dettivo Version"
 live=""
-if [ -f "$work/previous/$bin_rel/Packages" ]; then
+if [ "$live_count" -eq "${#meta_files[@]}" ]; then
+  verify_apt_meta "$work/previous" "live"
   live="$(pkg_version "$work/previous/$bin_rel/Packages")"
-  [ -n "$live" ] || fail "live $base/$prefix/$bin_rel/Packages lists no Version"
+  [ -n "$live" ] || fail "live $base/$prefix/$bin_rel/Packages lists no dettivo Version"
 fi
 if [ -n "$live" ] && dpkg --compare-versions "$new" lt "$live" && [ "${DETTIVO_ALLOW_DOWNGRADE:-}" != 1 ]; then
   fail "dettivo $new is older than published $live; set DETTIVO_ALLOW_DOWNGRADE=1 to publish it anyway"
@@ -118,7 +144,7 @@ r2_put "$dry_run" "$bucket" "$root_dir/$pkg_rel" "$prefix/$pkg_rel" "$immutable"
 if [ "$dry_run" = 0 ]; then
   # shellcheck disable=SC2329
   restore() {
-    echo "repo-deb-upload: APT metadata upload did not finish; restoring previous metadata" >&2
+    echo "repo-deb-upload: APT metadata publish or verification failed; restoring previous metadata" >&2
     local failed=0 rel
     for rel in "${meta_files[@]}"; do
       if [ -f "$work/previous/$rel" ]; then
@@ -142,21 +168,32 @@ for rel in "${meta_files[@]}"; do
   esac
   r2_put "$dry_run" "$bucket" "$root_dir/$rel" "$prefix/$rel" "$fresh" "$ctype"
 done
-meta_done=1
-[ "$dry_run" = 1 ] && exit 0
+if [ "$dry_run" = 1 ]; then
+  meta_done=1
+  exit 0
+fi
 
+# Verify public read-back (metadata, signatures and .deb) before disabling rollback.
 for attempt in 1 2 3 4 5; do
-  curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.InRelease" "$base/$prefix/$dist_rel/InRelease" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.Release" "$base/$prefix/$dist_rel/Release" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.Release.gpg" "$base/$prefix/$dist_rel/Release.gpg" &&
-    cmp -s "$work/check.InRelease" "$root_dir/$dist_rel/InRelease" &&
-    cmp -s "$work/check.Release" "$root_dir/$dist_rel/Release" &&
-    cmp -s "$work/check.Release.gpg" "$root_dir/$dist_rel/Release.gpg" &&
-    r2_signed_by_release "$expected" "$work/check.InRelease" &&
-    r2_signed_by_release "$expected" "$work/check.Release.gpg" "$work/check.Release" && {
+  rm -rf "$work/readback"
+  mkdir -p "$work/readback/$bin_rel" "$work/readback/$pool_rel"
+  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/InRelease" "$base/$prefix/$dist_rel/InRelease" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release" "$base/$prefix/$dist_rel/Release" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release.gpg" "$base/$prefix/$dist_rel/Release.gpg" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages" "$base/$prefix/$bin_rel/Packages" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages.gz" "$base/$prefix/$bin_rel/Packages.gz" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$pkg_rel" "$base/$prefix/$pkg_rel" &&
+    cmp -s "$work/readback/$dist_rel/InRelease" "$root_dir/$dist_rel/InRelease" &&
+    cmp -s "$work/readback/$dist_rel/Release" "$root_dir/$dist_rel/Release" &&
+    cmp -s "$work/readback/$dist_rel/Release.gpg" "$root_dir/$dist_rel/Release.gpg" &&
+    cmp -s "$work/readback/$bin_rel/Packages" "$root_dir/$bin_rel/Packages" &&
+    cmp -s "$work/readback/$bin_rel/Packages.gz" "$root_dir/$bin_rel/Packages.gz" &&
+    cmp -s "$work/readback/$pkg_rel" "$root_dir/$pkg_rel" &&
+    verify_apt_meta "$work/readback" "readback"; then
+    meta_done=1
     echo "repo-deb-upload: $base/$prefix/$dist_rel/InRelease lists dettivo $new and verifies"
     exit 0
-  }
+  fi
   sleep $((attempt * 5))
 done
-fail "$base/$prefix/$dist_rel/InRelease does not match the upload or does not verify"
+fail "$base/$prefix/$dist_rel/InRelease did not verify on public read-back"

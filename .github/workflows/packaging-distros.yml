@@ -86,7 +86,7 @@ jobs:
             debian-13|ubuntu-26.04)
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 build-essential g++ clang libclang-dev cmake ninja-build pkg-config patch zstd jq python3 \
-                libarchive-dev libdbus-1-dev libxkbcommon-dev libwayland-dev libpipewire-0.3-dev \
+                libarchive-dev libarchive-tools libdbus-1-dev libxkbcommon-dev libwayland-dev libpipewire-0.3-dev \
                 libvulkan-dev glslc spirv-headers libtomlplusplus-dev liblayershellqtinterface-dev \
                 qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev qt6-multimedia-dev \
                 qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
@@ -102,7 +102,7 @@ jobs:
             fedora)
               dnf -y install \
                 rust cargo gcc-c++ clang clang-devel cmake ninja-build pkgconf-pkg-config patch zstd jq python3 \
-                libarchive-devel dbus-devel libxkbcommon-devel wayland-devel pipewire-devel \
+                libarchive-devel bsdtar dbus-devel libxkbcommon-devel wayland-devel pipewire-devel \
                 vulkan-headers vulkan-loader glslc spirv-headers-devel tomlplusplus-devel layer-shell-qt-devel \
                 qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland-devel qt6-qtmultimedia-devel \
                 rpm-build
@@ -110,7 +110,7 @@ jobs:
             opensuse)
               zypper --non-interactive install --no-recommends \
                 rust cargo gcc-c++ clang clang-devel cmake ninja pkgconf patch zstd jq python3 \
-                libarchive-devel dbus-1-devel libxkbcommon-devel wayland-devel pipewire-devel \
+                libarchive-devel bsdtar dbus-1-devel libxkbcommon-devel wayland-devel pipewire-devel \
                 vulkan-headers libvulkan1 shaderc spirv-headers tomlplusplus-devel layer-shell-qt6-devel \
                 qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-wayland-devel qt6-multimedia-devel \
                 rpm-build

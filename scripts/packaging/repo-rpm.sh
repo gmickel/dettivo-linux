@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Build a signed DNF/zypper RPM repository tree for one Fedora or openSUSE
 # release (ADR 0113): signs the dettivo .rpm in place with rpmsign using the
-# subkey chosen by signing-key.sh, generates repodata with createrepo_c, and
-# detach-signs repodata/repomd.xml -> repodata/repomd.xml.asc.
+# subkey chosen by signing-key.sh, places it at a content-addressed path
+# packages/<sha12>/<name> (so republishing never overwrites an immutable URL),
+# generates repodata with createrepo_c, and detach-signs
+# repodata/repomd.xml -> repodata/repomd.xml.asc.
 #
 # Note: rpmsign modifies the RPM signature header in place, so the signed RPM
 # in the repository has a different SHA-256 than the unsigned .rpm asset
@@ -28,7 +30,7 @@ esac
 [ -f "$GNUPGHOME/passphrase" ] || fail "$GNUPGHOME/passphrase is missing; run scripts/packaging/signing-key.sh first"
 key="$(head -n 1 "$GNUPGHOME/signing-key")"
 
-for tool in rpmsign rpmkeys createrepo_c gpg; do
+for tool in rpmsign rpmkeys createrepo_c gpg sha256sum; do
   command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 
@@ -43,25 +45,31 @@ case "$name" in *-debug*.rpm) fail "$name is a debug package" ;; esac
 dir="$out/rpm/$distro/x86_64"
 [ ! -e "$dir" ] || [ -z "$(ls -A "$dir")" ] || fail "$dir is not empty"
 mkdir -p "$dir"
-cp "$package" "$dir/$name"
 
-# Sign the RPM in place with the exact subkey from signing-key.sh.
+verify_tmp="$(mktemp -d)"
+trap 'rm -rf "$verify_tmp"' EXIT
+
+# Sign the RPM in place in scratch space, then place it under a content-
+# addressed directory so republishing never overwrites an immutable URL.
+cp "$package" "$verify_tmp/$name"
 # signing-key.sh already configures batch, loopback pinentry and passphrase-file
 # in $GNUPGHOME/gpg.conf, so the distro's default RPM signing macro works on
 # both RPM 4.x (openSUSE) and RPM 6.x (Fedora).
 rpmsign \
   --define "_gpg_name $key" \
   --define "_gpg_path $GNUPGHOME" \
-  --addsign "$dir/$name" >/dev/null
+  --addsign "$verify_tmp/$name" >/dev/null
 
 # Verify the RPM signature against the exported public key in an isolated RPM DB.
-verify_tmp="$(mktemp -d)"
-trap 'rm -rf "$verify_tmp"' EXIT
 gpg --armor --export >"$verify_tmp/KEY.gpg" 2>/dev/null
 mkdir -p "$verify_tmp/rpmdb"
 rpmkeys --dbpath "$verify_tmp/rpmdb" --import "$verify_tmp/KEY.gpg"
-sig_out="$(rpmkeys --dbpath "$verify_tmp/rpmdb" --checksig "$dir/$name")"
+sig_out="$(rpmkeys --dbpath "$verify_tmp/rpmdb" --checksig "$verify_tmp/$name")"
 grep -q 'digests signatures OK' <<<"$sig_out" || fail "$name signature did not verify: $sig_out"
+
+sha12="$(sha256sum "$verify_tmp/$name" | cut -c1-12)"
+mkdir -p "$dir/packages/$sha12"
+mv "$verify_tmp/$name" "$dir/packages/$sha12/$name"
 
 createrepo_c --quiet --general-compress-type=gz "$dir"
 gpg --quiet --armor --detach-sign --digest-algo SHA256 --local-user "$key" \

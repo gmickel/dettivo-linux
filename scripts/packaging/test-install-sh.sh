@@ -90,6 +90,8 @@ apt_bad_uri="$work/apt-bad-uri.sources"
 sed "s|file://$work/base|https://mirror.example.invalid|" "$apt_ok" >"$apt_bad_uri"
 apt_no_sig="$work/apt-no-sig.sources"
 grep -v '^Signed-By:' "$apt_ok" >"$apt_no_sig"
+apt_trusted_yes="$work/apt-trusted-yes.sources"
+{ cat "$apt_ok"; echo "Trusted: yes"; } >"$apt_trusted_yes"
 
 dnf_ok="$work/dnf-ok.repo"
 cat >"$dnf_ok" <<EOF
@@ -99,10 +101,12 @@ baseurl=file://$work/base/rpm/fedora/\$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=file://$work/base/KEY.gpg
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 EOF
 dnf_no_repo_sig="$work/dnf-no-repo-sig.repo"
 sed 's/repo_gpgcheck=1/repo_gpgcheck=0/' "$dnf_ok" >"$dnf_no_repo_sig"
+dnf_pkg_gpg_off="$work/dnf-pkg-gpg-off.repo"
+{ cat "$dnf_ok"; echo "pkg_gpgcheck=0"; } >"$dnf_pkg_gpg_off"
 
 zypp_ok="$work/zypp-ok.repo"
 cat >"$zypp_ok" <<EOF
@@ -113,7 +117,7 @@ enabled=1
 autorefresh=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=file://$work/base/KEY.gpg
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo
 EOF
 zypp_bad_url="$work/zypp-bad-url.repo"
 sed "s|file://$work/base|https://mirror.example.invalid|" "$zypp_ok" >"$zypp_bad_url"
@@ -165,21 +169,24 @@ QT="6.8.2+dfsg-9+deb13u2" expect 0 "apt-get install -y dettivo" "$debian13" --dr
 QT="6.10.2+dfsg-7" expect 0 "URIs: file://$work/base/deb/ubuntu-26.04" "$ubuntu2604" --dry-run
 QT="6.10.2+dfsg-7" expect 0 "Suites: resolute" "$ubuntu2604" --dry-run
 APT_SOURCES="$apt_ok" expect 0 "already lists the signed Dettivo repository" "$debian13" --dry-run
-APT_SOURCES="$apt_bad_uri" expect 1 "not file://$work/base/deb/debian-13" "$debian13" --dry-run
-APT_SOURCES="$apt_no_sig" expect 1 "sets Signed-By to unset" "$debian13" --dry-run
+APT_SOURCES="$apt_bad_uri" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
+APT_SOURCES="$apt_no_sig" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
+APT_SOURCES="$apt_trusted_yes" expect 1 "does not match Dettivo's signed APT configuration" "$debian13" --dry-run
 
-# Fedora 44/45: signed DNF repository with gpgcheck=1 + repo_gpgcheck=1.
+# Fedora 44/45: signed DNF repository with gpgcheck=1 + repo_gpgcheck=1 + local key.
 QT="6.10.2" expect 0 "baseurl=file://$work/base/rpm/fedora/\$basearch" "$fedora44" --dry-run
+QT="6.10.2" expect 0 "gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-dettivo" "$fedora44" --dry-run
 QT="6.11.2" expect 0 "dnf -y --refresh install dettivo" "$fedora45" --dry-run --yes
 QT="6.10.2" expect 0 "repo_gpgcheck=1" "$fedora44" --dry-run
 DNF_REPO="$dnf_ok" expect 0 "already lists the signed [dettivo] repository" "$fedora44" --dry-run
-DNF_REPO="$dnf_no_repo_sig" expect 1 "does not set repo_gpgcheck=1" "$fedora44" --dry-run
+DNF_REPO="$dnf_no_repo_sig" expect 1 "does not match Dettivo's signed DNF configuration" "$fedora44" --dry-run
+DNF_REPO="$dnf_pkg_gpg_off" expect 1 "does not match Dettivo's signed DNF configuration" "$fedora44" --dry-run
 
-# openSUSE Tumbleweed: signed zypper repository with gpgcheck=1 + repo_gpgcheck=1.
+# openSUSE Tumbleweed: signed zypper repository with gpgcheck=1 + repo_gpgcheck=1 + local key.
 QT="6.12.1-1.1" expect 0 "baseurl=file://$work/base/rpm/opensuse/\$basearch" "$tumbleweed" --dry-run
 QT="6.12.1-1.1" expect 0 "zypper --non-interactive install --from dettivo dettivo" "$tumbleweed" --dry-run --yes
 ZYPP_REPO="$zypp_ok" expect 0 "already lists the signed [dettivo] repository" "$tumbleweed" --dry-run
-ZYPP_REPO="$zypp_bad_url" expect 1 "not file://$work/base/rpm/opensuse/\$basearch" "$tumbleweed" --dry-run
+ZYPP_REPO="$zypp_bad_url" expect 1 "does not match Dettivo's signed zypper configuration" "$tumbleweed" --dry-run
 
 # The key must be Dettivo's, and alone.
 FINGERPRINT=1CFE6C2535753A58A33EB4EF082ECD68BFF54DDB expect 1 "not Dettivo's release key" "$arch" --dry-run

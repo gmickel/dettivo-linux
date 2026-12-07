@@ -42,9 +42,18 @@ on:
         required: true
         type: string
       allow_downgrade:
-        description: Roll the pacman repository back to this older release; the AUR and plugin mirror jobs are skipped
+        description: Roll selected package repositories back to this older release; the AUR and plugin mirror jobs are skipped
         type: boolean
         default: false
+      channels:
+        description: Package repository channels to publish or roll back
+        type: choice
+        default: all
+        options:
+          - all
+          - pacman
+          - deb
+          - rpm
 
 concurrency:
   group: distribute
@@ -157,6 +166,7 @@ jobs:
   # already exists, so the repository can start from the current one.
   pacman-repo:
     name: pacman repo
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.channels == 'all' || inputs.channels == 'pacman' }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     container:
@@ -206,6 +216,7 @@ jobs:
   # https://pkg.dettivo.dev/deb/debian-13/ and .../deb/ubuntu-26.04/.
   deb-repo:
     name: deb repo (${{ matrix.distro }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.channels == 'all' || inputs.channels == 'deb' }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     strategy:
@@ -264,6 +275,7 @@ jobs:
   # and .../rpm/opensuse/x86_64/.
   rpm-repo:
     name: rpm repo (${{ matrix.distro }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.channels == 'all' || inputs.channels == 'rpm' }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     strategy:
