@@ -4,6 +4,9 @@
 //! registered in `docs/api/linux-deltas.md`; their notifications are
 //! pinned by the `*.event.json` snapshots under `fixtures/events/`.
 
+pub use crate::events_meeting::{
+    EngineStatePayload, MeetingCallDetectedPayload, MeetingCallEndedPayload,
+};
 use crate::id::Id;
 use crate::runtime::{InsertionMethod, InsertionOutcome, TargetApp};
 use serde::de::Error as _;
@@ -33,6 +36,10 @@ pub enum Topic {
     /// Linux addition: `config.toml` was reloaded after a change on disk
     /// or a `config.set`, so an open editor refreshes.
     ConfigChanged,
+    /// Linux addition: an external call app sustained mic capture.
+    MeetingCallDetected,
+    /// Linux addition: a detected call left the mic for the end grace period.
+    MeetingCallEnded,
 }
 
 impl Topic {
@@ -47,6 +54,8 @@ impl Topic {
         Self::EngineState,
         Self::MeetingSegment,
         Self::ConfigChanged,
+        Self::MeetingCallDetected,
+        Self::MeetingCallEnded,
     ];
 
     /// The topics the macOS contract defines.
@@ -69,6 +78,8 @@ impl Topic {
             Self::EngineState => "engine.state",
             Self::MeetingSegment => "meeting.segment",
             Self::ConfigChanged => "config.changed",
+            Self::MeetingCallDetected => "meeting.call_detected",
+            Self::MeetingCallEnded => "meeting.call_ended",
         }
     }
 
@@ -480,21 +491,5 @@ pub struct DictationInsertion {
     /// The focused application at the time of insertion.
     pub target_app: TargetApp,
     /// Why, on `failed` or `copied_to_clipboard`.
-    pub reason: Option<String>,
-}
-
-/// `engine.state` (Linux addition): an engine process transition.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct EngineStatePayload {
-    /// The engine binary.
-    pub binary: String,
-    /// `spawned`, `loaded`, `unloaded`, `crashed`, `degraded`.
-    pub state: String,
-    /// The model, when loaded.
-    pub model: Option<String>,
-    /// The backend, when loaded.
-    pub backend: Option<String>,
-    /// The reason, when any.
     pub reason: Option<String>,
 }

@@ -339,6 +339,19 @@ voice_match = 0.6
 # that speaker. The voices come from the diarization model on this machine.
 voice_check = true
 
+[meetings.auto]
+# Automatic call detection from external PipeWire microphone streams and
+# browser meeting hosts: off, offer (publish meeting.call_detected for
+# Record or Dismiss), or auto (starts recording only once meeting disclosure
+# is acknowledged; otherwise downgrades to offer).
+mode = "offer"
+# Seconds a call app must stay off the microphone before an auto-started or
+# offer-started meeting stops and finalises automatically (1 to 600).
+end_grace_seconds = 30
+# Per-app or per-host mode overrides (off, offer, auto), for example
+# { zoom = "auto", discord = "off" }.
+apps = {}
+
 [transfer]
 # The largest upload transfer.chunk accumulates, in bytes (1 GiB).
 max_upload_bytes = 1073741824

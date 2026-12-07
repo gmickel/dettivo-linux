@@ -1,0 +1,17 @@
+{
+  "notification": {
+    "jsonrpc": "2.0",
+    "method": "events.notify",
+    "params": {
+      "payload": {
+        "app_name": "Google Meet",
+        "meeting_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+        "reason": "call_left_microphone"
+      },
+      "subscription_id": "sub_1",
+      "timestamp": "2026-02-13T16:30:07.400Z",
+      "topic": "meeting.call_ended"
+    }
+  },
+  "topic": "meeting.call_ended"
+}

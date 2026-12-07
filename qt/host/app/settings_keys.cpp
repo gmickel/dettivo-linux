@@ -139,6 +139,8 @@ constexpr RouteKey kRouteKeys[] = {
     {"meetings", "meetings.analysis.timeout_ms"},
     {"meetings", "meetings.analysis.chunk_chars"},
     {"meetings", "meetings.analysis.provider"},
+    {"meetings", "meetings.auto.mode"},
+    {"meetings", "meetings.auto.end_grace_seconds"},
     {"meetings", "transfer.max_upload_bytes"},
     {"agents", "ipc.auth_mode"},
     {"agents", "ipc.socket"},
@@ -168,6 +170,7 @@ constexpr Excluded kExcluded[] = {
     {"polish.sites", "a table of tables edited through `dettivo polish sites`"},
     {"polish.presets", "a table of tables with nested lists; edited in the file"},
     {"dictation.vocabulary_boost", "Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`"},
+    {"meetings.auto.apps", "per-app call-detection overrides (off, offer, auto); edited in config.toml"},
 };
 // excluded:end
 

@@ -58,6 +58,21 @@ pub fn human(report: &Value) -> String {
         },
     );
     row("microphone ready", microphone_ready(&report["audio"]));
+    if report["call_detection"].is_object() {
+        let cd = &report["call_detection"];
+        let state = if cd["active"] == true {
+            "active"
+        } else {
+            "inactive"
+        };
+        let (mode, eff) = (show(&cd["mode"]), show(&cd["effective_mode"]));
+        let text = if eff != mode {
+            format!("{state}, mode {mode} (effective {eff}, disclosure pending)")
+        } else {
+            format!("{state}, mode {mode}")
+        };
+        row("calls", text);
+    }
     row("-- daemon", "--".into());
     row(
         "daemon",

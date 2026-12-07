@@ -77,7 +77,9 @@ pub fn capabilities(daemon: &Daemon) -> Result<Value, JsonRpcError> {
 
 /// `system.diagnostics`: one owner for the daemon probes used by Doctor.
 pub fn diagnostics(daemon: &Daemon) -> Result<Value, JsonRpcError> {
-    use super::{audio, config, hotkeys, insert, llm, llm_models, speech, transcripts};
+    use super::{
+        audio, config, hotkeys, insert, llm, llm_models, meetings_auto, speech, transcripts,
+    };
     use dettivo_proto::methods::system::{DiagnosticProbe, DiagnosticsResult, ProbeState};
     let empty = || serde_json::json!({});
     let probes = [
@@ -87,6 +89,7 @@ pub fn diagnostics(daemon: &Daemon) -> Result<Value, JsonRpcError> {
         ("insert.target", insert::target_for_diagnostics(daemon)),
         ("hotkeys.status", hotkeys::status(daemon)),
         ("audio.devices", audio::devices(daemon)),
+        ("meetings.auto.status", meetings_auto::status(daemon)),
         ("config.validate", config::validate(daemon)),
         ("speech.engines", speech::engines(daemon)),
         (

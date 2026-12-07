@@ -86,6 +86,7 @@ mod tests {
                     .into(),
                     default_source: Some("first".into()),
                     default_sink: Some("first".into()),
+                    ..State::default()
                 },
                 || {
                     subscribed.set(true);

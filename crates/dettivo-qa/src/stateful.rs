@@ -73,6 +73,14 @@ pub const STATEFUL: &[(&str, &str)] = &[
     ("meetings/recover.json", "needs a partial meeting"),
     ("meetings/discard.json", "needs a partial meeting"),
     (
+        "meetings/dismiss.json",
+        "needs an active call offer; covered by call_detect daemon test",
+    ),
+    (
+        "meetings/auto.status.json",
+        "active depends on whether PipeWire is connected; covered by call_detect daemon test",
+    ),
+    (
         "meetings/disclosure.acknowledge.json",
         "records the acknowledgement the start fixture expects absent",
     ),

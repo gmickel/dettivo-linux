@@ -26,6 +26,7 @@ pub mod catalog;
 pub mod envelope;
 pub mod error;
 pub mod events;
+pub mod events_meeting;
 pub mod id;
 pub mod methods;
 pub mod reserved;

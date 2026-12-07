@@ -1,0 +1,20 @@
+{
+  "capabilities": {},
+  "method": "meetings.dismiss",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "meetings.dismiss",
+    "params": {
+      "offer_id": "offer_1"
+    }
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "dismissed": true,
+      "offer_id": "offer_1"
+    }
+  }
+}

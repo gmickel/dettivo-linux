@@ -18,6 +18,7 @@ pub mod insert;
 pub mod llm;
 pub mod llm_models;
 pub mod meetings;
+pub mod meetings_auto;
 pub mod meetings_notes;
 pub mod meetings_read;
 pub mod meetings_recovery;
@@ -149,6 +150,11 @@ pub fn resolve(method: &str) -> Option<Handler> {
         }
         "meetings.rename" => |daemon, _ctx, value| meetings_rename::rename(daemon, value),
         "meetings.segments" => |daemon, _ctx, value| meetings_segments::segments(daemon, value),
+        "meetings.dismiss" => |daemon, _ctx, value| meetings_auto::dismiss(daemon, value),
+        "meetings.auto.status" => |daemon, _ctx, value| {
+            let _: dettivo_proto::catalog::NoParams = params(value)?;
+            meetings_auto::status(daemon)
+        },
         "events.subscribe" => |daemon, ctx, value| events::subscribe(daemon, ctx, value),
         "events.unsubscribe" => |daemon, ctx, value| events::unsubscribe(daemon, ctx, value),
         "system.ping" => |_daemon, _ctx, value| {

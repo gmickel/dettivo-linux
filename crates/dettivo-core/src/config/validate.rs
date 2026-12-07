@@ -75,6 +75,15 @@ fn semantic(config: &Config) -> Option<(&'static str, String)> {
         ));
     }
     let m = &config.meetings;
+    if m.auto.end_grace_seconds == 0 || m.auto.end_grace_seconds > 600 {
+        return Some((
+            "meetings.auto.end_grace_seconds",
+            format!(
+                "meetings.auto.end_grace_seconds ({}) must be between 1 and 600 seconds",
+                m.auto.end_grace_seconds
+            ),
+        ));
+    }
     if m.live_tick_ms == 0 || m.live_window_ms == 0 {
         return Some((
             "meetings.live_window_ms",

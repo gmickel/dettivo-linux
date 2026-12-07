@@ -1,0 +1,273 @@
+use super::*;
+
+fn s(secs: u64) -> Duration {
+    Duration::from_secs(secs)
+}
+
+fn ms(millis: u64) -> Duration {
+    Duration::from_millis(millis)
+}
+
+fn app(pid: u32, app_name: &str, binary: &str) -> MicActivity {
+    MicActivity {
+        pid: Some(pid),
+        app_name: app_name.into(),
+        binary: binary.into(),
+    }
+}
+
+#[test]
+fn known_desktop_app_triggers_offer_after_two_seconds() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig::default();
+    let t0 = Instant::now();
+    let zoom = [app(4242, "ZOOM VoiceEngine", "zoom")];
+
+    assert!(det.tick(t0, &zoom, None, false, &cfg, false).is_empty());
+    assert!(
+        det.tick(t0 + ms(1900), &zoom, None, false, &cfg, false)
+            .is_empty()
+    );
+    let events = det.tick(t0 + s(2), &zoom, None, false, &cfg, false);
+    assert_eq!(events.len(), 1);
+    match &events[0] {
+        CallEvent::Offer(offer) => {
+            assert_eq!(offer.app_key, "zoom");
+            assert_eq!(offer.app_name, "Zoom");
+            assert_eq!(offer.inferred_title, "Zoom call");
+            assert!(!offer.downgraded_from_auto);
+        }
+        other => panic!("expected Offer, got {other:?}"),
+    }
+    assert!(det.active_offer().is_some());
+}
+
+#[test]
+fn known_web_meeting_host_triggers_at_two_seconds_and_unknown_browser_at_twenty() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig::default();
+    let t0 = Instant::now();
+    let chrome = [app(5001, "Google Chrome", "chrome")];
+
+    // Known web host: meet.google.com triggers at 2 s.
+    assert!(
+        det.tick(t0, &chrome, Some("meet.google.com"), false, &cfg, false)
+            .is_empty()
+    );
+    let events = det.tick(
+        t0 + s(2),
+        &chrome,
+        Some("meet.google.com"),
+        false,
+        &cfg,
+        false,
+    );
+    assert!(matches!(
+        &events[..],
+        [CallEvent::Offer(o)] if o.app_key == "meet.google.com" && o.app_name == "Google Meet"
+    ));
+
+    // Fresh detector with an unknown web host: waits full 20 s.
+    let mut det2 = CallDetector::new(1000);
+    assert!(
+        det2.tick(t0, &chrome, Some("chatgpt.com"), false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det2.tick(t0 + s(19), &chrome, Some("chatgpt.com"), false, &cfg, false)
+            .is_empty()
+    );
+    let events = det2.tick(t0 + s(20), &chrome, Some("chatgpt.com"), false, &cfg, false);
+    assert!(matches!(
+        &events[..],
+        [CallEvent::Offer(o)] if o.app_key == "browser:chrome" && o.browser_host.as_deref() == Some("chatgpt.com")
+    ));
+}
+
+#[test]
+fn brief_mic_dropout_does_not_reset_detection() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig::default();
+    let t0 = Instant::now();
+    let slack = [app(5100, "Slack", "slack")];
+
+    assert!(det.tick(t0, &slack, None, false, &cfg, false).is_empty());
+    // Drops for 1.5 s (<= 2 s grace) then returns at 2.1 s.
+    assert!(
+        det.tick(t0 + ms(500), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + ms(1800), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    let events = det.tick(t0 + ms(2000), &slack, None, false, &cfg, false);
+    assert!(matches!(&events[..], [CallEvent::Offer(o)] if o.app_key == "slack"));
+
+    // Gap longer than 2 s resets the candidate.
+    let mut det2 = CallDetector::new(1000);
+    assert!(det2.tick(t0, &slack, None, false, &cfg, false).is_empty());
+    assert!(
+        det2.tick(t0 + ms(2100), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det2.tick(t0 + ms(2500), &slack, None, false, &cfg, false)
+            .is_empty()
+    );
+    let events = det2.tick(t0 + ms(4500), &slack, None, false, &cfg, false);
+    assert!(matches!(&events[..], [CallEvent::Offer(_)]));
+}
+
+#[test]
+fn dismissed_offer_snoozes_until_app_is_off_mic_for_sixty_seconds() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig::default();
+    let t0 = Instant::now();
+    let zoom = [app(4242, "Zoom", "zoom")];
+
+    det.tick(t0, &zoom, None, false, &cfg, false);
+    let events = det.tick(t0 + s(2), &zoom, None, false, &cfg, false);
+    let offer_id = match &events[0] {
+        CallEvent::Offer(o) => o.offer_id.clone(),
+        other => panic!("expected Offer, got {other:?}"),
+    };
+    assert!(det.dismiss(&offer_id, t0 + s(2)));
+    assert!(det.active_offer().is_none());
+
+    // Still on mic: stays snoozed.
+    assert!(
+        det.tick(t0 + s(10), &zoom, None, false, &cfg, false)
+            .is_empty()
+    );
+    // Off mic for 59 s: still snoozed.
+    assert!(
+        det.tick(t0 + s(11), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + s(70), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + s(70), &zoom, None, false, &cfg, false)
+            .is_empty()
+    );
+    // Off mic for 60 s continuously: snooze clears, next 2 s triggers a new offer.
+    assert!(
+        det.tick(t0 + s(71), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + s(131), &[], None, false, &cfg, false)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + s(132), &zoom, None, false, &cfg, false)
+            .is_empty()
+    );
+    let events = det.tick(t0 + s(134), &zoom, None, false, &cfg, false);
+    assert!(matches!(&events[..], [CallEvent::Offer(o)] if o.offer_id != offer_id));
+}
+
+#[test]
+fn disclosure_gate_downgrades_auto_to_offer_until_acknowledged() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Auto,
+        ..Default::default()
+    };
+    let t0 = Instant::now();
+    let zoom = [app(4242, "Zoom", "zoom")];
+
+    det.tick(t0, &zoom, None, false, &cfg, false);
+    let events = det.tick(t0 + s(2), &zoom, None, false, &cfg, false);
+    assert!(matches!(
+        &events[..],
+        [CallEvent::Offer(o)] if o.downgraded_from_auto
+    ));
+
+    // With disclosure acknowledged, `auto` emits AutoStart directly.
+    let mut det2 = CallDetector::new(1000);
+    det2.tick(t0, &zoom, None, false, &cfg, true);
+    let events = det2.tick(t0 + s(2), &zoom, None, false, &cfg, true);
+    assert!(matches!(
+        &events[..],
+        [CallEvent::AutoStart { app_key, .. }] if app_key == "zoom"
+    ));
+}
+
+#[test]
+fn auto_end_waits_for_end_grace_and_survives_browser_unfocus() {
+    let mut det = CallDetector::new(1000);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Auto,
+        end_grace: s(30),
+        ..Default::default()
+    };
+    let t0 = Instant::now();
+    let chrome = [app(5001, "Chrome", "chrome")];
+
+    det.tick(t0, &chrome, Some("meet.google.com"), false, &cfg, true);
+    let events = det.tick(
+        t0 + s(2),
+        &chrome,
+        Some("meet.google.com"),
+        false,
+        &cfg,
+        true,
+    );
+    assert!(matches!(&events[..], [CallEvent::AutoStart { .. }]));
+    det.track_meeting("mtg_1".into(), "meet.google.com", "Google Meet".into());
+
+    // User alt-tabs to editor (browser_host = None), but Chrome still holds mic.
+    assert!(
+        det.tick(t0 + s(60), &chrome, None, true, &cfg, true)
+            .is_empty(),
+        "focusing another app must not end an active browser call"
+    );
+
+    // Call hangs up: Chrome leaves mic at t0 + 100 s.
+    assert!(
+        det.tick(t0 + s(100), &[], None, true, &cfg, true)
+            .is_empty()
+    );
+    assert!(
+        det.tick(t0 + s(129), &[], None, true, &cfg, true)
+            .is_empty()
+    );
+    let events = det.tick(t0 + s(130), &[], None, true, &cfg, true);
+    assert_eq!(
+        events,
+        vec![CallEvent::CallEnded {
+            meeting_id: "mtg_1".into(),
+            app_key: "meet.google.com".into(),
+            app_name: "Google Meet".into(),
+        }]
+    );
+}
+
+#[test]
+fn ignores_dettivo_own_mic_stream_and_honors_per_app_overrides() {
+    let mut det = CallDetector::new(1000);
+    let mut apps_cfg = BTreeMap::new();
+    apps_cfg.insert("discord".into(), AutoMode::Off);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Offer,
+        end_grace: s(30),
+        apps: apps_cfg,
+    };
+    let t0 = Instant::now();
+    let streams = [
+        app(1000, "My Mic", "anything"),
+        app(9999, "Dettivo", "dettivod"),
+        app(5555, "Discord", "discord"),
+    ];
+
+    assert!(det.tick(t0, &streams, None, false, &cfg, true).is_empty());
+    assert!(
+        det.tick(t0 + s(25), &streams, None, false, &cfg, true)
+            .is_empty(),
+        "self PID, dettivo binary, and overridden-off Discord must never trigger"
+    );
+}

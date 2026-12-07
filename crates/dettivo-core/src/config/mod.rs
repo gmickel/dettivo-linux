@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 use dettivo_proto::methods::config::{Entry, Source, ValidationError};
 use serde_json::Value;
 
+pub use audio_schema::{AutoMode, MeetingAuto};
 pub use schema::{Config, DEFAULT_TOML, LogLevel};
 
 use crate::atomic;

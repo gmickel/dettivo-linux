@@ -98,6 +98,16 @@ pub fn normalise(method: &str, mut value: Value, fixture: &Value) -> Value {
             result.insert("pipewire".into(), Value::Bool(true));
         }
     }
+    if method == "meetings.auto.status" {
+        if let Some(result) = value["result"].as_object_mut() {
+            assert!(
+                result["active"].is_boolean(),
+                "active: {}",
+                result["active"]
+            );
+            result.insert("active".into(), Value::Bool(true));
+        }
+    }
     if method == "config.path" {
         if let Some(result) = value["result"].as_object_mut() {
             for v in result.values_mut() {

@@ -59,6 +59,76 @@
         ],
         "semantic_search": false
       },
+      "hotkeys": {
+        "available": [],
+        "backend": "none"
+      },
+      "insert": {
+        "methods": [
+          "insert.undo",
+          "insert.target",
+          "insert.allow_self_target"
+        ]
+      },
+      "insert_modes": [
+        "raw",
+        "polish",
+        "clipboard_only"
+      ],
+      "knowledge": {
+        "ask_with_citations": false,
+        "semantic_search": false
+      },
+      "llm": {
+        "local_available": false,
+        "methods": [
+          "llm.providers.list",
+          "llm.endpoints.trust",
+          "llm.endpoints.list",
+          "llm.models.status",
+          "llm.models.download",
+          "llm.models.cancel",
+          "llm.models.delete",
+          "llm.engine.status"
+        ],
+        "providers": [
+          "local",
+          "ollama",
+          "openai_compatible"
+        ]
+      },
+      "meeting_templates": false,
+      "meetings": {
+        "checkpoint_schema": 1,
+        "methods": [
+          "meetings.recover",
+          "meetings.discard",
+          "meetings.disclosure.get",
+          "meetings.disclosure.acknowledge",
+          "meetings.diarize",
+          "meetings.speakers.list",
+          "meetings.speakers.rename",
+          "meetings.speakers.suggest",
+          "meetings.notes.get",
+          "meetings.notes.set",
+          "meetings.analyze",
+          "meetings.analysis.get",
+          "meetings.rename",
+          "meetings.segments",
+          "meetings.dismiss",
+          "meetings.auto.status"
+        ]
+      },
+      "platform": {
+        "compositor": "Hyprland",
+        "gpu": "vulkan",
+        "insertion_backend": "virtual_keyboard",
+        "os": "linux",
+        "session": "wayland",
+        "tier": "gpu",
+        "tier_reason": "a Vulkan device is installed and dettivo-engine-whisper runs on it",
+        "transport": "unix_socket"
+      },
       "polish": {
         "custom_presets": true,
         "modes": [
@@ -80,63 +150,14 @@
           "veryCasual"
         ]
       },
-      "llm": {
-        "local_available": false,
-        "methods": [
-          "llm.providers.list",
-          "llm.endpoints.trust",
-          "llm.endpoints.list",
-          "llm.models.status",
-          "llm.models.download",
-          "llm.models.cancel",
-          "llm.models.delete",
-          "llm.engine.status"
-        ],
-        "providers": [
-          "local",
-          "ollama",
-          "openai_compatible"
-        ]
-      },
-      "hotkeys": {
-        "available": [],
-        "backend": "none"
-      },
-      "insert": {
-        "methods": [
-          "insert.undo",
-          "insert.target",
-          "insert.allow_self_target"
-        ]
-      },
-      "insert_modes": [
-        "raw",
-        "polish",
-        "clipboard_only"
-      ],
-      "knowledge": {
-        "ask_with_citations": false,
-        "semantic_search": false
-      },
-      "meeting_templates": false,
-      "platform": {
-        "compositor": "Hyprland",
-        "gpu": "vulkan",
-        "insertion_backend": "virtual_keyboard",
-        "os": "linux",
-        "session": "wayland",
-        "tier": "gpu",
-        "tier_reason": "a Vulkan device is installed and dettivo-engine-whisper runs on it",
-        "transport": "unix_socket"
-      },
-      "retention": {
-        "auto_delete": false,
-        "delete": true
-      },
       "rest": {
         "bind": "127.0.0.1",
         "enabled": false,
         "port": 45831
+      },
+      "retention": {
+        "auto_delete": false,
+        "delete": true
       },
       "speech": {
         "methods": [
@@ -157,25 +178,6 @@
         "chunk_max_bytes": 1048576,
         "max_inflight": 4,
         "timeout_seconds": 120
-      },
-      "meetings": {
-        "checkpoint_schema": 1,
-        "methods": [
-          "meetings.recover",
-          "meetings.discard",
-          "meetings.disclosure.get",
-          "meetings.disclosure.acknowledge",
-          "meetings.diarize",
-          "meetings.speakers.list",
-          "meetings.speakers.rename",
-          "meetings.speakers.suggest",
-          "meetings.notes.get",
-          "meetings.notes.set",
-          "meetings.analyze",
-          "meetings.analysis.get",
-          "meetings.rename",
-          "meetings.segments"
-        ]
       }
     }
   }

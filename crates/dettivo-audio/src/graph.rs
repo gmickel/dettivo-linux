@@ -22,6 +22,8 @@ use pw::thread_loop::ThreadLoopRc;
 use pw::types::ObjectType;
 
 use crate::CaptureError;
+pub use crate::mic_activity::ActiveMicApp;
+use crate::mic_activity::classify_input_stream;
 
 /// What a capture whose PipeWire went away ends with.
 pub const LOST: &str = "PipeWire went away";
@@ -49,6 +51,8 @@ pub struct Node {
 pub struct State {
     /// Nodes by object id.
     pub nodes: BTreeMap<u32, Node>,
+    /// External microphone capture streams by PipeWire object id.
+    pub mic_streams: BTreeMap<u32, ActiveMicApp>,
     /// The node name `default.audio.source` names, when any.
     pub default_source: Option<String>,
     /// The node name `default.audio.sink` names, when any.
@@ -58,12 +62,14 @@ pub struct State {
 /// Who wants to hear about default-source changes.
 type DefaultWatcher = Sender<Option<String>>;
 
-/// Who wants to hear about default-source, default-sink and node removals.
+/// Who wants to hear about default-source, default-sink, node removals and
+/// active microphone streams.
 #[derive(Default)]
 struct Watchers {
     source: Vec<DefaultWatcher>,
     sink: Vec<DefaultWatcher>,
     removed: Vec<Sender<String>>,
+    mic_apps: Vec<Sender<Vec<ActiveMicApp>>>,
 }
 
 /// The live graph.
@@ -122,8 +128,10 @@ impl Graph {
             Rc::new(RefCell::new(None));
 
         let state_add = state.clone();
+        let watchers_add = watchers.clone();
         let state_remove = state.clone();
         let watchers_remove = watchers.clone();
+        let self_pid = std::process::id();
         let registry_for_bind = registry.clone();
         let metadata_slot = metadata.clone();
         let state_meta = state.clone();
@@ -139,29 +147,44 @@ impl Graph {
                         let class = props.get("media.class").unwrap_or("");
                         let is_source = class == "Audio/Source";
                         let is_sink = class == "Audio/Sink";
-                        if !(is_source || is_sink) {
-                            return;
+                        if is_source || is_sink {
+                            let name = props.get("node.name").unwrap_or("").to_string();
+                            let description = props
+                                .get("node.description")
+                                .or_else(|| props.get("node.nick"))
+                                .unwrap_or(&name)
+                                .to_string();
+                            state_add
+                                .lock()
+                                .unwrap_or_else(|p| p.into_inner())
+                                .nodes
+                                .insert(
+                                    global.id,
+                                    Node {
+                                        id: global.id,
+                                        name,
+                                        description,
+                                        is_source,
+                                        is_sink,
+                                    },
+                                );
+                        } else if let Some(app) = classify_input_stream(
+                            class,
+                            props.get("node.name").unwrap_or(""),
+                            props.get("application.name"),
+                            props.get("application.process.binary"),
+                            props.get("application.process.id"),
+                            props.get("stream.capture.sink"),
+                            self_pid,
+                        ) {
+                            let snapshot: Vec<ActiveMicApp> = {
+                                let mut s = state_add.lock().unwrap_or_else(|p| p.into_inner());
+                                s.mic_streams.insert(global.id, app);
+                                s.mic_streams.values().cloned().collect()
+                            };
+                            let mut ws = watchers_add.lock().unwrap_or_else(|p| p.into_inner());
+                            ws.mic_apps.retain(|w| w.send(snapshot.clone()).is_ok());
                         }
-                        let name = props.get("node.name").unwrap_or("").to_string();
-                        let description = props
-                            .get("node.description")
-                            .or_else(|| props.get("node.nick"))
-                            .unwrap_or(&name)
-                            .to_string();
-                        state_add
-                            .lock()
-                            .unwrap_or_else(|p| p.into_inner())
-                            .nodes
-                            .insert(
-                                global.id,
-                                Node {
-                                    id: global.id,
-                                    name,
-                                    description,
-                                    is_source,
-                                    is_sink,
-                                },
-                            );
                     }
                     ObjectType::Metadata => {
                         if props.get("metadata.name") != Some("default") {
@@ -215,14 +238,23 @@ impl Graph {
                 }
             })
             .global_remove(move |id| {
-                let removed = state_remove
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .nodes
-                    .remove(&id);
-                if let Some(node) = removed {
+                let (removed_node, mic_snapshot) = {
+                    let mut s = state_remove.lock().unwrap_or_else(|p| p.into_inner());
+                    let node = s.nodes.remove(&id);
+                    let mic = s
+                        .mic_streams
+                        .remove(&id)
+                        .map(|_| s.mic_streams.values().cloned().collect::<Vec<_>>());
+                    (node, mic)
+                };
+                if removed_node.is_some() || mic_snapshot.is_some() {
                     let mut ws = watchers_remove.lock().unwrap_or_else(|p| p.into_inner());
-                    ws.removed.retain(|w| w.send(node.name.clone()).is_ok());
+                    if let Some(node) = removed_node {
+                        ws.removed.retain(|w| w.send(node.name.clone()).is_ok());
+                    }
+                    if let Some(snapshot) = mic_snapshot {
+                        ws.mic_apps.retain(|w| w.send(snapshot.clone()).is_ok());
+                    }
                 }
             })
             .register();
@@ -245,14 +277,26 @@ impl Graph {
         })
     }
 
-    /// A snapshot of the nodes and the default source.
+    /// A snapshot of the nodes, active mic streams and defaults.
     pub fn snapshot(&self) -> State {
         let s = self.state.lock().unwrap_or_else(|p| p.into_inner());
         State {
             nodes: s.nodes.clone(),
+            mic_streams: s.mic_streams.clone(),
             default_source: s.default_source.clone(),
             default_sink: s.default_sink.clone(),
         }
+    }
+
+    /// External applications currently capturing from a microphone.
+    pub fn active_mic_apps(&self) -> Vec<ActiveMicApp> {
+        self.state
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .mic_streams
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// The node the default sink resolves to (its monitor is the system
@@ -311,6 +355,17 @@ impl Graph {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .removed
+            .push(tx);
+        rx
+    }
+    /// A channel that receives the updated external mic-app list whenever
+    /// an input stream enters or leaves the PipeWire graph.
+    pub fn watch_mic_apps(&self) -> Receiver<Vec<ActiveMicApp>> {
+        let (tx, rx) = mpsc::channel();
+        self.watchers
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .mic_apps
             .push(tx);
         rx
     }

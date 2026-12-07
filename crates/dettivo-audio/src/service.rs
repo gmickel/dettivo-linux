@@ -13,7 +13,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::capture::Capture;
-use crate::graph::{Graph, LOST, Node, State};
+use crate::graph::{ActiveMicApp, Graph, LOST, Node, State};
 use crate::{CaptureError, EndReason, Event, Target};
 
 /// How often the audio thread tries PipeWire again while it is gone.
@@ -178,6 +178,12 @@ impl AudioService {
             return State::default();
         }
         rx.recv_timeout(Duration::from_secs(2)).unwrap_or_default()
+    }
+
+    /// External applications currently capturing from a microphone
+    /// (excluding Dettivo's own streams); empty while PipeWire is gone.
+    pub fn active_mic_apps(&self) -> Vec<ActiveMicApp> {
+        self.snapshot().mic_streams.into_values().collect()
     }
 
     /// The node the default source resolves to.

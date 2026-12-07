@@ -13,6 +13,8 @@
 //! the settled row replaces it (ADR 0071); `overlap` keeps a dictation
 //! beside the meeting out of its microphone track.
 
+mod call_classify;
+pub mod call_detect;
 pub mod checkpoint;
 pub mod diarize;
 pub mod finalize;

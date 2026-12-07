@@ -5,7 +5,8 @@ A meeting records both sides of a call and survives what a call throws at it. `d
 ```
 dettivo meetings disclosure [--acknowledge]     # the recording notice, once
 dettivo meetings start [--title T] [--language L] [--no-system-audio] [--acknowledge-disclosure]
-dettivo meetings status <id>                    # recording | stopping | stopped | partial, the takes, the recoverables
+dettivo meetings status [id]                    # meeting state and takes, or call-detection status without an id
+dettivo meetings dismiss <offer-id>             # dismiss an active call offer and snooze that call
 dettivo meetings stop <id>                      # answers stopping, then the meeting is stopped
 dettivo meetings cancel <id>                    # drops the takes
 dettivo meetings list | get <id> | segments <id> [--since <cursor>] [--follow] | search <words>
@@ -61,7 +62,19 @@ By default (`[meetings] dictation_overlap = "exclude"`, [docs/config.md](config.
 
 Dictation and the meeting must run on separate engine processes, which means different providers: two Whisper models share the one Whisper process. A fresh install uses Whisper for both, so the start is refused with `sessionActive` and the pill shows `Meeting recording` with the reason. To dictate during meetings, name a Whisper model for meetings and select Parakeet for dictation: `dettivo config set speech.meeting_model large-v3-turbo`, then `dettivo speech selection set --provider parakeet`. Set the meeting model first: with `meeting_model` empty a meeting uses the dictation provider, and Parakeet is dictation-only. No cue plays and media is left alone while a meeting captures (ADR 0106).
 
-`system.health` reports `recording_state = meeting` while one runs (`dictation` while a dictation runs beside it, and `active_jobs` counts both); `meetings.status` reports the state with `live_segment_count`, `live_last_end_ms`, `is_finalizing` and a Linux `capture` block (`duration_ms`, `microphone_takes`, `system_audio`, `is_partial`, `chunks_completed`, `chunks_total`, `reason`).
+`system.health` reports `recording_state = meeting` while one runs (`dictation` while a dictation runs beside it, and `active_jobs` counts both); `meetings.status` reports the state with `live_segment_count`, `live_last_end_ms`, `is_finalizing`, a Linux `capture` block (`duration_ms`, `microphone_takes`, `system_audio`, `is_partial`, `chunks_completed`, `chunks_total`, `reason`) and `auto_detect`.
+
+## Automatic call detection
+
+Dettivo watches external PipeWire microphone capture streams (ignoring its own streams and desktop monitor captures) and combines them with the focused browser host when a browser holds the microphone (ADR 0109):
+
+- **Known desktop call apps** (Zoom, Microsoft Teams, Slack, Discord, Tuple, Signal, Element) and **known web meeting hosts** (`meet.google.com`, `teams.microsoft.com`, `app.zoom.us`, `gather.town`, `discord.com`) trigger after 2 s of sustained microphone capture.
+- **Unknown browser tabs** holding the microphone trigger after 20 s to avoid false triggers on brief voice notes.
+- Brief microphone dropouts (up to 2 s) do not reset detection. Dismissing an offer (`dettivo meetings dismiss <offer-id>`) snoozes that call until its application has been off the microphone for 60 s.
+- Under `[meetings.auto] mode = "offer"` (the default), the daemon publishes `meeting.call_detected` (`offer_id`, `app_name`, `inferred_title`, `browser_host`) so the bar or OSD can offer Record or Dismiss.
+- Under `mode = "auto"`, recording starts automatically only when the one-time meeting disclosure has already been acknowledged; otherwise `"auto"` downgrades to `"offer"` and never records silently.
+- When an auto-started or offer-started meeting sees its call application leave the microphone for `[meetings.auto] end_grace_seconds` (default 30 s), the daemon stops and finalises the meeting automatically and publishes `meeting.call_ended`. Manually started meetings without an active offer are not auto-stopped.
+- `dettivo meetings status` (without a meeting id) and `dettivo doctor` report whether call detection is active, the configured mode, and any open offer. Per-app overrides live under `[meetings.auto.apps]` in `config.toml` ([docs/config.md](config.md)).
 
 ## Transcription
 

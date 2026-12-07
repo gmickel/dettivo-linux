@@ -1,0 +1,21 @@
+{
+  "capabilities": {},
+  "method": "meetings.auto.status",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "meetings.auto.status",
+    "params": {}
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "active": true,
+      "disclosure_acknowledged": false,
+      "effective_mode": "offer",
+      "end_grace_seconds": 30,
+      "mode": "offer"
+    }
+  }
+}

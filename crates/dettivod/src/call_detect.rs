@@ -1,0 +1,318 @@
+//! Background PipeWire call detector and automatic meeting lifecycle watcher.
+//!
+//! Periodically inspects external microphone capture streams from
+//! [`dettivo_audio::service::AudioService`], resolves the focused browser host
+//! only when a browser holds the microphone, advances the platform-agnostic
+//! [`CallDetector`] state machine, publishes `meeting.call_detected` and
+//! `meeting.call_ended`, and starts or stops meetings when configured and
+//! disclosure is acknowledged.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use dettivo_core::config::AutoMode as ConfigAutoMode;
+use dettivo_meeting::call_detect::{
+    AutoMode, CallDetectConfig, CallDetector, CallEvent, MicActivity, is_browser_activity,
+};
+use dettivo_proto::events::{MeetingCallDetectedPayload, MeetingCallEndedPayload, Topic};
+use dettivo_proto::id::Id;
+use dettivo_proto::methods::meetings_auto::{ActiveCallOffer, AutoDetectStatus};
+use serde_json::json;
+
+use crate::daemon::{Daemon, blocking};
+
+/// Poll interval for the background call watcher.
+const POLL_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Daemon-owned wrapper around [`CallDetector`].
+pub struct CallDetect {
+    detector: Mutex<CallDetector>,
+    running: AtomicBool,
+}
+
+impl Default for CallDetect {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CallDetect {
+    /// Creates a new detector bound to this daemon's PID.
+    pub fn new() -> Self {
+        Self {
+            detector: Mutex::new(CallDetector::new(std::process::id())),
+            running: AtomicBool::new(false),
+        }
+    }
+
+    /// True while the background watcher task is active.
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+
+    /// Snapshot of call-detection configuration, disclosure gate, and any open offer.
+    pub fn status(&self, daemon: &Daemon) -> AutoDetectStatus {
+        let loaded = daemon.config();
+        let auto = &loaded.config.meetings.auto;
+        let disclosure_acknowledged = daemon.meetings().disclosure().acknowledged;
+        let effective_mode = match auto.mode {
+            ConfigAutoMode::Auto if !disclosure_acknowledged => ConfigAutoMode::Offer,
+            other => other,
+        };
+        let active_offer = self
+            .detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .active_offer()
+            .map(|o| ActiveCallOffer {
+                offer_id: o.offer_id,
+                app_name: o.app_name,
+                inferred_title: o.inferred_title,
+                browser_host: o.browser_host,
+                downgraded_from_auto: o.downgraded_from_auto,
+            });
+        let pipewire_connected = daemon.audio().is_some_and(|a| a.connected());
+        let any_enabled = auto.mode != ConfigAutoMode::Off
+            || auto.apps.values().any(|m| *m != ConfigAutoMode::Off);
+        AutoDetectStatus {
+            active: self.is_running() && any_enabled && pipewire_connected,
+            mode: auto.mode.as_str().to_string(),
+            effective_mode: effective_mode.as_str().to_string(),
+            disclosure_acknowledged,
+            end_grace_seconds: auto.end_grace_seconds,
+            active_offer,
+        }
+    }
+
+    /// Dismisses an open offer by id, snoozing that call until it leaves the mic.
+    pub fn dismiss(&self, offer_id: &str) -> bool {
+        self.detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .dismiss(offer_id, Instant::now())
+    }
+
+    /// Links a newly started meeting to any currently open call offer so
+    /// auto-end tracks when that call leaves the microphone.
+    pub fn on_meeting_started(&self, meeting_id: &str) {
+        self.detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .accept_active_offer(meeting_id.to_string());
+    }
+
+    /// Clears call tracking after a manual stop or cancel and snoozes the call.
+    pub fn on_meeting_stopped(&self) {
+        self.detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .meeting_ended_externally(Instant::now());
+    }
+
+    /// Advances the detector by one observation and acts on emitted events.
+    pub fn step(
+        &self,
+        daemon: &Daemon,
+        now: Instant,
+        apps: &[MicActivity],
+        browser_host: Option<&str>,
+    ) {
+        let loaded = daemon.config();
+        let cfg = to_detect_config(&loaded.config.meetings.auto);
+        let active_meeting = daemon.meetings().snapshot().is_some();
+        let disclosure_acknowledged = daemon.meetings().disclosure().acknowledged;
+        let events = self
+            .detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .tick(
+                now,
+                apps,
+                browser_host,
+                active_meeting,
+                &cfg,
+                disclosure_acknowledged,
+            );
+        for event in events {
+            self.handle_event(daemon, event);
+        }
+    }
+
+    fn handle_event(&self, daemon: &Daemon, event: CallEvent) {
+        match event {
+            CallEvent::Offer(offer) => {
+                tracing::info!(
+                    offer_id = %offer.offer_id,
+                    app = %offer.app_name,
+                    downgraded = offer.downgraded_from_auto,
+                    "call detected; publishing recording offer"
+                );
+                daemon.bus().publish(
+                    Topic::MeetingCallDetected,
+                    json!(MeetingCallDetectedPayload {
+                        offer_id: offer.offer_id,
+                        app_name: offer.app_name,
+                        inferred_title: offer.inferred_title,
+                        browser_host: offer.browser_host,
+                        downgraded_from_auto: offer.downgraded_from_auto,
+                    }),
+                );
+            }
+            CallEvent::AutoStart {
+                app_key,
+                app_name,
+                inferred_title,
+                ..
+            } => {
+                tracing::info!(app = %app_name, "call detected in auto mode; starting meeting");
+                let params = json!({
+                    "capture": { "microphone": true, "system_audio": true },
+                    "title": inferred_title,
+                });
+                match crate::handlers::meetings::start(daemon, params) {
+                    Ok(val) => {
+                        if let Some(id) = val["ref"]["id"].as_str() {
+                            self.detector
+                                .lock()
+                                .unwrap_or_else(|p| p.into_inner())
+                                .track_meeting(id.to_string(), &app_key, app_name);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!(
+                            app = %app_name,
+                            error = %e.message,
+                            "auto-start meeting refused or failed"
+                        );
+                    }
+                }
+            }
+            CallEvent::OfferExpired { offer_id, app_name } => {
+                tracing::debug!(offer_id = %offer_id, app = %app_name, "call offer expired");
+                daemon.bus().publish(
+                    Topic::MeetingCallEnded,
+                    json!(MeetingCallEndedPayload {
+                        meeting_id: None,
+                        app_name,
+                        reason: "offer_expired".into(),
+                    }),
+                );
+            }
+            CallEvent::CallEnded {
+                meeting_id,
+                app_name,
+                ..
+            } => {
+                let live_matches = daemon
+                    .meetings()
+                    .snapshot()
+                    .is_some_and(|s| s.meeting_id == meeting_id);
+                if live_matches {
+                    tracing::info!(
+                        meeting_id = %meeting_id,
+                        app = %app_name,
+                        "call left microphone; stopping meeting"
+                    );
+                    let params = json!({ "meeting_id": meeting_id });
+                    if let Err(e) = crate::handlers::meetings::stop(daemon, params) {
+                        tracing::warn!(
+                            meeting_id = %meeting_id,
+                            error = %e.message,
+                            "auto-stop meeting failed"
+                        );
+                    }
+                    daemon.bus().publish(
+                        Topic::MeetingCallEnded,
+                        json!(MeetingCallEndedPayload {
+                            meeting_id: Id::new(meeting_id).ok(),
+                            app_name,
+                            reason: "call_left_microphone".into(),
+                        }),
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn to_detect_config(cfg: &dettivo_core::config::MeetingAuto) -> CallDetectConfig {
+    let map_mode = |m: ConfigAutoMode| match m {
+        ConfigAutoMode::Off => AutoMode::Off,
+        ConfigAutoMode::Offer => AutoMode::Offer,
+        ConfigAutoMode::Auto => AutoMode::Auto,
+    };
+    let apps: BTreeMap<String, AutoMode> = cfg
+        .apps
+        .iter()
+        .map(|(k, v)| (k.trim().to_ascii_lowercase(), map_mode(*v)))
+        .collect();
+    CallDetectConfig {
+        mode: map_mode(cfg.mode),
+        end_grace: Duration::from_secs(cfg.end_grace_seconds),
+        apps,
+    }
+}
+
+fn probe_browser_host(daemon: &Daemon) -> Option<String> {
+    let settings = daemon.insert_settings();
+    blocking(|| {
+        let session = daemon.insert.session();
+        daemon
+            .insert
+            .probe(&session, &settings)
+            .target
+            .and_then(|t| t.browser_host)
+    })
+}
+
+struct RunningGuard<'a>(&'a AtomicBool);
+impl Drop for RunningGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Runs the background PipeWire call watcher until the task is aborted.
+pub async fn supervise(daemon: Arc<Daemon>) {
+    daemon.call_detect().running.store(true, Ordering::SeqCst);
+    let _guard = RunningGuard(&daemon.call_detect().running);
+    let mut tick = tokio::time::interval(POLL_INTERVAL);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tick.tick().await;
+        let loaded = daemon.config();
+        let auto = &loaded.config.meetings.auto;
+        let any_enabled = auto.mode != ConfigAutoMode::Off
+            || auto.apps.values().any(|m| *m != ConfigAutoMode::Off);
+        if !any_enabled {
+            daemon
+                .call_detect()
+                .step(&daemon, Instant::now(), &[], None);
+            continue;
+        }
+        let apps: Vec<MicActivity> = daemon
+            .audio()
+            .map(|audio| {
+                audio
+                    .active_mic_apps()
+                    .into_iter()
+                    .map(|a| MicActivity {
+                        pid: a.pid,
+                        app_name: a.app_name,
+                        binary: a.binary,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let browser_host = if apps.iter().any(is_browser_activity) {
+            probe_browser_host(&daemon)
+        } else {
+            None
+        };
+        daemon
+            .call_detect()
+            .step(&daemon, Instant::now(), &apps, browser_host.as_deref());
+    }
+}

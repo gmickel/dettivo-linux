@@ -280,6 +280,9 @@ pub fn start(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError
             .analysis()
             .set_override(&snapshot.meeting_id, analyze);
     }
+    daemon
+        .call_detect()
+        .on_meeting_started(&snapshot.meeting_id);
     json(StartResult {
         reference: reference(&snapshot.meeting_id)?,
         job: JobStatus {
@@ -315,6 +318,7 @@ pub fn stop(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError>
     let id = p.meeting_id.as_str();
     if let Some(live) = daemon.meetings().snapshot().filter(|s| s.meeting_id == id) {
         daemon.meetings().stop().map_err(meeting_error)?;
+        daemon.call_detect().on_meeting_stopped();
         return json(StopResult {
             reference: reference(id)?,
             job: JobStatus {
@@ -354,6 +358,7 @@ pub fn cancel(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcErro
     let id = p.meeting_id.as_str();
     if let Some(live) = daemon.meetings().snapshot().filter(|s| s.meeting_id == id) {
         daemon.meetings().cancel().map_err(meeting_error)?;
+        daemon.call_detect().on_meeting_stopped();
         return json(CancelResult {
             reference: reference(id)?,
             job: JobStatus {
@@ -474,5 +479,6 @@ pub fn status(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcErro
         job,
         capture: Some(capture_of(row, live.as_ref(), finalizing.as_ref())),
         recoverable: recoverable(daemon)?,
+        auto_detect: Some(daemon.call_detect().status(daemon)),
     })
 }

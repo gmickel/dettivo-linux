@@ -98,6 +98,8 @@ const STATEFUL: &[&str] = &[
     "meetings/delete.json",
     "meetings/recover.json",
     "meetings/discard.json",
+    "meetings/dismiss.json",
+    "meetings/auto.status.json",
     "meetings/disclosure.acknowledge.json",
     "meetings/notes.set.json",
     "meetings/analyze.json",
@@ -204,7 +206,7 @@ fn implemented_fixtures_pass_against_the_live_socket() {
             if method == "system.diagnostics" {
                 let diagnostic: dettivo_proto::methods::system::DiagnosticsResult =
                     serde_json::from_value(actual["result"].clone()).unwrap();
-                assert_eq!(diagnostic.probes.len(), 13);
+                assert_eq!(diagnostic.probes.len(), 14);
                 assert!(
                     diagnostic
                         .probes

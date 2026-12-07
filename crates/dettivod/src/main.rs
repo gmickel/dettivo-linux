@@ -12,6 +12,7 @@ mod actions;
 mod analysis;
 mod args;
 mod auth;
+mod call_detect;
 mod daemon;
 mod diarization;
 mod diarization_choice;
@@ -187,6 +188,7 @@ fn main() -> ExitCode {
         ready_screen::watch(daemon.clone());
         let session_lock = tokio::spawn(ready_session::watch(daemon.clone()));
         let ready = tokio::spawn(ready::supervise(daemon.clone()));
+        let call_detect = tokio::spawn(call_detect::supervise(daemon.clone()));
         // One deadline from the signal: the drain, the listener release
         // and every stop below share `[daemon] shutdown_timeout_ms`.
         let deadline = server::run(daemon.clone(), acquired).await;
@@ -200,6 +202,7 @@ fn main() -> ExitCode {
         maintenance.abort();
         downloads.abort();
         ready.abort();
+        call_detect.abort();
         session_lock.abort();
         let d = daemon.clone();
         shutdown::within(deadline, "microphone ready", move || {

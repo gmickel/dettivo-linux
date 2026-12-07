@@ -16,6 +16,7 @@ use dettivo_insert::{Mock, Session, Settings};
 use dettivo_proto::capabilities::IpcMode;
 
 use crate::analysis::Analysis;
+use crate::call_detect::CallDetect;
 use crate::diarization::Diarization;
 use crate::dictation::Dictation;
 use crate::engines::Engines;
@@ -60,6 +61,7 @@ pub struct Daemon {
     bus: Arc<EventBus>,
     dictation: Dictation,
     meetings: Meetings,
+    call_detect: CallDetect,
     analysis: Arc<Analysis>,
     meeting_archive: Arc<MeetingArchive>,
     history: Arc<History>,
@@ -191,6 +193,7 @@ impl Daemon {
             bus,
             dictation,
             meetings,
+            call_detect: CallDetect::new(),
             analysis,
             meeting_archive,
             history,
@@ -234,9 +237,11 @@ impl Daemon {
         insert_settings(&self.config())
     }
 
-    /// The hotkey service.
     pub fn hotkeys(&self) -> &Hotkeys {
         &self.hotkeys
+    }
+    pub fn call_detect(&self) -> &CallDetect {
+        &self.call_detect
     }
 
     /// The self-target allowance of the first-run Try it step (ADR 0024).
