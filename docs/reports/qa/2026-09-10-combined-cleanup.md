@@ -8,10 +8,10 @@ fn-48 fixed all six security findings. fn-53 fixed 30 findings and rejected thre
 
 | Spec | Task state | Evidence record |
 |---|---|---|
-| fn-48 | Done | [Security task](../../../.flow/tasks/fn-48-cleanup-security-boundaries-6-review.1.md) |
-| fn-53 | Done | [Correctness task](../../../.flow/tasks/fn-53-cleanup-other-33-review-findings.1.md) |
+| fn-48 | Done | fn-48 security task record (archived) |
+| fn-53 | Done | fn-53 correctness task record (archived) |
 | fn-55 | Blocked on R2 and R5 | [Memory report](2026-09-10-desktop-memory.md) |
-| fn-52 | Done | [Simplification task](../../../.flow/tasks/fn-52-cleanup-delete-and-simplify-29-review.1.md) |
+| fn-52 | Done | fn-52 simplification task record (archived) |
 
 Flow therefore has 71 of 77 criteria claimed by completed tasks. The six fn-55 criteria belong to its still-blocked task; R1, R3, R4 and R6 are implemented, while R2 and R5 remain unmet. The separate fn-38 human design checkpoint is unchanged. No planning, model review, review bot, merge, installation or release ran in this continuation.
 
@@ -56,7 +56,7 @@ Compared with fn-53, 580 of 590 rendered PNGs are byte- and pixel-identical. The
 
 These are fixture renders, retained as evidence rather than approved baselines. No renderer policy, reference image, visual tolerance or fn-38 approval changed.
 
-The supplemental live export check found one separate P2 cosmetic defect. The raw-text checkbox is 393 pixels wide inside a 352-pixel content column; its label extends beyond the sheet border in two fresh observations. Export content is correct. The [finding](../../../.flow/memory/bug/ui/meeting-export-option-text-extends-2026-09-10.md) records the steps and geometry. It remains open and is outside the requested cleanup findings.
+The supplemental live export check found one separate P2 cosmetic defect. The raw-text checkbox is 393 pixels wide inside a 352-pixel content column; its label extends beyond the sheet border in two fresh observations. Export content is correct. The archived UI bug note (`meeting-export-option-text-extends-2026-09-10`) records the steps and geometry. It remains open and is outside the requested cleanup findings.
 
 ![Export option label extends beyond the sheet](combined-20260910/export-label-overflow.png)
 
