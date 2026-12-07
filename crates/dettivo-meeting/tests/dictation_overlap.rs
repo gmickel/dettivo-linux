@@ -1,5 +1,6 @@
 //! A dictation beside a meeting: under `exclude` the microphone take is
-//! silence for exactly the span, by capture time, and the span is
+//! silence for exactly the span by capture time, its end widened by the
+//! stamp margin, and the span is
 //! journaled and listed in `metadata.json`, while the system take keeps
 //! every sample; a tap's span silences nothing; under `keep` the link
 //! marks nothing and the microphone take keeps every sample.
@@ -76,17 +77,21 @@ fn exclude_silences_the_span_on_the_microphone_alone_and_records_it() {
     let silent: Vec<usize> = (0..mic.len()).filter(|&i| mic[i] == 0).collect();
     // Sample i was captured at origin + (i + 1) / 16 ms.
     assert_eq!(silent.first(), Some(&7_999), "from the sample at 500 ms");
-    assert_eq!(silent.last(), Some(&15_998), "to the last before 1000 ms");
-    assert_eq!(silent.len(), 8_000);
+    assert_eq!(
+        silent.last(),
+        Some(&16_798),
+        "to the last before 1000 + 50 ms"
+    );
+    assert_eq!(silent.len(), 8_800);
     let system = samples(&dir.join("system.wav"));
     assert!(system.len() == 32_000 && system.iter().all(|&s| s != 0));
 
-    assert_eq!(overlap::excluded_spans(&dir), [(500, 1000)]);
+    assert_eq!(overlap::excluded_spans(&dir), [(500, 1050)]);
     let metadata: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join(METADATA_FILE)).unwrap()).unwrap();
     assert_eq!(
         metadata["dictation_spans"],
-        serde_json::json!([{"start_ms": 500, "end_ms": 1000}])
+        serde_json::json!([{"start_ms": 500, "end_ms": 1050}])
     );
 }
 

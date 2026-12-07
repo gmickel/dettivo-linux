@@ -317,6 +317,7 @@ void OsdHostTest::aDictationBesideAMeetingHandsThePillBack()
     const QJsonObject why{{QStringLiteral("reason"), QStringLiteral("the meeting is transcribing on the whisper engine")}};
     link.notify(QStringLiteral("dictation.state"), dictation("failed", "idle", why));
     link.notify(QStringLiteral("dictation.state"), dictation("idle", "failed", why));
+    link.notify(QStringLiteral("meeting.state"), recording); // a microphone restart
     QCOMPARE(model.state(), QStringLiteral("error"));
     QCOMPARE(model.title(), QStringLiteral("Meeting recording"));
     QCOMPARE(model.reason(), why.value(QStringLiteral("reason")).toString());

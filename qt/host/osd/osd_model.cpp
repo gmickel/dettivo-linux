@@ -344,6 +344,7 @@ void OsdModel::applyCompletion(const QJsonObject &payload)
 void OsdModel::applyFailure(const QString &reason)
 {
     ++m_take;
+    m_meeting = false; // the error owns the pill until it hides
     Texts t;
     if (reason.startsWith(QStringLiteral("device lost"))) {
         t.title = tr("No microphone");

@@ -26,6 +26,13 @@ use crate::worker::{TrackState, Worker};
 /// dictation start takes to mark it.
 pub const HOLDBACK: Duration = Duration::from_millis(1000);
 
+/// How far a span's end reaches past the moment the dictation's capture
+/// stopped: a chunk is stamped when the capture delivers it, at most one
+/// PipeWire quantum after its last sample was captured (21 ms at the
+/// default 1024 frames at 48 kHz, 43 ms at 2048), so a chunk captured
+/// before the end can carry a stamp past it.
+pub const END_MARGIN: Duration = Duration::from_millis(50);
+
 /// The journal event of one excluded span.
 pub const EXCLUDED: &str = "dictation_excluded";
 
@@ -163,10 +170,11 @@ impl DictationLink {
         self.spans().map(|s| s.begin(from)).is_some()
     }
 
-    /// Ends the marked dictation at `at`, once its capture stopped.
+    /// Ends the marked dictation at `at`, once its capture stopped, plus
+    /// [`END_MARGIN`].
     pub fn ended(&self, at: Instant) {
         if let Some(s) = self.spans() {
-            s.end(at);
+            s.end(at + END_MARGIN);
         }
     }
 
