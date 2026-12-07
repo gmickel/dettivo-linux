@@ -106,6 +106,7 @@ QJsonArray settingsEntries()
         entry("models.catalogue_file", QStringLiteral(""), "default"),
         entry("models.mirror_url", QStringLiteral(""), "default"),
         entry("polish.transforms", list({"fixGrammar", "removeFillers", "smartPunctuation"}), "default"),
+        entry("polish.cleanup_model", QStringLiteral("dettivo-cleanup-v1"), "default"),
         entry("polish.default_preset", QStringLiteral("generic"), "default"),
         entry("polish.default_style", QStringLiteral("asDictated"), "default"),
         entry("insert.backend", QStringLiteral("auto"), "default"),

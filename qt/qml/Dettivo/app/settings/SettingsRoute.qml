@@ -134,6 +134,7 @@ Item {
     Component {
         id: polishPage
         PolishSection {
+            cleanup: root.modelsTable ? root.modelsTable.cleanup : null
             settings: root.settings
             title: root.routeTitle
         }

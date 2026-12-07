@@ -8,6 +8,10 @@ import Dettivo
 SettingsPage {
     id: root
 
+    // The host's CleanupModel (ModelsTable.cleanup).
+    property var cleanup: null
+    readonly property string mode: root.settings && root.revision >= 0 ? root.settings.text("dictation.mode") : ""
+
     section: "polish"
     subtitle: qsTr("Choose how Dettivo cleans up your words before inserting them.")
 
@@ -30,10 +34,15 @@ SettingsPage {
         SettingRow {
             choiceLabels: [qsTr("Raw"), qsTr("Polish"), qsTr("Enhanced")]
             choices: ["raw", "deterministic_polish", "enhanced"]
-            hint: qsTr("what runs after recognition")
+            hint: root.mode === "raw" ? qsTr("the engine's words, with your replacements and spoken punctuation") : root.mode === "enhanced" ? qsTr("a language model rewrites the take; Polish whenever it is slow or missing") : qsTr("recommended · fast local cleanup on your CPU, the rules until its model is downloaded")
             key: "dictation.mode"
             kind: "choice"
             label: qsTr("Dictation mode")
+            settings: root.settings
+        }
+
+        CleanupModelRow {
+            cleanup: root.cleanup
             settings: root.settings
         }
 

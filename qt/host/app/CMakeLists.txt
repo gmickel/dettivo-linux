@@ -12,6 +12,8 @@ add_library(dettivo-app-host STATIC
     app_journal.h
     app_state.cpp
     app_state.h
+    cleanup_model.cpp
+    cleanup_model.h
     cli_runner.cpp
     cli_runner.h
     config_binding.cpp
@@ -95,6 +97,12 @@ target_link_libraries(dettivo-app-sample-data-test PRIVATE dettivo-app-host Dett
 add_test(NAME dettivo-app-sample-data-test COMMAND dettivo-app-sample-data-test)
 set_tests_properties(dettivo-app-sample-data-test PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DETTIVO_OMARCHY_THEME_DIR=/nonexistent;DETTIVO_REDUCED_MOTION=0")
+
+# The Polish route's cleanup model row against the fake link (ADR 0111).
+qt_add_executable(dettivo-app-cleanup-model-test app_cleanup_model_test.cpp fake_link.h)
+target_link_libraries(dettivo-app-cleanup-model-test PRIVATE dettivo-app-host Qt6::Test)
+add_test(NAME dettivo-app-cleanup-model-test COMMAND dettivo-app-cleanup-model-test)
+set_tests_properties(dettivo-app-cleanup-model-test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # First run against the same fake link (ADR 0024): the decision, the three
 # steps' facts and actions, the sample.
