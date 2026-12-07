@@ -172,11 +172,12 @@ while_dictating = "nothing"
 [dictation]
 # Language code (en, de, ...) or auto.
 language = "auto"
-# raw (the engine's text with the raw pipeline), deterministic_polish (the
-# Polish pass, no model; "polish" is the contract's alias) or enhanced (Polish,
-# then a language model rewrite through [llm]; falls back to Polish with a
-# notice when no provider answers in time).
-mode = "raw"
+# deterministic_polish (the Polish pass: the cleanup tagger of [polish]
+# cleanup_model, or its rules while the model is not downloaded; "polish" is
+# the contract's alias), raw (the engine's text with the raw pipeline) or
+# enhanced (Polish, then a language model rewrite through [llm]; falls back
+# to Polish with a notice when no provider answers in time).
+mode = "deterministic_polish"
 # Terms the engine is primed with: names, products, jargon. An entry is a
 # term ("Dettivo") or a table naming how it tends to be misheard
 # ({ term = "Clef", sounds_like = ["clay", "cleff"] }); at most 500 entries,
@@ -475,6 +476,11 @@ default_preset = "generic"
 # The global style: asDictated (each preset picks its own), formal, casual,
 # veryCasual.
 default_style = "asDictated"
+# The cleanup tagger the Polish pass runs (docs/polish.md): a catalogue model
+# under <models>/cleanup/ that `dettivo speech download --provider cleanup
+# --model dettivo-cleanup-v1` fetches. Empty runs the rules only, as does a
+# model that is not downloaded yet.
+cleanup_model = "dettivo-cleanup-v1"
 # Named custom rules, edited through `dettivo polish rules`; an enabled rule
 # joins every Enhanced rewrite. Each is { id, name, enabled, content } with
 # content up to 500 characters.

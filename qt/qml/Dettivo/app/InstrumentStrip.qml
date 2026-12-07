@@ -24,11 +24,13 @@ Rectangle {
     signal meetingRequested
 
     // `revision` is read so the binding follows every config refresh.
+    // `deterministic_polish` is the file's spelling of the segment's
+    // `polish`, and the default.
     function configuredMode(revision) {
         if (!root.config || revision < 0)
-            return "raw";
-        const value = root.config.value("dictation.mode");
-        return value ? String(value) : "raw";
+            return "polish";
+        const value = String(root.config.value("dictation.mode") || "polish");
+        return value === "deterministic_polish" ? "polish" : value;
     }
 
     border.color: Theme.roleBorder

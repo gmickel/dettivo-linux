@@ -1,0 +1,14 @@
+{
+  "id": 7,
+  "kind": "request",
+  "name": "tag",
+  "payload": {
+    "asr": "parakeet",
+    "lang": "en",
+    "pieces": [
+      "so."
+    ],
+    "style": "prose"
+  },
+  "v": 1
+}

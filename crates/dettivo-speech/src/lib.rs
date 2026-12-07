@@ -6,11 +6,14 @@
 //! trait through it (`engines`), the `LlmEngine` that drives the language
 //! model binary over the same supervisor (`llm`), the `DiarizeEngine`
 //! that drives the diarization binary (`diarize`, ADR 0035), the
+//! `CleanupEngine` that drives the dictation cleanup tagger (`cleanup`,
+//! ADR 0110), the
 //! coalescing `Preloader`, the hardware tier the benchmarks read
 //! (`tier`), and the speech gate a dictation take passes before a
 //! recognizer hears it (`gate`).
 
 pub mod catalogue;
+pub mod cleanup;
 pub mod custom;
 pub mod diarize;
 pub mod download;

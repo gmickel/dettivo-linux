@@ -176,7 +176,7 @@ check_engines_help() {
   local e
   # The diarization engines' help proves the sherpa-onnx and NeMo-Speech.cpp libraries load
   # from beside them (ADR 0035, ADR 0073).
-  for e in whisper parakeet llm diarize nemotron; do
+  for e in whisper parakeet llm diarize nemotron cleanup; do
     run "engine_help_$e" "dettivo-engine-$e --help" "$engines/dettivo-engine-$e" --help
   done
 }

@@ -4,6 +4,14 @@ Every release of Dettivo for Linux is listed here in the [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- Polish runs a cleanup tagger. `dettivo speech download --provider cleanup --model dettivo-cleanup-v1` fetches the 67 MB model once. From the next take on, Polish removes fillers, openers, stutters and self-corrections ("Tuesday, actually no, Wednesday" becomes "Wednesday"), restores punctuation and capitals, in English, German, French, Spanish, Italian, Portuguese and Dutch, and writes out numbers, times, units and addresses spoken in English or German. It runs on the CPU in its own process, `dettivo-engine-cleanup`. It never deletes a negation or a file name, path, URL, address, flag, version or code identifier, and never adds a word. Without the model, or whenever the tagger cannot answer within 3 s, Polish runs its rules as before, and `dettivo polish test` names the model that ran (`cleanup:dettivo-cleanup-v1` or `deterministic`). `[polish] cleanup_model = ""` turns it off ([docs/polish.md](docs/polish.md#the-cleanup-tagger), [ADR 0110](docs/adr/0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md)).
+
+### Changed
+
+- Dictation polishes by default: `[dictation] mode` now defaults to `deterministic_polish`. A file that sets `mode = "raw"` keeps raw dictation, and a request that names a mode gets that mode ([docs/config.md](docs/config.md)).
+
 ## [0.5.1] - 2026-11-14
 
 The Omarchy bar plugin loads again on Omarchy 4.5.

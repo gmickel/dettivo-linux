@@ -327,6 +327,7 @@ fn apply_mode_keeps_multi_segment_text_consistent_and_reports_enhanced_fallback(
         rules: &rules,
         llm: &llm,
         local: None,
+        cleanup: None,
     };
     let mut segs = vec![
         dettivo_proto::methods::meetings::Segment {

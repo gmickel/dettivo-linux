@@ -146,7 +146,7 @@ Text insertion (ADR 0007, [docs/insertion.md](insertion.md)).
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `language` | string | `"auto"` | The language the engine is told, or `auto` to detect. `dictation.start` may override it per session. |
-| `mode` | string | `"raw"` | `raw`, `deterministic_polish` (the contract's `polish` is an accepted alias) or `enhanced` ([docs/polish.md](polish.md)); any other string is `INVALID_PARAMS` naming the four. |
+| `mode` | string | `"deterministic_polish"` | `deterministic_polish` (the contract's `polish` is an accepted alias; the cleanup tagger of `[polish] cleanup_model`, or the rules while it is not downloaded), `raw` or `enhanced` ([docs/polish.md](polish.md)); any other string is `INVALID_PARAMS` naming the four. |
 | `vocabulary` | array of strings or `{ term, sounds_like }` tables | `[]` | Terms the engine is primed with (names, products, jargon). A table also names how the term tends to be misheard: `{ term = "Clef", sounds_like = ["clay", "cleff"] }`. Whisper gets the terms as a prompt; Parakeet gets each term with its spellings and rescores its transcript towards them; Enhanced gets each term with its spellings ([docs/dictation.md](dictation.md#vocabulary)). At most 500 entries, 64 characters a term, 16 spellings a term and 256 KiB for the whole list; a later term matching an earlier one in another case is dropped. `dettivo config set dictation.vocabulary '["Dettivo", { term = "Clef", sounds_like = ["clay"] }]'` takes both forms. |
 | `vocabulary_boost` | string | `"normal"` | How strongly Parakeet leans towards the vocabulary: `off`, `light`, `normal` or `strong`, adding 0, 4.0, 5.0 or 6.0 nats per token piece of a term when the term is weighed against the words heard ([docs/dictation.md](dictation.md#vocabulary)). `off` decodes exactly as with no vocabulary. Whisper ignores it. |
 | `replacements` | inline table | `{}` | Whole-word, case-insensitive replacements applied after recognition: `replacements = { teh = "the" }`. |
@@ -297,13 +297,14 @@ What the Omarchy plugin shows in the bar and in its panel ([docs/omarchy.md](oma
 
 ### `[polish]`
 
-The deterministic Polish pass and the app profiles (ADR 0023, [docs/polish.md](polish.md)).
+The Polish pass, its cleanup tagger and the app profiles (ADR 0023, ADR 0110, [docs/polish.md](polish.md)).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `transforms` | array of strings | `["fixGrammar", "removeFillers", "smartPunctuation"]` | The global transforms. The `code` preset never runs `smartPunctuation`, whatever this says. |
 | `default_preset` | string | `"generic"` | The preset an app with no profile and no built-in mapping takes: `email`, `code`, `chat`, `notes` or `generic`. |
 | `default_style` | string | `"asDictated"` | The global style: `asDictated` (each preset picks its own), `formal`, `casual` or `veryCasual`. |
+| `cleanup_model` | string | `"dettivo-cleanup-v1"` | The cleanup tagger the Polish pass runs (ADR 0110), a catalogue model under `<models>/cleanup/` that `dettivo speech download --provider cleanup --model dettivo-cleanup-v1` fetches. Empty runs the rules only, as does a model that is not downloaded. |
 | `rules` | array of tables | `[]` | The named custom rules, each `{ id, name, enabled, content }` with `content` at most 500 characters. An enabled rule joins every Enhanced rewrite. Edit them with `dettivo polish rules`; the daemon writes them back keeping your comments. |
 | `apps` | table of tables | Thunderbird to `email` | Per-app profiles keyed by the Wayland app id or X11 class (`"prefix*"` matches a family), each `{ preset, style?, post_processors?, custom_preset? }`. Editors, terminals, chat and note apps have built-in defaults a profile overrides. |
 | `sites` | table of tables | `{}` | Per-website profiles keyed by host or wildcard glob (`"mail.google.com"`, `"outlook.*"`, `"*.atlassian.net"`), each `{ preset, style?, post_processors?, custom_preset? }`. Matched before built-in site defaults and `[polish] apps` when dictating into a browser tab; edited through `dettivo polish sites`. |
@@ -372,7 +373,7 @@ Every key above has an editor on one of the app's settings routes ([docs/app.md]
 | `settings.agents` (Settings / Agents) | `ipc.auth_mode`, `ipc.socket`, `ipc.token_file`, `ipc.max_line_bytes`, `mcp.hardened`, `mcp.max_message_bytes`, `rest.enabled`, `rest.bind`, `rest.port`, `rest.max_body_bytes`, `rest.request_timeout_ms` |
 | `settings.diagnostics` (Settings / Diagnostics) | `qa.mode` |
 
-Ten keys have no row and are edited in the file or through the command line: `polish.rules`, an array of tables edited through `dettivo polish rules` and the Polish route's rule list; `polish.apps`, a table of tables edited through `dettivo polish apps` and the Polish route's app list; `polish.sites`, a table of tables edited through `dettivo polish sites`; `polish.presets`, a table of tables with nested lists; edited in the file; `dictation.vocabulary_boost`, Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`; `dictation.stop_phrase` and `dictation.clipboard_phrase`, spoken phrases, off when empty; `insert.submit_apps` and `insert.submit_delay_ms`, the Return after a dictation; all four set in the file or with `dettivo config set`; `meetings.auto.apps`, per-app call-detection overrides (off, offer, auto) edited in `config.toml`.
+Eleven keys have no row and are edited in the file or through the command line: `polish.rules`, an array of tables edited through `dettivo polish rules` and the Polish route's rule list; `polish.apps`, a table of tables edited through `dettivo polish apps` and the Polish route's app list; `polish.sites`, a table of tables edited through `dettivo polish sites`; `polish.presets`, a table of tables with nested lists; edited in the file; `dictation.vocabulary_boost`, Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`; `dictation.stop_phrase` and `dictation.clipboard_phrase`, spoken phrases, off when empty; `insert.submit_apps` and `insert.submit_delay_ms`, the Return after a dictation; all four set in the file or with `dettivo config set`; `meetings.auto.apps`, per-app call-detection overrides (off, offer, auto) edited in `config.toml`; `polish.cleanup_model`, the cleanup tagger's catalogue id, empty for the rules only, set in the file or with `dettivo config set`.
 
 ## Environment variables
 

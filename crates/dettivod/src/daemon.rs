@@ -175,6 +175,7 @@ impl Daemon {
         dictation.set_continuation(joins);
         dictation.set_submits(submits);
         dictation.set_local_llm(engines.local_llm());
+        dictation.set_cleanup(engines.cleanup().map(|c| c as _));
         let transfers = Transfers::new(&paths.cache_dir, crate::platform::transfer_caps());
         transfers.set_max_upload(
             config
@@ -349,6 +350,8 @@ impl Daemon {
         self.models.apply(&self.paths, &loaded);
         self.engines.apply(&self.paths, &loaded);
         self.dictation.set_local_llm(self.engines.local_llm());
+        self.dictation
+            .set_cleanup(self.engines.cleanup().map(|c| c as _));
         self.analysis.set_local_llm(self.engines.analysis_llm());
         self.history.apply(&loaded);
         self.transfers

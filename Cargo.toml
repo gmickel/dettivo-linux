@@ -19,6 +19,7 @@ members = [
     "crates/dettivo-engine-llm",
     "crates/sherpa-onnx-sys",
     "crates/dettivo-engine-diarize",
+    "crates/dettivo-engine-cleanup",
     "crates/nemo-speech-cpp-sys",
     "crates/dettivo-engine-nemotron",
     "crates/dettivod",
@@ -97,6 +98,9 @@ cc = "1"
 symphonia = { version = "0.6", default-features = false, features = ["wav", "aiff", "caf", "isomp4", "aac", "alac", "mp3", "flac", "ogg", "vorbis", "pcm"] }
 rubato = { version = "4", default-features = false }
 fancy-regex = "0.19"
+# The cleanup engine loads the ONNX Runtime library sherpa-onnx ships (ADR 0110).
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["load-dynamic"] }
+tokenizers = { version = "0.23", default-features = false, features = ["onig"] }
 url = "2"
 httparse = "1"
 

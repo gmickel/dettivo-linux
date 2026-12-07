@@ -344,7 +344,8 @@ fn speech_engines_reports_the_whisper_binary() {
             "dettivo-engine-parakeet",
             "dettivo-engine-llm",
             "dettivo-engine-diarize",
-            "dettivo-engine-nemotron"
+            "dettivo-engine-nemotron",
+            "dettivo-engine-cleanup"
         ]
     );
     let whisper = &rows[0];
@@ -369,4 +370,26 @@ fn speech_engines_reports_the_whisper_binary() {
         assert_eq!(shape.engines.len(), 3, "{}", f.path.display());
     }
     daemon.stop();
+}
+
+#[test]
+fn speech_models_status_lists_the_cleanup_model_only_when_asked_for() {
+    let daemon = Daemon::spawn(Tree::new(), &[]);
+    let all = daemon.result("speech.models.status", json!({}));
+    assert!(
+        all["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| m["provider"] != "cleanup"),
+        "{all}"
+    );
+    let named = daemon.result(
+        "speech.models.status",
+        json!({"provider": "cleanup", "model": "dettivo-cleanup-v1"}),
+    );
+    let rows = named["models"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{named}");
+    assert_eq!(rows[0]["id"], "dettivo-cleanup-v1");
+    assert_eq!(rows[0]["readiness"], "missing");
 }

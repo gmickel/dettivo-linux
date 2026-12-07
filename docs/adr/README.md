@@ -115,6 +115,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0107](0107-custom-speech-models-join-the-catalogue-under-the-checksum-taken-when-added.md) | Custom speech models join the catalogue under the checksum taken when they are added | Accepted 2026-12-07 |
 | [0108](0108-spoken-phrases-teach-and-submit-ease-daily-dictation.md) | A spoken stop phrase and clipboard phrase, a Return after the text in listed apps, and one-step vocabulary teaching ease daily dictation | Accepted 2026-12-07 |
 | [0109](0109-meetings-auto-detect-calls-from-pipewire-and-browser-context.md) | Meetings auto-detect calls from PipeWire microphone streams and browser context, honouring the disclosure gate | Accepted 2026-12-07, amends 0027 |
+| [0110](0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md) | Polish runs a neural cleanup tagger in its own engine process, falls back to its rules, and is the default dictation mode | Accepted 2026-12-07, amends 0003 and 0023 |
 
 ## Writing a record
 

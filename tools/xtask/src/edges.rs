@@ -86,6 +86,9 @@ pub const ALLOWED: &[(&str, &[&str])] = &[
         "dettivo-engine-diarize",
         &["dettivo-engine-proto", "sherpa-onnx-sys"],
     ),
+    // The cleanup tagger (ADR 0110) loads the ONNX Runtime library the
+    // diarization engine ships beside it at run time; no binding crate.
+    ("dettivo-engine-cleanup", &["dettivo-engine-proto"]),
     (
         "dettivo-engine-nemotron",
         &["dettivo-engine-proto", "nemo-speech-cpp-sys"],

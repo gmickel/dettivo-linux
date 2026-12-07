@@ -1,6 +1,6 @@
 # Polish
 
-Dictation has three modes. `raw` gives you the engine's words with your replacements and spoken punctuation applied, and the tokens you dictate kept whole: `index.ts`, `src/app/index.ts`, `https://example.com/docs`, `gordon@mickel.tech`, `v1.2.3`, `foo.bar()` and a backticked span come back byte for byte, with no sentence end on a dot inside them and no replacement rewriting inside them ([docs/dictation.md](dictation.md), `[dictation] protect_tokens`). `deterministic_polish` cleans them up — the fillers gone, the casing and punctuation right, spoken paths and lists put back together, and those same tokens left exactly as dictated — with no model involved, so it costs nothing and never leaves the machine. `enhanced` sends that cleaned-up text to a language model for a rewrite and keeps the deterministic version whenever the model is slow, missing or wrong, telling you which of the three happened.
+Dictation has three modes. `raw` gives you the engine's words with your replacements and spoken punctuation applied, and the tokens you dictate kept whole: `index.ts`, `src/app/index.ts`, `https://example.com/docs`, `gordon@mickel.tech`, `v1.2.3`, `foo.bar()` and a backticked span come back byte for byte, with no sentence end on a dot inside them and no replacement rewriting inside them ([docs/dictation.md](dictation.md), `[dictation] protect_tokens`). `deterministic_polish`, the default, cleans them up: fillers, openers, stutters and self-corrections gone, punctuation and capitals restored, spoken numbers, times, units and addresses written out, and those same tokens left exactly as dictated. A 61 MB cleanup tagger does this on your CPU in tens of milliseconds. It cleans English, German, French, Spanish, Italian, Portuguese and Dutch, and writes out numbers, times, units and addresses spoken in English or German. Until you download it, Polish runs its rules instead, and nothing leaves the machine either way. `enhanced` sends the take to a language model for a rewrite and keeps the Polish version whenever the model is slow, missing or wrong, telling you which of the three happened.
 
 Set the mode you want in `config.toml` and forget about it:
 
@@ -9,7 +9,7 @@ Set the mode you want in `config.toml` and forget about it:
 mode = "deterministic_polish"
 ```
 
-Try it before you commit to it:
+Try it before you commit to it. The examples below come from the rules, which run until you download the tagger, so their `model` line reads `deterministic`:
 
 ```
 dettivo polish test "um so i think we should ship this thing tomorrow"
@@ -35,9 +35,30 @@ inserted  Open index.ts and read https://example.com/docs. Then ship it.
 model     deterministic  policy 58b1816f
 ```
 
-## What Polish does
+## The cleanup tagger
 
-The deterministic pass runs three transforms, each of which you can switch off in `[polish] transforms`:
+Download it once:
+
+```
+dettivo speech download --provider cleanup --model dettivo-cleanup-v1
+```
+
+From the next take on, Polish runs the tagger and `dettivo polish test` names `cleanup:dettivo-cleanup-v1` as the model. The tagger reads each word of the take and decides four things:
+
+- whether the word stays: a filler, an opener ("So," at the start), a repeated word or phrase, and the corrected part of a self-correction with its cue ("Tuesday, actually no, Wednesday") go;
+- the mark after it;
+- its capital;
+- whether it starts a number, a time, a unit, an email address or a URL to write out ("fifty milliseconds" becomes `50 ms`, "vierzehn Uhr dreißig" becomes `14:30`). The grammar reads English and German words for these, whatever the take's language; spoken in another language, they stay as dictated.
+
+It never adds a word. A negation (`not`, `never`, `nicht`, `kein`, `pas`, `nunca`, `niet` and their kin in all seven languages), a file name, path, URL, address, flag, version or code identifier is never deleted, and a protected token keeps its case. `no`, `nein` and their kin go only as the cue of a self-correction with the repair after it, and a decision the tagger is unsure of keeps the text as dictated.
+
+The transforms decide what applies: `removeFillers` the deletions, `smartPunctuation` the marks, capitals and written forms, so the `code` preset gets deletions only. `fixGrammar`, the style and the preset's post-processors then run as they run over the rules. `[polish] cleanup_model = ""` turns the tagger off.
+
+The tagger runs in its own process, `dettivo-engine-cleanup` ([docs/engines.md](engines.md)). The engine starts with a dictation and stops after `[engines] stt_idle_seconds` idle. Polish runs its rules for a take whenever the tagger cannot answer within 3 seconds (inside Enhanced, a quarter of `[llm] timeout_ms` when that is shorter), a budget that covers the checksum, the engine's start and its model load: the model is not downloaded, the engine is missing or failing, or the key is empty. The `model` line says which one ran. [ADR 0110](adr/0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md) records the design and how its decoder is held to the reference.
+
+## The rules
+
+When the tagger is not there, Polish runs three transforms, each of which you can switch off in `[polish] transforms`:
 
 | Transform | What it does |
 |---|---|

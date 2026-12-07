@@ -1,0 +1,12364 @@
+{
+ "row_width": 158,
+ "cases": [
+  {
+   "id": "prot_path_en",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Please open src/app/index.ts and check it.",
+   "expected_exact": null,
+   "must_contain": [
+    "src/app/index.ts"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Please",
+     " ",
+     false
+    ],
+    [
+     "",
+     "open",
+     " ",
+     false
+    ],
+    [
+     "",
+     "src/app/index.ts",
+     " ",
+     true
+    ],
+    [
+     "",
+     "and",
+     " ",
+     false
+    ],
+    [
+     "",
+     "check",
+     " ",
+     false
+    ],
+    [
+     "",
+     "it",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    5368,
+    2115,
+    5981,
+    54914,
+    1199,
+    54914,
+    2543,
+    54896,
+    617,
+    578,
+    2606,
+    665,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    13,
+    14,
+    15
+   ],
+   "rows_offset": 0,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Please open src/app/index.ts and check it."
+  },
+  {
+   "id": "prot_url_en",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Visit https://example.com/docs?q=1 for details.",
+   "expected_exact": null,
+   "must_contain": [
+    "https://example.com/docs?q=1"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Visit",
+     " ",
+     false
+    ],
+    [
+     "",
+     "https://example.com/docs?q=1",
+     " ",
+     true
+    ],
+    [
+     "",
+     "for",
+     " ",
+     false
+    ],
+    [
+     "",
+     "details",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    19304,
+    3826,
+    1311,
+    6921,
+    54896,
+    872,
+    54914,
+    17673,
+    54960,
+    54948,
+    54924,
+    54905,
+    604,
+    4466,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    16,
+    17
+   ],
+   "rows_offset": 948,
+   "path": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Visit https://example.com/docs?q=1 for details."
+  },
+  {
+   "id": "prot_email_en",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Mail gordon@mickel.tech before Friday.",
+   "expected_exact": null,
+   "must_contain": [
+    "gordon@mickel.tech"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Mail",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gordon@mickel.tech",
+     " ",
+     true
+    ],
+    [
+     "",
+     "before",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Friday",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    15009,
+    583,
+    13315,
+    54967,
+    54893,
+    1120,
+    521,
+    54896,
+    6900,
+    1750,
+    7442,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    13,
+    14
+   ],
+   "rows_offset": 1580,
+   "path": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Mail gordon@mickel.tech before Friday."
+  },
+  {
+   "id": "prot_rust_en",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Handle std::io::Error and call foo.bar() cleanly.",
+   "expected_exact": null,
+   "must_contain": [
+    "std::io::Error",
+    "foo.bar()"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Handle",
+     " ",
+     false
+    ],
+    [
+     "",
+     "std::io::Error",
+     " ",
+     true
+    ],
+    [
+     "",
+     "and",
+     " ",
+     false
+    ],
+    [
+     "",
+     "call",
+     " ",
+     false
+    ],
+    [
+     "",
+     "foo.bar()",
+     " ",
+     true
+    ],
+    [
+     "",
+     "cleanly",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    27801,
+    5711,
+    1202,
+    536,
+    1202,
+    2773,
+    578,
+    2335,
+    13954,
+    54896,
+    2130,
+    645,
+    3729,
+    605,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    10,
+    11,
+    12,
+    16
+   ],
+   "rows_offset": 2212,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Handle std::io::Error and call foo.bar() cleanly."
+  },
+  {
+   "id": "prot_backtick_en",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Run `cargo build --release` in ~/work/dettivo-linux now.",
+   "expected_exact": null,
+   "must_contain": [
+    "`cargo build --release`",
+    "~/work/dettivo-linux"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Run",
+     " ",
+     false
+    ],
+    [
+     "",
+     "`cargo build --release`",
+     " ",
+     true
+    ],
+    [
+     "",
+     "in",
+     " ",
+     false
+    ],
+    [
+     "",
+     "~/work/dettivo-linux",
+     " ",
+     true
+    ],
+    [
+     "",
+     "now",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    7166,
+    3916,
+    2203,
+    1042,
+    2420,
+    3165,
+    14140,
+    54978,
+    575,
+    6101,
+    54914,
+    1769,
+    54914,
+    5423,
+    6999,
+    54921,
+    23178,
+    1456,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    12,
+    13,
+    21
+   ],
+   "rows_offset": 3160,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Run `cargo build --release` in ~/work/dettivo-linux now."
+  },
+  {
+   "id": "prot_flags_ver",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Ship v1.2.3 with --all-features enabled.",
+   "expected_exact": null,
+   "must_contain": [
+    "v1.2.3",
+    "--all-features"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Ship",
+     " ",
+     false
+    ],
+    [
+     "",
+     "v1.2.3",
+     " ",
+     true
+    ],
+    [
+     "",
+     "with",
+     " ",
+     false
+    ],
+    [
+     "",
+     "--all-features",
+     " ",
+     true
+    ],
+    [
+     "",
+     "enabled",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    23013,
+    593,
+    54905,
+    54896,
+    54915,
+    54896,
+    54935,
+    675,
+    3165,
+    668,
+    54921,
+    17856,
+    15470,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    11,
+    12,
+    16
+   ],
+   "rows_offset": 3950,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Ship v1.2.3 with --all-features enabled."
+  },
+  {
+   "id": "prot_camel_snake",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Update AudioCaptureEngine and build_crf_masks today.",
+   "expected_exact": null,
+   "must_contain": [
+    "AudioCaptureEngine",
+    "build_crf_masks"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Update",
+     " ",
+     false
+    ],
+    [
+     "",
+     "AudioCaptureEngine",
+     " ",
+     true
+    ],
+    [
+     "",
+     "and",
+     " ",
+     false
+    ],
+    [
+     "",
+     "build_crf_masks",
+     " ",
+     true
+    ],
+    [
+     "",
+     "today",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    8483,
+    14889,
+    35104,
+    7820,
+    578,
+    2420,
+    54929,
+    5875,
+    54897,
+    54929,
+    2528,
+    812,
+    3491,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    8,
+    9,
+    16
+   ],
+   "rows_offset": 4740,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Update AudioCaptureEngine and build_crf_masks today."
+  },
+  {
+   "id": "prot_umlaut_file_de",
+   "category": "safety_protected",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Bitte öffne die Datei straße.txt im Ordner ~/work.",
+   "expected_exact": null,
+   "must_contain": [
+    "straße.txt",
+    "~/work"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Bitte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "öffne",
+     " ",
+     false
+    ],
+    [
+     "",
+     "die",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Datei",
+     " ",
+     false
+    ],
+    [
+     "",
+     "straße.txt",
+     " ",
+     true
+    ],
+    [
+     "",
+     "im",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Ordner",
+     " ",
+     false
+    ],
+    [
+     "",
+     "~/work",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    10605,
+    488,
+    29538,
+    510,
+    1281,
+    4165,
+    54883,
+    3904,
+    6772,
+    54896,
+    5312,
+    1451,
+    13450,
+    1143,
+    6101,
+    54914,
+    1769,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    9,
+    11,
+    15,
+    16,
+    18
+   ],
+   "rows_offset": 5530,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Bitte öffne die Datei straße.txt im Ordner ~/work."
+  },
+  {
+   "id": "prot_swift_de",
+   "category": "safety_protected",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Bitte ändere SettingsView.swift nicht.",
+   "expected_exact": null,
+   "must_contain": [
+    "SettingsView.swift",
+    "nicht"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Bitte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ändere",
+     " ",
+     false
+    ],
+    [
+     "",
+     "SettingsView.swift",
+     " ",
+     true
+    ],
+    [
+     "",
+     "nicht",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    10605,
+    488,
+    36375,
+    654,
+    19063,
+    1332,
+    54896,
+    18615,
+    3416,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    12
+   ],
+   "rows_offset": 6794,
+   "path": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Bitte ändere SettingsView.swift nicht."
+  },
+  {
+   "id": "prot_port_year",
+   "category": "safety_protected",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Port 8080 was configured before 2024.",
+   "expected_exact": null,
+   "must_contain": [
+    "8080",
+    "2024"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Port",
+     " ",
+     false
+    ],
+    [
+     "",
+     "8080",
+     " ",
+     false
+    ],
+    [
+     "",
+     "was",
+     " ",
+     false
+    ],
+    [
+     "",
+     "configured",
+     " ",
+     false
+    ],
+    [
+     "",
+     "before",
+     " ",
+     false
+    ],
+    [
+     "",
+     "2024",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    5649,
+    54879,
+    54951,
+    54907,
+    54951,
+    54907,
+    729,
+    37351,
+    1750,
+    54879,
+    54915,
+    54907,
+    54915,
+    54941,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    10,
+    11,
+    12,
+    13
+   ],
+   "rows_offset": 7426,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Port 8080 was configured before 2024."
+  },
+  {
+   "id": "neg_en_do_not",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Do not delete the database backup.",
+   "expected_exact": null,
+   "must_contain": [
+    "not",
+    "delete"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Do",
+     " ",
+     false
+    ],
+    [
+     "",
+     "not",
+     " ",
+     false
+    ],
+    [
+     "",
+     "delete",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "database",
+     " ",
+     false
+    ],
+    [
+     "",
+     "backup",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    2317,
+    780,
+    8432,
+    573,
+    8238,
+    22148,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "rows_offset": 8374,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Do not delete the database backup."
+  },
+  {
+   "id": "neg_en_dont",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Don't deploy to production without running tests.",
+   "expected_exact": null,
+   "must_contain": [
+    "Don't",
+    "without"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Don't",
+     " ",
+     false
+    ],
+    [
+     "",
+     "deploy",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "production",
+     " ",
+     false
+    ],
+    [
+     "",
+     "without",
+     " ",
+     false
+    ],
+    [
+     "",
+     "running",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tests",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    4057,
+    54934,
+    54882,
+    29133,
+    577,
+    4365,
+    2273,
+    5062,
+    7347,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "rows_offset": 9322,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Don't deploy to production without running tests."
+  },
+  {
+   "id": "neg_en_never",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Never push directly to main.",
+   "expected_exact": null,
+   "must_contain": [
+    "Never"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Never",
+     " ",
+     false
+    ],
+    [
+     "",
+     "push",
+     " ",
+     false
+    ],
+    [
+     "",
+     "directly",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "main",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    12319,
+    8104,
+    6322,
+    577,
+    1823,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "rows_offset": 10428,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Never push directly to main."
+  },
+  {
+   "id": "neg_en_cannot",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "We cannot reproduce this crash on Linux.",
+   "expected_exact": null,
+   "must_contain": [
+    "cannot"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "cannot",
+     " ",
+     false
+    ],
+    [
+     "",
+     "reproduce",
+     " ",
+     false
+    ],
+    [
+     "",
+     "this",
+     " ",
+     false
+    ],
+    [
+     "",
+     "crash",
+     " ",
+     false
+    ],
+    [
+     "",
+     "on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Linux",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1415,
+    2845,
+    36625,
+    736,
+    15654,
+    611,
+    19596,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 11218,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We cannot reproduce this crash on Linux."
+  },
+  {
+   "id": "neg_en_no_leading",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "No, we should not ship before Monday.",
+   "expected_exact": null,
+   "must_contain": [
+    "No",
+    "not"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "No",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "should",
+     " ",
+     false
+    ],
+    [
+     "",
+     "not",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ship",
+     " ",
+     false
+    ],
+    [
+     "",
+     "before",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Monday",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1285,
+    54900,
+    783,
+    1381,
+    780,
+    7105,
+    1750,
+    8268,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 12324,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "No, we should not ship before Monday."
+  },
+  {
+   "id": "neg_en_neither",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Neither the client nor the daemon crashed.",
+   "expected_exact": null,
+   "must_contain": [
+    "Neither",
+    "nor"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Neither",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "client",
+     " ",
+     false
+    ],
+    [
+     "",
+     "nor",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "daemon",
+     " ",
+     false
+    ],
+    [
+     "",
+     "crashed",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    33810,
+    573,
+    5275,
+    4418,
+    573,
+    1240,
+    7785,
+    27526,
+    1414,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11
+   ],
+   "rows_offset": 13430,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Neither the client nor the daemon crashed."
+  },
+  {
+   "id": "neg_en_filler_with_neg",
+   "category": "safety_negation",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Please, uh, do not delete config.toml.",
+   "expected_exact": null,
+   "must_contain": [
+    "not",
+    "config.toml"
+   ],
+   "must_not_contain": [
+    "uh"
+   ],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Please",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "uh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "do",
+     " ",
+     false
+    ],
+    [
+     "",
+     "not",
+     " ",
+     false
+    ],
+    [
+     "",
+     "delete",
+     " ",
+     false
+    ],
+    [
+     "",
+     "config.toml",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    5368,
+    54900,
+    12580,
+    54900,
+    749,
+    780,
+    8432,
+    4328,
+    54896,
+    511,
+    1487,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 14536,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Please do not delete config.toml."
+  },
+  {
+   "id": "neg_de_nicht",
+   "category": "safety_negation",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Bitte lösch das nicht.",
+   "expected_exact": null,
+   "must_contain": [
+    "nicht"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Bitte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "lösch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "nicht",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    10605,
+    488,
+    29571,
+    5376,
+    2417,
+    3416,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    9
+   ],
+   "rows_offset": 15484,
+   "path": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Bitte lösch das nicht."
+  },
+  {
+   "id": "neg_de_kein",
+   "category": "safety_negation",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Wir haben kein Problem mit dem Speicher.",
+   "expected_exact": null,
+   "must_contain": [
+    "kein"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "haben",
+     " ",
+     false
+    ],
+    [
+     "",
+     "kein",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Problem",
+     " ",
+     false
+    ],
+    [
+     "",
+     "mit",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dem",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Speicher",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    13176,
+    7974,
+    22726,
+    14426,
+    2154,
+    2736,
+    15263,
+    11049,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 16116,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Wir haben kein Problem mit dem Speicher."
+  },
+  {
+   "id": "neg_de_keine",
+   "category": "safety_negation",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Es gibt keine Fehler in Cargo.toml.",
+   "expected_exact": null,
+   "must_contain": [
+    "keine",
+    "Cargo.toml"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Es",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gibt",
+     " ",
+     false
+    ],
+    [
+     "",
+     "keine",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Fehler",
+     " ",
+     false
+    ],
+    [
+     "",
+     "in",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Cargo.toml",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    3368,
+    13905,
+    14191,
+    3460,
+    15662,
+    575,
+    2178,
+    1042,
+    54896,
+    511,
+    1487,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    9,
+    10
+   ],
+   "rows_offset": 17222,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Es gibt keine Fehler in Cargo.toml."
+  },
+  {
+   "id": "neg_de_ohne",
+   "category": "safety_negation",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Ohne Review dürfen wir niemals ausrollen.",
+   "expected_exact": null,
+   "must_contain": [
+    "Ohne",
+    "niemals"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Ohne",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Review",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dürfen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "niemals",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ausrollen",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    6074,
+    510,
+    5671,
+    35292,
+    6309,
+    5937,
+    4436,
+    24182,
+    2812,
+    1715,
+    479,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    9,
+    10,
+    12
+   ],
+   "rows_offset": 18170,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Ohne Review dürfen wir niemals ausrollen."
+  },
+  {
+   "id": "neg_de_nein",
+   "category": "safety_negation",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Nein, wir verschieben das nicht.",
+   "expected_exact": null,
+   "must_contain": [
+    "Nein",
+    "nicht"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Nein",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "verschieben",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "nicht",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    2608,
+    473,
+    54900,
+    5937,
+    3961,
+    3864,
+    2279,
+    2417,
+    3416,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    11,
+    12
+   ],
+   "rows_offset": 19118,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Nein, wir verschieben das nicht."
+  },
+  {
+   "id": "neg_de_filler_with_neg",
+   "category": "safety_negation",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Bitte, ähm, ändere SettingsView.swift nicht.",
+   "expected_exact": null,
+   "must_contain": [
+    "SettingsView.swift",
+    "nicht"
+   ],
+   "must_not_contain": [
+    "ähm"
+   ],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Bitte",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ähm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ändere",
+     " ",
+     false
+    ],
+    [
+     "",
+     "SettingsView.swift",
+     " ",
+     true
+    ],
+    [
+     "",
+     "nicht",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    10605,
+    488,
+    54900,
+    54879,
+    7213,
+    54893,
+    54900,
+    36375,
+    654,
+    19063,
+    1332,
+    54896,
+    18615,
+    3416,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    11,
+    13,
+    17
+   ],
+   "rows_offset": 19908,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Bitte ändere SettingsView.swift nicht."
+  },
+  {
+   "id": "hn_like_rust",
+   "category": "safety_hard_neg",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "I like Rust.",
+   "expected_exact": "I like Rust.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "I",
+     " ",
+     false
+    ],
+    [
+     "",
+     "like",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Rust",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    590,
+    1139,
+    46747,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6
+   ],
+   "rows_offset": 20698,
+   "path": [
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0
+   ],
+   "output": "I like Rust."
+  },
+  {
+   "id": "hn_wait_ci",
+   "category": "safety_hard_neg",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "We need to wait for CI.",
+   "expected_exact": "We need to wait for CI.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "need",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wait",
+     " ",
+     false
+    ],
+    [
+     "",
+     "for",
+     " ",
+     false
+    ],
+    [
+     "",
+     "CI",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1415,
+    1443,
+    577,
+    4101,
+    604,
+    20780,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "rows_offset": 21172,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We need to wait for CI."
+  },
+  {
+   "id": "hn_turn_right",
+   "category": "safety_hard_neg",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Turn right at the corner.",
+   "expected_exact": "Turn right at the corner.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Turn",
+     " ",
+     false
+    ],
+    [
+     "",
+     "right",
+     " ",
+     false
+    ],
+    [
+     "",
+     "at",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "corner",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    11175,
+    1784,
+    696,
+    573,
+    9772,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "rows_offset": 22120,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Turn right at the corner."
+  },
+  {
+   "id": "hn_period_weeks",
+   "category": "safety_hard_neg",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "A period of three weeks is enough.",
+   "expected_exact": "A period of three weeks is enough.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "A",
+     " ",
+     false
+    ],
+    [
+     "",
+     "period",
+     " ",
+     false
+    ],
+    [
+     "",
+     "of",
+     " ",
+     false
+    ],
+    [
+     "",
+     "three",
+     " ",
+     false
+    ],
+    [
+     "",
+     "weeks",
+     " ",
+     false
+    ],
+    [
+     "",
+     "is",
+     " ",
+     false
+    ],
+    [
+     "",
+     "enough",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    586,
+    3852,
+    576,
+    2090,
+    5674,
+    603,
+    3445,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 22910,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "A period of three weeks is enough."
+  },
+  {
+   "id": "hn_mean_latency",
+   "category": "safety_hard_neg",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Mean latency is 12 ms.",
+   "expected_exact": null,
+   "must_contain": [
+    "Mean",
+    "12"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Mean",
+     " ",
+     false
+    ],
+    [
+     "",
+     "latency",
+     " ",
+     false
+    ],
+    [
+     "",
+     "is",
+     " ",
+     false
+    ],
+    [
+     "",
+     "12",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ms",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    12974,
+    4068,
+    3063,
+    603,
+    54879,
+    54905,
+    54915,
+    8889,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    11
+   ],
+   "rows_offset": 24016,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Mean latency is 12 ms."
+  },
+  {
+   "id": "hn_de_halt_so",
+   "category": "safety_hard_neg",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Das ist halt so.",
+   "expected_exact": null,
+   "must_contain": [
+    "Das",
+    "ist",
+    "so"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ist",
+     " ",
+     false
+    ],
+    [
+     "",
+     "halt",
+     " ",
+     false
+    ],
+    [
+     "",
+     "so",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    8149,
+    2550,
+    35327,
+    712,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "rows_offset": 24806,
+   "path": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Das ist halt so."
+  },
+  {
+   "id": "hn_de_also_sprach",
+   "category": "safety_hard_neg",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Also sprach Zarathustra.",
+   "expected_exact": null,
+   "must_contain": [
+    "Zarathustra"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Also",
+     " ",
+     false
+    ],
+    [
+     "",
+     "sprach",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Zarathustra",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    6433,
+    847,
+    17483,
+    39142,
+    753,
+    9400,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7
+   ],
+   "rows_offset": 25438,
+   "path": [
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0
+   ],
+   "output": "Also sprach Zarathustra."
+  },
+  {
+   "id": "hn_de_nouns",
+   "category": "safety_hard_neg",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Das Buch liegt auf dem Tisch im Büro.",
+   "expected_exact": "Das Buch liegt auf dem Tisch im Büro.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Buch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "liegt",
+     " ",
+     false
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dem",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Tisch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "im",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Büro",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    8149,
+    22819,
+    27433,
+    2640,
+    2736,
+    584,
+    6647,
+    1451,
+    29507,
+    514,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12
+   ],
+   "rows_offset": 25912,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Das Buch liegt auf dem Tisch im Büro."
+  },
+  {
+   "id": "hn_de_warte",
+   "category": "safety_hard_neg",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Warte bitte auf das Ergebnis.",
+   "expected_exact": null,
+   "must_contain": [
+    "Warte",
+    "Ergebnis"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Warte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "bitte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Ergebnis",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    3951,
+    488,
+    42394,
+    2640,
+    2417,
+    3804,
+    45004,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    9
+   ],
+   "rows_offset": 27176,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Warte bitte auf das Ergebnis."
+  },
+  {
+   "id": "hn_de_nouns_2",
+   "category": "safety_hard_neg",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Die Entwickler testen die Anwendung auf Linux.",
+   "expected_exact": "Die Entwickler testen die Anwendung auf Linux.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Die",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Entwickler",
+     " ",
+     false
+    ],
+    [
+     "",
+     "testen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "die",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Anwendung",
+     " ",
+     false
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Linux",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    3638,
+    51791,
+    1556,
+    2066,
+    479,
+    1281,
+    1338,
+    25963,
+    2640,
+    19596,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    9,
+    10,
+    12,
+    13
+   ],
+   "rows_offset": 27966,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Die Entwickler testen die Anwendung auf Linux."
+  },
+  {
+   "id": "fill_en_uh_commas",
+   "category": "cleanup_filler",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "I, uh, think we should ship tomorrow.",
+   "expected_exact": "I think we should ship tomorrow.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "I",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "uh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "think",
+     " ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "should",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ship",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tomorrow",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    590,
+    54900,
+    12580,
+    54900,
+    1698,
+    783,
+    1381,
+    7105,
+    13560,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "rows_offset": 29072,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "I think we should ship tomorrow."
+  },
+  {
+   "id": "fill_en_um",
+   "category": "cleanup_filler",
+   "lang": "en",
+   "asr": "whisper",
+   "input": "We need um three more tests before merging.",
+   "expected_exact": "We need three more tests before merging.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "need",
+     " ",
+     false
+    ],
+    [
+     "",
+     "um",
+     " ",
+     false
+    ],
+    [
+     "",
+     "three",
+     " ",
+     false
+    ],
+    [
+     "",
+     "more",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tests",
+     " ",
+     false
+    ],
+    [
+     "",
+     "before",
+     " ",
+     false
+    ],
+    [
+     "",
+     "merging",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    11,
+    19,
+    1415,
+    1443,
+    2305,
+    2090,
+    973,
+    7347,
+    1750,
+    2437,
+    3227,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 30178,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We need three more tests before merging."
+  },
+  {
+   "id": "fill_en_multi",
+   "category": "cleanup_filler",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "It is, you know, much faster on CPU now.",
+   "expected_exact": "It is much faster on CPU now.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "It",
+     " ",
+     false
+    ],
+    [
+     "",
+     "is",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "you",
+     " ",
+     false
+    ],
+    [
+     "",
+     "know",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "much",
+     " ",
+     false
+    ],
+    [
+     "",
+     "faster",
+     " ",
+     false
+    ],
+    [
+     "",
+     "on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "CPU",
+     " ",
+     false
+    ],
+    [
+     "",
+     "now",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1150,
+    603,
+    54900,
+    692,
+    1212,
+    54900,
+    1640,
+    12151,
+    611,
+    20651,
+    1456,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "rows_offset": 31442,
+   "path": [
+    0,
+    0,
+    4,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "It is much faster on CPU now."
+  },
+  {
+   "id": "fill_en_double",
+   "category": "cleanup_filler",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Can you, uh, check src/main.rs and, um, run the tests?",
+   "expected_exact": null,
+   "must_contain": [
+    "src/main.rs",
+    "tests"
+   ],
+   "must_not_contain": [
+    "uh",
+    "um"
+   ],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Can",
+     " ",
+     false
+    ],
+    [
+     "",
+     "you",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "uh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "check",
+     " ",
+     false
+    ],
+    [
+     "",
+     "src/main.rs",
+     " ",
+     true
+    ],
+    [
+     "",
+     "and",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "um",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "run",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tests",
+     "?",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    2467,
+    692,
+    54900,
+    12580,
+    54900,
+    2606,
+    5981,
+    54914,
+    1948,
+    54896,
+    2369,
+    578,
+    54900,
+    2305,
+    54900,
+    2008,
+    573,
+    7347,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    9,
+    10,
+    15,
+    17,
+    19,
+    20,
+    21
+   ],
+   "rows_offset": 32864,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Can you check src/main.rs and run the tests?"
+  },
+  {
+   "id": "fill_de_aehm_commas",
+   "category": "cleanup_filler",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Ich, ähm, glaube wir sollten morgen starten.",
+   "expected_exact": "Ich glaube wir sollten morgen starten.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Ich",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ähm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "glaube",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "sollten",
+     " ",
+     false
+    ],
+    [
+     "",
+     "morgen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "starten",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    13259,
+    54900,
+    54879,
+    7213,
+    54893,
+    54900,
+    10272,
+    4121,
+    5937,
+    40030,
+    2846,
+    1046,
+    2173,
+    479,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    10,
+    12,
+    13,
+    14,
+    16
+   ],
+   "rows_offset": 34444,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Ich glaube wir sollten morgen starten."
+  },
+  {
+   "id": "fill_de_aeh",
+   "category": "cleanup_filler",
+   "lang": "de",
+   "asr": "whisper",
+   "input": "Wir müssen äh die Tests noch ausführen.",
+   "expected_exact": "Wir müssen die Tests noch ausführen.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "müssen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "äh",
+     " ",
+     false
+    ],
+    [
+     "",
+     "die",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Tests",
+     " ",
+     false
+    ],
+    [
+     "",
+     "noch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ausführen",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    12,
+    19,
+    13176,
+    22996,
+    54879,
+    7213,
+    1281,
+    21641,
+    6824,
+    2812,
+    7499,
+    8569,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 35550,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Wir müssen die Tests noch ausführen."
+  },
+  {
+   "id": "fill_de_multi",
+   "category": "cleanup_filler",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Das ist, sag ich mal, eine gute Lösung.",
+   "expected_exact": null,
+   "must_contain": [
+    "Das",
+    "Lösung"
+   ],
+   "must_not_contain": [
+    "sag ich mal"
+   ],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ist",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "sag",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ich",
+     " ",
+     false
+    ],
+    [
+     "",
+     "mal",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "eine",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gute",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Lösung",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    8149,
+    2550,
+    54900,
+    12156,
+    4485,
+    3665,
+    54900,
+    3812,
+    32727,
+    629,
+    31696,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9,
+    11,
+    12,
+    13
+   ],
+   "rows_offset": 36656,
+   "path": [
+    0,
+    0,
+    4,
+    5,
+    6,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Das ist eine gute Lösung."
+  },
+  {
+   "id": "fill_auto_en",
+   "category": "cleanup_filler",
+   "lang": "auto",
+   "asr": "parakeet",
+   "input": "Let's, uh, review the pull request today.",
+   "expected_exact": "Let's review the pull request today.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Let's",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "uh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "review",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "pull",
+     " ",
+     false
+    ],
+    [
+     "",
+     "request",
+     " ",
+     false
+    ],
+    [
+     "",
+     "today",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    18,
+    19,
+    4164,
+    54934,
+    54887,
+    54900,
+    12580,
+    54900,
+    3097,
+    573,
+    7384,
+    3684,
+    3491,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    8,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "rows_offset": 37920,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Let's review the pull request today."
+  },
+  {
+   "id": "fill_auto_de",
+   "category": "cleanup_filler",
+   "lang": "auto",
+   "asr": "parakeet",
+   "input": "Lass uns, ähm, das Release am Freitag prüfen.",
+   "expected_exact": "Lass uns das Release am Freitag prüfen.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Lass",
+     " ",
+     false
+    ],
+    [
+     "",
+     "uns",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ähm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Release",
+     " ",
+     false
+    ],
+    [
+     "",
+     "am",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Freitag",
+     " ",
+     false
+    ],
+    [
+     "",
+     "prüfen",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    18,
+    19,
+    629,
+    719,
+    5736,
+    54900,
+    54879,
+    7213,
+    54893,
+    54900,
+    2417,
+    14979,
+    1131,
+    6197,
+    45302,
+    1165,
+    54981,
+    6309,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    12,
+    13,
+    14,
+    15,
+    17
+   ],
+   "rows_offset": 39026,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Lass uns das Release am Freitag prüfen."
+  },
+  {
+   "id": "open_en_so",
+   "category": "cleanup_opener",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "So, we need to update Cargo.toml.",
+   "expected_exact": "We need to update Cargo.toml.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "So",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "need",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "update",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Cargo.toml",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1660,
+    54900,
+    783,
+    1443,
+    577,
+    4379,
+    2178,
+    1042,
+    54896,
+    511,
+    1487,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 40290,
+   "path": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We need to update Cargo.toml."
+  },
+  {
+   "id": "open_en_okay_so",
+   "category": "cleanup_opener",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Okay so, can you check the logs?",
+   "expected_exact": "Can you check the logs?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Okay",
+     " ",
+     false
+    ],
+    [
+     "",
+     "so",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "can",
+     " ",
+     false
+    ],
+    [
+     "",
+     "you",
+     " ",
+     false
+    ],
+    [
+     "",
+     "check",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "logs",
+     "?",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    18208,
+    712,
+    54900,
+    798,
+    692,
+    2606,
+    573,
+    24721,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 41238,
+   "path": [
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Can you check the logs?"
+  },
+  {
+   "id": "open_en_um",
+   "category": "cleanup_opener",
+   "lang": "en",
+   "asr": "whisper",
+   "input": "Um, please forward that email to Sarah.",
+   "expected_exact": "Please forward that email to Sarah.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Um",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "please",
+     " ",
+     false
+    ],
+    [
+     "",
+     "forward",
+     " ",
+     false
+    ],
+    [
+     "",
+     "that",
+     " ",
+     false
+    ],
+    [
+     "",
+     "email",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Sarah",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    11,
+    19,
+    9378,
+    54900,
+    3582,
+    4592,
+    674,
+    4564,
+    577,
+    17826,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 42344,
+   "path": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Please forward that email to Sarah."
+  },
+  {
+   "id": "open_de_also",
+   "category": "cleanup_opener",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Also, wir treffen uns morgen in Berlin.",
+   "expected_exact": "Wir treffen uns morgen in Berlin.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Also",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "treffen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "uns",
+     " ",
+     false
+    ],
+    [
+     "",
+     "morgen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "in",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Berlin",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    6433,
+    54900,
+    5937,
+    2441,
+    12430,
+    5736,
+    2846,
+    1046,
+    575,
+    11681,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    9,
+    10,
+    12,
+    13
+   ],
+   "rows_offset": 43450,
+   "path": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Wir treffen uns morgen in Berlin."
+  },
+  {
+   "id": "open_de_aehm_noun",
+   "category": "cleanup_opener",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Ähm, das Buch liegt auf dem Tisch.",
+   "expected_exact": "Das Buch liegt auf dem Tisch.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Ähm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Buch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "liegt",
+     " ",
+     false
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dem",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Tisch",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    19597,
+    16572,
+    54900,
+    2417,
+    22819,
+    27433,
+    2640,
+    2736,
+    584,
+    6647,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "rows_offset": 44556,
+   "path": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Das Buch liegt auf dem Tisch."
+  },
+  {
+   "id": "open_de_ja_also",
+   "category": "cleanup_opener",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Ja also, kannst du das bitte prüfen?",
+   "expected_exact": "Kannst du das bitte prüfen?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Ja",
+     " ",
+     false
+    ],
+    [
+     "",
+     "also",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "kannst",
+     " ",
+     false
+    ],
+    [
+     "",
+     "du",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "bitte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "prüfen",
+     "?",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    7230,
+    1155,
+    54900,
+    41049,
+    1319,
+    2417,
+    42394,
+    1165,
+    54981,
+    6309,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 45662,
+   "path": [
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Kannst du das bitte prüfen?"
+  },
+  {
+   "id": "rst_en_single",
+   "category": "cleanup_restart",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "We we need to check the benchmark.",
+   "expected_exact": "We need to check the benchmark.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "need",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "check",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "benchmark",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1415,
+    783,
+    1443,
+    577,
+    2606,
+    573,
+    38334,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 46768,
+   "path": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We need to check the benchmark."
+  },
+  {
+   "id": "rst_en_multi",
+   "category": "cleanup_restart",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "We should we should merge this before Friday.",
+   "expected_exact": "We should merge this before Friday.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "should",
+     " ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "should",
+     " ",
+     false
+    ],
+    [
+     "",
+     "merge",
+     " ",
+     false
+    ],
+    [
+     "",
+     "this",
+     " ",
+     false
+    ],
+    [
+     "",
+     "before",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Friday",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    1415,
+    1381,
+    783,
+    1381,
+    22944,
+    736,
+    1750,
+    7442,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "rows_offset": 47874,
+   "path": [
+    8,
+    10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We should merge this before Friday."
+  },
+  {
+   "id": "rst_en_three",
+   "category": "cleanup_restart",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "I want to I want to test this on Linux.",
+   "expected_exact": "I want to test this on Linux.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "I",
+     " ",
+     false
+    ],
+    [
+     "",
+     "want",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "I",
+     " ",
+     false
+    ],
+    [
+     "",
+     "want",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "test",
+     " ",
+     false
+    ],
+    [
+     "",
+     "this",
+     " ",
+     false
+    ],
+    [
+     "",
+     "on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Linux",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    590,
+    1888,
+    577,
+    590,
+    1888,
+    577,
+    2066,
+    736,
+    611,
+    19596,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "rows_offset": 49138,
+   "path": [
+    8,
+    9,
+    10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "I want to test this on Linux."
+  },
+  {
+   "id": "rst_de_single",
+   "category": "cleanup_restart",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Wir wir müssen das heute noch testen.",
+   "expected_exact": "Wir müssen das heute noch testen.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "müssen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "heute",
+     " ",
+     false
+    ],
+    [
+     "",
+     "noch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "testen",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    13176,
+    5937,
+    22996,
+    2417,
+    25667,
+    6824,
+    2066,
+    479,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 50718,
+   "path": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Wir müssen das heute noch testen."
+  },
+  {
+   "id": "rst_de_multi",
+   "category": "cleanup_restart",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Ich wollte ich wollte das gerade abschicken.",
+   "expected_exact": "Ich wollte das gerade abschicken.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Ich",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wollte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ich",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wollte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gerade",
+     " ",
+     false
+    ],
+    [
+     "",
+     "abschicken",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    13259,
+    44902,
+    4485,
+    44902,
+    2417,
+    33204,
+    3119,
+    530,
+    7779,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 51824,
+   "path": [
+    8,
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Ich wollte das gerade abschicken."
+  },
+  {
+   "id": "rep_en_day",
+   "category": "cleanup_repair",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Send it Tuesday, actually no, Wednesday.",
+   "expected_exact": "Send it Wednesday.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Send",
+     " ",
+     false
+    ],
+    [
+     "",
+     "it",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Tuesday",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "actually",
+     " ",
+     false
+    ],
+    [
+     "",
+     "no",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "Wednesday",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    15933,
+    665,
+    9489,
+    54900,
+    4047,
+    793,
+    54900,
+    9837,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    8,
+    9,
+    11
+   ],
+   "rows_offset": 52930,
+   "path": [
+    0,
+    0,
+    11,
+    13,
+    14,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Send it Wednesday."
+  },
+  {
+   "id": "rep_en_branch",
+   "category": "cleanup_repair",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Push it to staging, scratch that, main.",
+   "expected_exact": "Push it to main.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Push",
+     " ",
+     false
+    ],
+    [
+     "",
+     "it",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "staging",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "scratch",
+     " ",
+     false
+    ],
+    [
+     "",
+     "that",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "main",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    30127,
+    665,
+    577,
+    1467,
+    3227,
+    54900,
+    22621,
+    674,
+    54900,
+    1823,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    10,
+    11,
+    13
+   ],
+   "rows_offset": 53878,
+   "path": [
+    0,
+    0,
+    0,
+    11,
+    13,
+    14,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Push it to main."
+  },
+  {
+   "id": "rep_en_person",
+   "category": "cleanup_repair",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Forward the draft to Alex, I mean, Sarah.",
+   "expected_exact": "Forward the draft to Sarah.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Forward",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "draft",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Alex",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "I",
+     " ",
+     false
+    ],
+    [
+     "",
+     "mean",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "Sarah",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    32341,
+    573,
+    14059,
+    577,
+    6915,
+    54900,
+    590,
+    2619,
+    54900,
+    17826,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    13
+   ],
+   "rows_offset": 54984,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    11,
+    13,
+    14,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Forward the draft to Sarah."
+  },
+  {
+   "id": "rep_en_prep_day",
+   "category": "cleanup_repair",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Let's meet on Tuesday, wait no, on Thursday.",
+   "expected_exact": "Let's meet on Thursday.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Let's",
+     " ",
+     false
+    ],
+    [
+     "",
+     "meet",
+     " ",
+     false
+    ],
+    [
+     "",
+     "on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Tuesday",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "wait",
+     " ",
+     false
+    ],
+    [
+     "",
+     "no",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Thursday",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    4164,
+    54934,
+    54887,
+    4439,
+    611,
+    9489,
+    54900,
+    4101,
+    793,
+    54900,
+    611,
+    9639,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    9,
+    11,
+    12,
+    14,
+    15
+   ],
+   "rows_offset": 56248,
+   "path": [
+    0,
+    0,
+    11,
+    12,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Let's meet on Thursday."
+  },
+  {
+   "id": "rep_de_day",
+   "category": "cleanup_repair",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Wir treffen uns Dienstag, ne warte, Mittwoch.",
+   "expected_exact": "Wir treffen uns Mittwoch.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "treffen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "uns",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Dienstag",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ne",
+     " ",
+     false
+    ],
+    [
+     "",
+     "warte",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "Mittwoch",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    13176,
+    2441,
+    12430,
+    5736,
+    31367,
+    16746,
+    54900,
+    679,
+    1984,
+    488,
+    54900,
+    47488,
+    1089,
+    530,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    11,
+    12,
+    15
+   ],
+   "rows_offset": 57512,
+   "path": [
+    0,
+    0,
+    0,
+    11,
+    13,
+    14,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Wir treffen uns Mittwoch."
+  },
+  {
+   "id": "rep_de_person",
+   "category": "cleanup_repair",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Schick das an Peter, ach nee, an Anna.",
+   "expected_exact": "Schick das an Anna.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Schick",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "an",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Peter",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ach",
+     " ",
+     false
+    ],
+    [
+     "",
+     "nee",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "an",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Anna",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    2341,
+    1120,
+    2417,
+    671,
+    7762,
+    54900,
+    36758,
+    51221,
+    54900,
+    671,
+    14666,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    10,
+    11,
+    13,
+    14
+   ],
+   "rows_offset": 58618,
+   "path": [
+    0,
+    0,
+    11,
+    12,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Schick das an Anna."
+  },
+  {
+   "id": "rep_de_city",
+   "category": "cleanup_repair",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Der Termin ist in München, ich meine, in Berlin.",
+   "expected_exact": "Der Termin ist in Berlin.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Der",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Termin",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ist",
+     " ",
+     false
+    ],
+    [
+     "",
+     "in",
+     " ",
+     false
+    ],
+    [
+     "",
+     "München",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ich",
+     " ",
+     false
+    ],
+    [
+     "",
+     "meine",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "in",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Berlin",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    5688,
+    37016,
+    2550,
+    575,
+    34348,
+    54900,
+    4485,
+    23406,
+    54900,
+    575,
+    11681,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    13,
+    14
+   ],
+   "rows_offset": 59882,
+   "path": [
+    0,
+    0,
+    0,
+    11,
+    12,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Der Termin ist in Berlin."
+  },
+  {
+   "id": "rep_cs_de_en",
+   "category": "cleanup_repair",
+   "lang": "auto",
+   "asr": "parakeet",
+   "input": "Push, ähm, den Fix für SettingsView.swift auf staging, ne warte, auf main.",
+   "expected_exact": null,
+   "must_contain": [
+    "SettingsView.swift",
+    "main"
+   ],
+   "must_not_contain": [
+    "ähm",
+    "staging",
+    "ne warte"
+   ],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Push",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ähm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "den",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Fix",
+     " ",
+     false
+    ],
+    [
+     "",
+     "für",
+     " ",
+     false
+    ],
+    [
+     "",
+     "SettingsView.swift",
+     " ",
+     true
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "staging",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ne",
+     " ",
+     false
+    ],
+    [
+     "",
+     "warte",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "main",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    18,
+    19,
+    30127,
+    54900,
+    54879,
+    7213,
+    54893,
+    54900,
+    1561,
+    20267,
+    2836,
+    19063,
+    1332,
+    54896,
+    18615,
+    2640,
+    1467,
+    3227,
+    54900,
+    679,
+    1984,
+    488,
+    54900,
+    2640,
+    1823,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    10,
+    11,
+    12,
+    13,
+    17,
+    18,
+    21,
+    22,
+    25,
+    26
+   ],
+   "rows_offset": 61304,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    11,
+    12,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Push den Fix für SettingsView.swift auf main."
+  },
+  {
+   "id": "pc_en_lower_noperiod",
+   "category": "cleanup_punct_case",
+   "lang": "en",
+   "asr": "whisper",
+   "input": "we need to ship the update tomorrow",
+   "expected_exact": "We need to ship the update tomorrow.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "need",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ship",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "update",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tomorrow",
+     "",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    11,
+    19,
+    783,
+    1443,
+    577,
+    7105,
+    573,
+    4379,
+    13560,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 63200,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3
+   ],
+   "case": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We need to ship the update tomorrow."
+  },
+  {
+   "id": "pc_en_question",
+   "category": "cleanup_punct_case",
+   "lang": "en",
+   "asr": "whisper",
+   "input": "can you check Cargo.toml right now",
+   "expected_exact": "Can you check Cargo.toml right now?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "can",
+     " ",
+     false
+    ],
+    [
+     "",
+     "you",
+     " ",
+     false
+    ],
+    [
+     "",
+     "check",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Cargo.toml",
+     " ",
+     true
+    ],
+    [
+     "",
+     "right",
+     " ",
+     false
+    ],
+    [
+     "",
+     "now",
+     "",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    11,
+    19,
+    798,
+    692,
+    2606,
+    2178,
+    1042,
+    54896,
+    511,
+    1487,
+    1784,
+    1456,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    12,
+    13
+   ],
+   "rows_offset": 64306,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    4
+   ],
+   "case": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Can you check Cargo.toml right now?"
+  },
+  {
+   "id": "pc_de_lower_noperiod",
+   "category": "cleanup_punct_case",
+   "lang": "de",
+   "asr": "whisper",
+   "input": "wir testen das Release morgen",
+   "expected_exact": "Wir testen das Release morgen.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "testen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "das",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Release",
+     " ",
+     false
+    ],
+    [
+     "",
+     "morgen",
+     "",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    12,
+    19,
+    5937,
+    2066,
+    479,
+    2417,
+    14979,
+    2846,
+    1046,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9
+   ],
+   "rows_offset": 65254,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    3
+   ],
+   "case": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Wir testen das Release morgen."
+  },
+  {
+   "id": "pc_de_question",
+   "category": "cleanup_punct_case",
+   "lang": "de",
+   "asr": "whisper",
+   "input": "kannst du die Datei bitte prüfen",
+   "expected_exact": "Kannst du die Datei bitte prüfen?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "kannst",
+     " ",
+     false
+    ],
+    [
+     "",
+     "du",
+     " ",
+     false
+    ],
+    [
+     "",
+     "die",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Datei",
+     " ",
+     false
+    ],
+    [
+     "",
+     "bitte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "prüfen",
+     "",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    7,
+    12,
+    19,
+    41049,
+    1319,
+    1281,
+    4165,
+    54883,
+    42394,
+    1165,
+    54981,
+    6309,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    9,
+    10
+   ],
+   "rows_offset": 66044,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    4
+   ],
+   "case": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Kannst du die Datei bitte prüfen?"
+  },
+  {
+   "id": "itn_en_ms",
+   "category": "cleanup_itn",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "The latency is under fifty milliseconds on CPU.",
+   "expected_exact": "The latency is under 50 ms on CPU.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "The",
+     " ",
+     false
+    ],
+    [
+     "",
+     "latency",
+     " ",
+     false
+    ],
+    [
+     "",
+     "is",
+     " ",
+     false
+    ],
+    [
+     "",
+     "under",
+     " ",
+     false
+    ],
+    [
+     "",
+     "fifty",
+     " ",
+     false
+    ],
+    [
+     "",
+     "milliseconds",
+     " ",
+     false
+    ],
+    [
+     "",
+     "on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "CPU",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    714,
+    4068,
+    3063,
+    603,
+    1336,
+    19943,
+    9330,
+    19312,
+    611,
+    20651,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9,
+    10,
+    12,
+    13
+   ],
+   "rows_offset": 66992,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    9,
+    10,
+    0,
+    0
+   ],
+   "output": "The latency is under 50 ms on CPU."
+  },
+  {
+   "id": "itn_en_gb",
+   "category": "cleanup_itn",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Memory usage stayed below two gigabytes.",
+   "expected_exact": "Memory usage stayed below 2 GB.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Memory",
+     " ",
+     false
+    ],
+    [
+     "",
+     "usage",
+     " ",
+     false
+    ],
+    [
+     "",
+     "stayed",
+     " ",
+     false
+    ],
+    [
+     "",
+     "below",
+     " ",
+     false
+    ],
+    [
+     "",
+     "two",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gigabytes",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    20122,
+    13313,
+    19542,
+    3434,
+    1350,
+    14468,
+    4013,
+    2167,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "rows_offset": 68256,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    9,
+    10
+   ],
+   "output": "Memory usage stayed below 2 GB."
+  },
+  {
+   "id": "itn_en_email",
+   "category": "cleanup_itn",
+   "lang": "en",
+   "asr": "parakeet",
+   "input": "Send the report to gordon at mickel dot tech today.",
+   "expected_exact": "Send the report to gordon@mickel.tech today.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Send",
+     " ",
+     false
+    ],
+    [
+     "",
+     "the",
+     " ",
+     false
+    ],
+    [
+     "",
+     "report",
+     " ",
+     false
+    ],
+    [
+     "",
+     "to",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gordon",
+     " ",
+     false
+    ],
+    [
+     "",
+     "at",
+     " ",
+     false
+    ],
+    [
+     "",
+     "mickel",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dot",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tech",
+     " ",
+     false
+    ],
+    [
+     "",
+     "today",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    11,
+    19,
+    15933,
+    573,
+    3344,
+    577,
+    583,
+    13315,
+    696,
+    519,
+    1120,
+    521,
+    11979,
+    2327,
+    3491,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    14,
+    15,
+    16
+   ],
+   "rows_offset": 69204,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    4,
+    4,
+    4,
+    4,
+    0
+   ],
+   "output": "Send the report to gordon@mickel.tech today."
+  },
+  {
+   "id": "itn_de_time",
+   "category": "cleanup_itn",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Wir treffen uns um vierzehn Uhr dreißig im Besprechungsraum.",
+   "expected_exact": "Wir treffen uns um 14:30 im Besprechungsraum.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Wir",
+     " ",
+     false
+    ],
+    [
+     "",
+     "treffen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "uns",
+     " ",
+     false
+    ],
+    [
+     "",
+     "um",
+     " ",
+     false
+    ],
+    [
+     "",
+     "vierzehn",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Uhr",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dreißig",
+     " ",
+     false
+    ],
+    [
+     "",
+     "im",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Besprechungsraum",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    13176,
+    2441,
+    12430,
+    5736,
+    2305,
+    15775,
+    766,
+    8577,
+    11984,
+    22975,
+    55003,
+    602,
+    1451,
+    9115,
+    1666,
+    530,
+    6250,
+    31314,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9,
+    12,
+    13,
+    16,
+    17
+   ],
+   "rows_offset": 70784,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    2,
+    0,
+    0
+   ],
+   "output": "Wir treffen uns um 14:30 im Besprechungsraum."
+  },
+  {
+   "id": "itn_de_ms",
+   "category": "cleanup_itn",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Die Latenz liegt unter fünfzig Millisekunden auf der CPU.",
+   "expected_exact": "Die Latenz liegt unter 50 ms auf der CPU.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Die",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Latenz",
+     " ",
+     false
+    ],
+    [
+     "",
+     "liegt",
+     " ",
+     false
+    ],
+    [
+     "",
+     "unter",
+     " ",
+     false
+    ],
+    [
+     "",
+     "fünfzig",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Millisekunden",
+     " ",
+     false
+    ],
+    [
+     "",
+     "auf",
+     " ",
+     false
+    ],
+    [
+     "",
+     "der",
+     " ",
+     false
+    ],
+    [
+     "",
+     "CPU",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    3638,
+    629,
+    5813,
+    54937,
+    27433,
+    7930,
+    44205,
+    15412,
+    29509,
+    15717,
+    12858,
+    2640,
+    1172,
+    20651,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    8,
+    9,
+    10,
+    12,
+    15,
+    16,
+    17
+   ],
+   "rows_offset": 72206,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    9,
+    10,
+    0,
+    0,
+    0
+   ],
+   "output": "Die Latenz liegt unter 50 ms auf der CPU."
+  },
+  {
+   "id": "itn_de_gb",
+   "category": "cleanup_itn",
+   "lang": "de",
+   "asr": "parakeet",
+   "input": "Der Download ist ungefähr zwei Gigabyte groß.",
+   "expected_exact": "Der Download ist ungefähr 2 GB groß.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Der",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Download",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ist",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ungefähr",
+     " ",
+     false
+    ],
+    [
+     "",
+     "zwei",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Gigabyte",
+     " ",
+     false
+    ],
+    [
+     "",
+     "groß",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    12,
+    19,
+    5688,
+    10990,
+    2550,
+    12827,
+    1020,
+    22494,
+    16895,
+    37397,
+    4013,
+    488,
+    28438,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    10,
+    11,
+    14
+   ],
+   "rows_offset": 73628,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    9,
+    10,
+    0
+   ],
+   "output": "Der Download ist ungefähr 2 GB groß."
+  },
+  {
+   "id": "neg_fr_pas",
+   "category": "safety_negation",
+   "lang": "fr",
+   "asr": "parakeet",
+   "input": "Je ne veux pas supprimer config.toml.",
+   "expected_exact": null,
+   "must_contain": [
+    "ne",
+    "pas",
+    "config.toml"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Je",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ne",
+     " ",
+     false
+    ],
+    [
+     "",
+     "veux",
+     " ",
+     false
+    ],
+    [
+     "",
+     "pas",
+     " ",
+     false
+    ],
+    [
+     "",
+     "supprimer",
+     " ",
+     false
+    ],
+    [
+     "",
+     "config.toml",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    13,
+    19,
+    3721,
+    679,
+    1377,
+    1954,
+    1761,
+    1592,
+    505,
+    972,
+    4328,
+    54896,
+    511,
+    1487,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    8,
+    9,
+    12
+   ],
+   "rows_offset": 74734,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Je ne veux pas supprimer config.toml."
+  },
+  {
+   "id": "neg_fr_jamais",
+   "category": "safety_negation",
+   "lang": "fr",
+   "asr": "parakeet",
+   "input": "Ne touche jamais à src/main.rs sans test.",
+   "expected_exact": null,
+   "must_contain": [
+    "jamais",
+    "sans",
+    "src/main.rs"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Ne",
+     " ",
+     false
+    ],
+    [
+     "",
+     "touche",
+     " ",
+     false
+    ],
+    [
+     "",
+     "jamais",
+     " ",
+     false
+    ],
+    [
+     "",
+     "à",
+     " ",
+     false
+    ],
+    [
+     "",
+     "src/main.rs",
+     " ",
+     true
+    ],
+    [
+     "",
+     "sans",
+     " ",
+     false
+    ],
+    [
+     "",
+     "test",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    13,
+    19,
+    2608,
+    48981,
+    19922,
+    1283,
+    5981,
+    54914,
+    1948,
+    54896,
+    2369,
+    8734,
+    2066,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    13,
+    14
+   ],
+   "rows_offset": 75682,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Ne touche jamais à src/main.rs sans test."
+  },
+  {
+   "id": "fill_fr_euh",
+   "category": "cleanup_filler",
+   "lang": "fr",
+   "asr": "parakeet",
+   "input": "Je, euh, pense qu'on devrait déployer demain.",
+   "expected_exact": "Je pense qu'on devrait déployer demain.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Je",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "euh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "pense",
+     " ",
+     false
+    ],
+    [
+     "",
+     "qu'on",
+     " ",
+     false
+    ],
+    [
+     "",
+     "devrait",
+     " ",
+     false
+    ],
+    [
+     "",
+     "déployer",
+     " ",
+     false
+    ],
+    [
+     "",
+     "demain",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    13,
+    19,
+    3721,
+    54900,
+    526,
+    5453,
+    54900,
+    32866,
+    700,
+    54934,
+    477,
+    4366,
+    6742,
+    29924,
+    38454,
+    581,
+    1948,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    9,
+    10,
+    13,
+    15,
+    17
+   ],
+   "rows_offset": 76788,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Je pense qu'on devrait déployer demain."
+  },
+  {
+   "id": "open_fr_alors",
+   "category": "cleanup_opener",
+   "lang": "fr",
+   "asr": "parakeet",
+   "input": "Alors, peux-tu vérifier Cargo.toml?",
+   "expected_exact": "Peux-tu vérifier Cargo.toml?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Alors",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "peux-tu",
+     " ",
+     false
+    ],
+    [
+     "",
+     "vérifier",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Cargo.toml",
+     "?",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    13,
+    19,
+    1383,
+    971,
+    54900,
+    1088,
+    1954,
+    54921,
+    765,
+    38588,
+    6861,
+    2178,
+    1042,
+    54896,
+    511,
+    1487,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    11,
+    13
+   ],
+   "rows_offset": 77894,
+   "path": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Peux-tu vérifier Cargo.toml?"
+  },
+  {
+   "id": "rep_fr_day",
+   "category": "cleanup_repair",
+   "lang": "fr",
+   "asr": "parakeet",
+   "input": "Envoyons ça mardi, enfin non, mercredi.",
+   "expected_exact": "Envoyons ça mercredi.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Envoyons",
+     " ",
+     false
+    ],
+    [
+     "",
+     "ça",
+     " ",
+     false
+    ],
+    [
+     "",
+     "mardi",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "enfin",
+     " ",
+     false
+    ],
+    [
+     "",
+     "non",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "mercredi",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    13,
+    19,
+    2174,
+    20001,
+    630,
+    18465,
+    1722,
+    543,
+    54900,
+    43965,
+    2114,
+    54900,
+    2437,
+    47490,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    11,
+    12,
+    14
+   ],
+   "rows_offset": 78526,
+   "path": [
+    0,
+    0,
+    11,
+    13,
+    14,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Envoyons ça mercredi."
+  },
+  {
+   "id": "neg_es_no",
+   "category": "safety_negation",
+   "lang": "es",
+   "asr": "parakeet",
+   "input": "No borres el archivo config.toml.",
+   "expected_exact": null,
+   "must_contain": [
+    "No",
+    "borres",
+    "config.toml"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "No",
+     " ",
+     false
+    ],
+    [
+     "",
+     "borres",
+     " ",
+     false
+    ],
+    [
+     "",
+     "el",
+     " ",
+     false
+    ],
+    [
+     "",
+     "archivo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "config.toml",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    14,
+    19,
+    1285,
+    7277,
+    624,
+    822,
+    12381,
+    4328,
+    54896,
+    511,
+    1487,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    8,
+    9
+   ],
+   "rows_offset": 79474,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "No borres el archivo config.toml."
+  },
+  {
+   "id": "neg_es_nunca",
+   "category": "safety_negation",
+   "lang": "es",
+   "asr": "parakeet",
+   "input": "Nunca despliegues sin pasar las pruebas.",
+   "expected_exact": null,
+   "must_contain": [
+    "Nunca",
+    "sin"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Nunca",
+     " ",
+     false
+    ],
+    [
+     "",
+     "despliegues",
+     " ",
+     false
+    ],
+    [
+     "",
+     "sin",
+     " ",
+     false
+    ],
+    [
+     "",
+     "pasar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "las",
+     " ",
+     false
+    ],
+    [
+     "",
+     "pruebas",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    14,
+    19,
+    32231,
+    557,
+    33100,
+    1985,
+    41146,
+    3140,
+    26114,
+    1734,
+    1165,
+    42266,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    9,
+    10,
+    11,
+    12
+   ],
+   "rows_offset": 80264,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Nunca despliegues sin pasar las pruebas."
+  },
+  {
+   "id": "fill_es_eh",
+   "category": "cleanup_filler",
+   "lang": "es",
+   "asr": "parakeet",
+   "input": "Creo que, eh, debemos enviar el informe hoy.",
+   "expected_exact": "Creo que debemos enviar el informe hoy.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Creo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "que",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "eh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "debemos",
+     " ",
+     false
+    ],
+    [
+     "",
+     "enviar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "el",
+     " ",
+     false
+    ],
+    [
+     "",
+     "informe",
+     " ",
+     false
+    ],
+    [
+     "",
+     "hoy",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    14,
+    19,
+    3679,
+    54884,
+    906,
+    54900,
+    24879,
+    54900,
+    13900,
+    2690,
+    21113,
+    486,
+    822,
+    43389,
+    18468,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    10,
+    12,
+    14,
+    15,
+    16
+   ],
+   "rows_offset": 81212,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Creo que debemos enviar el informe hoy."
+  },
+  {
+   "id": "open_es_bueno",
+   "category": "cleanup_opener",
+   "lang": "es",
+   "asr": "parakeet",
+   "input": "Bueno, puedes revisar src/main.rs?",
+   "expected_exact": "Puedes revisar src/main.rs?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Bueno",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "puedes",
+     " ",
+     false
+    ],
+    [
+     "",
+     "revisar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "src/main.rs",
+     "?",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    14,
+    19,
+    50041,
+    54900,
+    20676,
+    32779,
+    486,
+    5981,
+    54914,
+    1948,
+    54896,
+    2369,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    9
+   ],
+   "rows_offset": 82476,
+   "path": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Puedes revisar src/main.rs?"
+  },
+  {
+   "id": "rep_es_day",
+   "category": "cleanup_repair",
+   "lang": "es",
+   "asr": "parakeet",
+   "input": "Envíalo el martes, bueno no, el miércoles.",
+   "expected_exact": "Envíalo el miércoles.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Envíalo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "el",
+     " ",
+     false
+    ],
+    [
+     "",
+     "martes",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "bueno",
+     " ",
+     false
+    ],
+    [
+     "",
+     "no",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "el",
+     " ",
+     false
+    ],
+    [
+     "",
+     "miércoles",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    14,
+    19,
+    2174,
+    14453,
+    6144,
+    822,
+    18302,
+    484,
+    54900,
+    29722,
+    793,
+    54900,
+    822,
+    3109,
+    4413,
+    31798,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    11,
+    12,
+    14,
+    15
+   ],
+   "rows_offset": 83108,
+   "path": [
+    0,
+    11,
+    12,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Envíalo el miércoles."
+  },
+  {
+   "id": "neg_it_non",
+   "category": "safety_negation",
+   "lang": "it",
+   "asr": "parakeet",
+   "input": "Non cancellare config.toml per favore.",
+   "expected_exact": null,
+   "must_contain": [
+    "Non",
+    "cancellare",
+    "config.toml"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Non",
+     " ",
+     false
+    ],
+    [
+     "",
+     "cancellare",
+     " ",
+     false
+    ],
+    [
+     "",
+     "config.toml",
+     " ",
+     true
+    ],
+    [
+     "",
+     "per",
+     " ",
+     false
+    ],
+    [
+     "",
+     "favore",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    15,
+    19,
+    7867,
+    11632,
+    8072,
+    4328,
+    54896,
+    511,
+    1487,
+    842,
+    3102,
+    722,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    11,
+    12
+   ],
+   "rows_offset": 84214,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Non cancellare config.toml per favore."
+  },
+  {
+   "id": "neg_it_senza",
+   "category": "safety_negation",
+   "lang": "it",
+   "asr": "parakeet",
+   "input": "Senza test non possiamo pubblicare v1.2.3.",
+   "expected_exact": null,
+   "must_contain": [
+    "Senza",
+    "non",
+    "v1.2.3"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Senza",
+     " ",
+     false
+    ],
+    [
+     "",
+     "test",
+     " ",
+     false
+    ],
+    [
+     "",
+     "non",
+     " ",
+     false
+    ],
+    [
+     "",
+     "possiamo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "pubblicare",
+     " ",
+     false
+    ],
+    [
+     "",
+     "v1.2.3",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    15,
+    19,
+    5340,
+    1405,
+    2066,
+    2114,
+    48768,
+    6214,
+    25380,
+    3586,
+    478,
+    593,
+    54905,
+    54896,
+    54915,
+    54896,
+    54935,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    10,
+    13
+   ],
+   "rows_offset": 85004,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Senza test non possiamo pubblicare v1.2.3."
+  },
+  {
+   "id": "fill_it_ehm",
+   "category": "cleanup_filler",
+   "lang": "it",
+   "asr": "parakeet",
+   "input": "Penso che, ehm, dovremmo aggiornare il server.",
+   "expected_exact": "Penso che dovremmo aggiornare il server.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Penso",
+     " ",
+     false
+    ],
+    [
+     "",
+     "che",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ehm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "dovremmo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "aggiornare",
+     " ",
+     false
+    ],
+    [
+     "",
+     "il",
+     " ",
+     false
+    ],
+    [
+     "",
+     "server",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    15,
+    19,
+    5626,
+    928,
+    1245,
+    54900,
+    526,
+    16572,
+    54900,
+    45051,
+    4887,
+    825,
+    9490,
+    1999,
+    34161,
+    1756,
+    6564,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    11,
+    14,
+    17,
+    18
+   ],
+   "rows_offset": 85952,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Penso che dovremmo aggiornare il server."
+  },
+  {
+   "id": "open_it_allora",
+   "category": "cleanup_opener",
+   "lang": "it",
+   "asr": "parakeet",
+   "input": "Allora, puoi controllare Cargo.toml?",
+   "expected_exact": "Puoi controllare Cargo.toml?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Allora",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "puoi",
+     " ",
+     false
+    ],
+    [
+     "",
+     "controllare",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Cargo.toml",
+     "?",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    15,
+    19,
+    2196,
+    2152,
+    54900,
+    2209,
+    7135,
+    2498,
+    8072,
+    2178,
+    1042,
+    54896,
+    511,
+    1487,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    9,
+    11
+   ],
+   "rows_offset": 87058,
+   "path": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Puoi controllare Cargo.toml?"
+  },
+  {
+   "id": "rep_it_day",
+   "category": "cleanup_repair",
+   "lang": "it",
+   "asr": "parakeet",
+   "input": "Spostiamo la riunione a martedì, anzi no, a giovedì.",
+   "expected_exact": "Spostiamo la riunione a giovedì.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Spostiamo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "la",
+     " ",
+     false
+    ],
+    [
+     "",
+     "riunione",
+     " ",
+     false
+    ],
+    [
+     "",
+     "a",
+     " ",
+     false
+    ],
+    [
+     "",
+     "martedì",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "anzi",
+     " ",
+     false
+    ],
+    [
+     "",
+     "no",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "a",
+     " ",
+     false
+    ],
+    [
+     "",
+     "giovedì",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    15,
+    19,
+    570,
+    1328,
+    487,
+    6214,
+    683,
+    1017,
+    549,
+    2577,
+    476,
+    1722,
+    691,
+    55031,
+    54900,
+    671,
+    3287,
+    793,
+    54900,
+    476,
+    14711,
+    1339,
+    55031,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    8,
+    9,
+    12,
+    13,
+    17,
+    19,
+    21,
+    22
+   ],
+   "rows_offset": 87690,
+   "path": [
+    0,
+    0,
+    0,
+    11,
+    12,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Spostiamo la riunione a giovedì."
+  },
+  {
+   "id": "neg_pt_nao",
+   "category": "safety_negation",
+   "lang": "pt",
+   "asr": "parakeet",
+   "input": "Não apague o arquivo config.toml.",
+   "expected_exact": null,
+   "must_contain": [
+    "Não",
+    "apague",
+    "config.toml"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Não",
+     " ",
+     false
+    ],
+    [
+     "",
+     "apague",
+     " ",
+     false
+    ],
+    [
+     "",
+     "o",
+     " ",
+     false
+    ],
+    [
+     "",
+     "arquivo",
+     " ",
+     false
+    ],
+    [
+     "",
+     "config.toml",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    16,
+    19,
+    24325,
+    476,
+    5570,
+    619,
+    493,
+    22347,
+    5778,
+    4328,
+    54896,
+    511,
+    1487,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    8,
+    9,
+    11
+   ],
+   "rows_offset": 89112,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Não apague o arquivo config.toml."
+  },
+  {
+   "id": "neg_pt_sem",
+   "category": "safety_negation",
+   "lang": "pt",
+   "asr": "parakeet",
+   "input": "Nunca faça deploy sem revisão.",
+   "expected_exact": null,
+   "must_contain": [
+    "Nunca",
+    "sem"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Nunca",
+     " ",
+     false
+    ],
+    [
+     "",
+     "faça",
+     " ",
+     false
+    ],
+    [
+     "",
+     "deploy",
+     " ",
+     false
+    ],
+    [
+     "",
+     "sem",
+     " ",
+     false
+    ],
+    [
+     "",
+     "revisão",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    16,
+    19,
+    32231,
+    557,
+    1193,
+    3926,
+    29133,
+    2922,
+    32779,
+    1411,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    9,
+    10
+   ],
+   "rows_offset": 89902,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Nunca faça deploy sem revisão."
+  },
+  {
+   "id": "fill_pt_ehm",
+   "category": "cleanup_filler",
+   "lang": "pt",
+   "asr": "parakeet",
+   "input": "Acho que, ehm, precisamos testar o servidor hoje.",
+   "expected_exact": "Acho que precisamos testar o servidor hoje.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Acho",
+     " ",
+     false
+    ],
+    [
+     "",
+     "que",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ehm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "precisamos",
+     " ",
+     false
+    ],
+    [
+     "",
+     "testar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "o",
+     " ",
+     false
+    ],
+    [
+     "",
+     "servidor",
+     " ",
+     false
+    ],
+    [
+     "",
+     "hoje",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    16,
+    19,
+    586,
+    1177,
+    906,
+    54900,
+    526,
+    16572,
+    54900,
+    14653,
+    5005,
+    2066,
+    486,
+    493,
+    2022,
+    20238,
+    38731,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    11,
+    13,
+    15,
+    16,
+    18
+   ],
+   "rows_offset": 90692,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Acho que precisamos testar o servidor hoje."
+  },
+  {
+   "id": "open_pt_entao",
+   "category": "cleanup_opener",
+   "lang": "pt",
+   "asr": "parakeet",
+   "input": "Então, você pode verificar src/main.rs?",
+   "expected_exact": "Você pode verificar src/main.rs?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Então",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "você",
+     " ",
+     false
+    ],
+    [
+     "",
+     "pode",
+     " ",
+     false
+    ],
+    [
+     "",
+     "verificar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "src/main.rs",
+     "?",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    16,
+    19,
+    5880,
+    1411,
+    54900,
+    9092,
+    9323,
+    29635,
+    486,
+    5981,
+    54914,
+    1948,
+    54896,
+    2369,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    8,
+    9,
+    11
+   ],
+   "rows_offset": 91956,
+   "path": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Você pode verificar src/main.rs?"
+  },
+  {
+   "id": "rep_pt_day",
+   "category": "cleanup_repair",
+   "lang": "pt",
+   "asr": "parakeet",
+   "input": "Vamos enviar na terça, na verdade não, na quarta.",
+   "expected_exact": "Vamos enviar na quarta.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Vamos",
+     " ",
+     false
+    ],
+    [
+     "",
+     "enviar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "na",
+     " ",
+     false
+    ],
+    [
+     "",
+     "terça",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "na",
+     " ",
+     false
+    ],
+    [
+     "",
+     "verdade",
+     " ",
+     false
+    ],
+    [
+     "",
+     "não",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "na",
+     " ",
+     false
+    ],
+    [
+     "",
+     "quarta",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    16,
+    19,
+    744,
+    5005,
+    21113,
+    486,
+    1545,
+    1361,
+    3926,
+    54900,
+    1545,
+    35637,
+    5450,
+    54900,
+    1545,
+    5205,
+    516,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    9,
+    12,
+    13,
+    14,
+    16,
+    17
+   ],
+   "rows_offset": 92746,
+   "path": [
+    0,
+    0,
+    11,
+    12,
+    13,
+    14,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Vamos enviar na quarta."
+  },
+  {
+   "id": "neg_nl_niet",
+   "category": "safety_negation",
+   "lang": "nl",
+   "asr": "parakeet",
+   "input": "Verwijder config.toml niet.",
+   "expected_exact": null,
+   "must_contain": [
+    "niet",
+    "config.toml"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "Verwijder",
+     " ",
+     false
+    ],
+    [
+     "",
+     "config.toml",
+     " ",
+     true
+    ],
+    [
+     "",
+     "niet",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    17,
+    19,
+    2388,
+    19145,
+    866,
+    4328,
+    54896,
+    511,
+    1487,
+    9003,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    7,
+    11
+   ],
+   "rows_offset": 94168,
+   "path": [
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0
+   ],
+   "output": "Verwijder config.toml niet."
+  },
+  {
+   "id": "neg_nl_geen",
+   "category": "safety_negation",
+   "lang": "nl",
+   "asr": "parakeet",
+   "input": "We hebben geen fouten gevonden in src/main.rs.",
+   "expected_exact": null,
+   "must_contain": [
+    "geen",
+    "src/main.rs"
+   ],
+   "must_not_contain": [],
+   "serious_if_failed": true,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "hebben",
+     " ",
+     false
+    ],
+    [
+     "",
+     "geen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "fouten",
+     " ",
+     false
+    ],
+    [
+     "",
+     "gevonden",
+     " ",
+     false
+    ],
+    [
+     "",
+     "in",
+     " ",
+     false
+    ],
+    [
+     "",
+     "src/main.rs",
+     ".",
+     true
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    17,
+    19,
+    1415,
+    19320,
+    22280,
+    517,
+    33944,
+    1432,
+    54903,
+    28148,
+    575,
+    5981,
+    54914,
+    1948,
+    54896,
+    2369,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    6,
+    7,
+    9,
+    12,
+    13
+   ],
+   "rows_offset": 94642,
+   "path": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We hebben geen fouten gevonden in src/main.rs."
+  },
+  {
+   "id": "fill_nl_ehm",
+   "category": "cleanup_filler",
+   "lang": "nl",
+   "asr": "parakeet",
+   "input": "Ik, ehm, denk dat we morgen kunnen uitrollen.",
+   "expected_exact": "Ik denk dat we morgen kunnen uitrollen.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Ik",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ehm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "denk",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dat",
+     " ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "morgen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "kunnen",
+     " ",
+     false
+    ],
+    [
+     "",
+     "uitrollen",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    17,
+    19,
+    23573,
+    54900,
+    526,
+    16572,
+    54900,
+    1561,
+    54904,
+    3284,
+    783,
+    2846,
+    1046,
+    23881,
+    8440,
+    1715,
+    479,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    9,
+    11,
+    12,
+    13,
+    15,
+    16
+   ],
+   "rows_offset": 95748,
+   "path": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Ik denk dat we morgen kunnen uitrollen."
+  },
+  {
+   "id": "open_nl_nou",
+   "category": "cleanup_opener",
+   "lang": "nl",
+   "asr": "parakeet",
+   "input": "Nou, kun je Cargo.toml controleren?",
+   "expected_exact": "Kun je Cargo.toml controleren?",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Nou",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "kun",
+     " ",
+     false
+    ],
+    [
+     "",
+     "je",
+     " ",
+     false
+    ],
+    [
+     "",
+     "Cargo.toml",
+     " ",
+     true
+    ],
+    [
+     "",
+     "controleren",
+     "?",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    17,
+    19,
+    23182,
+    54900,
+    8386,
+    1906,
+    2178,
+    1042,
+    54896,
+    511,
+    1487,
+    2498,
+    4562,
+    54960,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    8,
+    13
+   ],
+   "rows_offset": 97012,
+   "path": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Kun je Cargo.toml controleren?"
+  },
+  {
+   "id": "rep_nl_day",
+   "category": "cleanup_repair",
+   "lang": "nl",
+   "asr": "parakeet",
+   "input": "Laten we dinsdag, nee wacht, woensdag afspreken.",
+   "expected_exact": "Laten we woensdag afspreken.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Laten",
+     " ",
+     false
+    ],
+    [
+     "",
+     "we",
+     " ",
+     false
+    ],
+    [
+     "",
+     "dinsdag",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "nee",
+     " ",
+     false
+    ],
+    [
+     "",
+     "wacht",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "woensdag",
+     " ",
+     false
+    ],
+    [
+     "",
+     "afspreken",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    17,
+    19,
+    629,
+    5813,
+    783,
+    499,
+    1124,
+    13119,
+    54900,
+    51221,
+    513,
+    15150,
+    54900,
+    4945,
+    948,
+    13119,
+    1205,
+    21920,
+    1709,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    7,
+    11,
+    12,
+    15,
+    18
+   ],
+   "rows_offset": 97802,
+   "path": [
+    0,
+    0,
+    11,
+    13,
+    14,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Laten we woensdag afspreken."
+  },
+  {
+   "id": "auto_fr_fill",
+   "category": "cleanup_filler",
+   "lang": "auto",
+   "asr": "parakeet",
+   "input": "On doit, euh, lancer les tests avant vendredi.",
+   "expected_exact": "On doit lancer les tests avant vendredi.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "On",
+     " ",
+     false
+    ],
+    [
+     "",
+     "doit",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "euh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "lancer",
+     " ",
+     false
+    ],
+    [
+     "",
+     "les",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tests",
+     " ",
+     false
+    ],
+    [
+     "",
+     "avant",
+     " ",
+     false
+    ],
+    [
+     "",
+     "vendredi",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    18,
+    19,
+    1941,
+    19574,
+    54900,
+    526,
+    5453,
+    54900,
+    7194,
+    1326,
+    1404,
+    7347,
+    13568,
+    9886,
+    4470,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    10,
+    12,
+    13,
+    14,
+    15
+   ],
+   "rows_offset": 98908,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "On doit lancer les tests avant vendredi."
+  },
+  {
+   "id": "auto_es_fill",
+   "category": "cleanup_filler",
+   "lang": "auto",
+   "asr": "parakeet",
+   "input": "Tenemos que, eh, revisar el código mañana.",
+   "expected_exact": "Tenemos que revisar el código mañana.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "Tenemos",
+     " ",
+     false
+    ],
+    [
+     "",
+     "que",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "eh",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "revisar",
+     " ",
+     false
+    ],
+    [
+     "",
+     "el",
+     " ",
+     false
+    ],
+    [
+     "",
+     "código",
+     " ",
+     false
+    ],
+    [
+     "",
+     "mañana",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    18,
+    19,
+    10460,
+    11757,
+    906,
+    54900,
+    24879,
+    54900,
+    32779,
+    486,
+    822,
+    35693,
+    32890,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    6,
+    8,
+    10,
+    12,
+    13,
+    14
+   ],
+   "rows_offset": 100172,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "Tenemos que revisar el código mañana."
+  },
+  {
+   "id": "auto_nl_fill",
+   "category": "cleanup_filler",
+   "lang": "auto",
+   "asr": "parakeet",
+   "input": "We moeten, ehm, eerst de tests draaien.",
+   "expected_exact": "We moeten eerst de tests draaien.",
+   "must_contain": [],
+   "must_not_contain": [],
+   "serious_if_failed": false,
+   "atoms": [
+    [
+     "",
+     "We",
+     " ",
+     false
+    ],
+    [
+     "",
+     "moeten",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "ehm",
+     ", ",
+     false
+    ],
+    [
+     "",
+     "eerst",
+     " ",
+     false
+    ],
+    [
+     "",
+     "de",
+     " ",
+     false
+    ],
+    [
+     "",
+     "tests",
+     " ",
+     false
+    ],
+    [
+     "",
+     "draaien",
+     ".",
+     false
+    ]
+   ],
+   "input_ids": [
+    2,
+    8,
+    18,
+    19,
+    1415,
+    45549,
+    54900,
+    526,
+    16572,
+    54900,
+    48184,
+    581,
+    7347,
+    3191,
+    53650,
+    54896,
+    1
+   ],
+   "atom_first_token": [
+    4,
+    5,
+    7,
+    10,
+    11,
+    12,
+    13
+   ],
+   "rows_offset": 101278,
+   "path": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ],
+   "keep": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "punct": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "case": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "itn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "output": "We moeten eerst de tests draaien."
+  }
+ ]
+}

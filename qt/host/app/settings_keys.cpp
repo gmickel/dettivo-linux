@@ -170,6 +170,7 @@ constexpr Excluded kExcluded[] = {
     {"polish.apps", "a table of tables edited through `dettivo polish apps` and the Polish route's app list"},
     {"polish.sites", "a table of tables edited through `dettivo polish sites`"},
     {"polish.presets", "a table of tables with nested lists; edited in the file"},
+    {"polish.cleanup_model", "the cleanup tagger's catalogue id, empty for the rules only; set in the file or with `dettivo config set` (docs/polish.md)"},
     {"dictation.vocabulary_boost", "Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`"},
     {"dictation.stop_phrase", "a spoken phrase, off when empty; set in the file or with `dettivo config set` (docs/dictation.md)"},
     {"dictation.clipboard_phrase", "a spoken phrase, off when empty; set in the file or with `dettivo config set` (docs/dictation.md)"},

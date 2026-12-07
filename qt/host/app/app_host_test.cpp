@@ -373,19 +373,19 @@ void AppHostTest::configBindingReadsAndWrites()
 {
     FakeLink link;
     link.answers.insert(QStringLiteral("config.get"),
-                        {{QStringLiteral("entries"), QJsonArray{QJsonObject{{QStringLiteral("key"), QStringLiteral("dictation.mode")}, {QStringLiteral("value"), QStringLiteral("raw")}, {QStringLiteral("source"), QStringLiteral("default")}},
+                        {{QStringLiteral("entries"), QJsonArray{QJsonObject{{QStringLiteral("key"), QStringLiteral("dictation.mode")}, {QStringLiteral("value"), QStringLiteral("deterministic_polish")}, {QStringLiteral("source"), QStringLiteral("default")}},
                                                              QJsonObject{{QStringLiteral("key"), QStringLiteral("insert.terminal_app_ids")}, {QStringLiteral("value"), QJsonArray{QStringLiteral("foot"), QStringLiteral("kitty")}}, {QStringLiteral("source"), QStringLiteral("file")}}}}});
     link.answers.insert(QStringLiteral("config.set"), {{QStringLiteral("ok"), true}});
     ConfigBinding config(&link);
     QSignalSpy changed(&config, &ConfigBinding::changed);
     config.refresh();
     QCOMPARE(changed.count(), 1);
-    QCOMPARE(config.value(QStringLiteral("dictation.mode")).toString(), QStringLiteral("raw"));
+    QCOMPARE(config.value(QStringLiteral("dictation.mode")).toString(), QStringLiteral("deterministic_polish"));
     QCOMPARE(config.source(QStringLiteral("dictation.mode")), QStringLiteral("default"));
     QCOMPARE(config.text(QStringLiteral("insert.terminal_app_ids")), QStringLiteral("foot, kitty"));
     QVERIFY(!config.value(QStringLiteral("nope")).isValid());
-    config.set(QStringLiteral("dictation.mode"), QStringLiteral("polish"));
-    QCOMPARE(link.lastParams.value(QStringLiteral("config.set")).value(QStringLiteral("value")).toString(), QStringLiteral("polish"));
+    config.set(QStringLiteral("dictation.mode"), QStringLiteral("raw"));
+    QCOMPARE(link.lastParams.value(QStringLiteral("config.set")).value(QStringLiteral("value")).toString(), QStringLiteral("raw"));
     QCOMPARE(changed.count(), 2);
 }
 

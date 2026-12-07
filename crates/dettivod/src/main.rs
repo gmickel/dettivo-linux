@@ -13,6 +13,7 @@ mod analysis;
 mod args;
 mod auth;
 mod call_detect;
+mod cleanup_engine;
 mod daemon;
 mod diarization;
 mod diarization_choice;

@@ -34,6 +34,11 @@ TestCase {
         const segment = findByName(strip, "Dictation mode");
         verify(segment);
         compare(segment.currentIndex, 1);
+        // The file's spelling of Polish, the default, selects the same segment.
+        config.stored = "deterministic_polish";
+        config.revision += 1;
+        compare(strip.mode, "polish");
+        compare(segment.currentIndex, 1);
         const start = findByName(strip, "Start dictation");
         verify(start);
         compare(start.enabled, true);
@@ -244,9 +249,10 @@ TestCase {
         QtObject {
             property int revision: 1
             property var writes: []
+            property string stored: "polish"
 
             function value(key) {
-                return key === "dictation.mode" ? "polish" : undefined;
+                return key === "dictation.mode" ? stored : undefined;
             }
 
             function set(key, v) {

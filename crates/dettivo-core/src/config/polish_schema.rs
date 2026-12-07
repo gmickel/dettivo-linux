@@ -343,6 +343,9 @@ pub struct Polish {
     pub default_preset: Preset,
     /// The global style; `asDictated` lets each preset pick its own.
     pub default_style: Style,
+    /// The catalogue id of the cleanup tagger Polish runs (ADR 0110);
+    /// empty runs the rules only.
+    pub cleanup_model: String,
     /// The named custom rules.
     pub rules: Vec<PolishRule>,
     /// App profiles keyed by the Wayland app id or X11 class (`prefix*`
@@ -372,6 +375,7 @@ impl Default for Polish {
             transforms: Transform::ALL.to_vec(),
             default_preset: Preset::Generic,
             default_style: Style::AsDictated,
+            cleanup_model: "dettivo-cleanup-v1".into(),
             rules: Vec::new(),
             apps,
             sites: BTreeMap::new(),

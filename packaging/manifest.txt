@@ -13,6 +13,7 @@ usr/bin/dettivo-osd
 usr/bin/dettivo-qa
 usr/bin/dettivo-sheet
 usr/bin/dettivod
+usr/lib/dettivo/engines/dettivo-engine-cleanup
 usr/lib/dettivo/engines/dettivo-engine-diarize
 usr/lib/dettivo/engines/dettivo-engine-llm
 usr/lib/dettivo/engines/dettivo-engine-nemotron

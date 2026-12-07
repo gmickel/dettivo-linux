@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use dettivo_audio::decode::{self, DecodeError};
+use dettivo_language::cleanup::Cleanup;
 use dettivo_language::pipeline::{self, Mode, Settings};
 use dettivo_language::policy::RulesConfig;
 use dettivo_proto::error::{AppCode, ErrorDetails, JsonRpcError};
@@ -222,6 +223,12 @@ pub(crate) fn run_with_engine(
     let rules = RulesConfig::from_config(&loaded.config.polish);
     let local: std::sync::Arc<dyn dettivo_language::provider::LocalEngine> =
         daemon.engines().local_llm();
+    let cleanup: Option<std::sync::Arc<dyn dettivo_language::cleanup::CleanupEngine>> =
+        daemon.engines().cleanup().map(|c| c as _);
+    let heard_language = match transcript.language.is_empty() {
+        true => language.as_str(),
+        false => transcript.language.as_str(),
+    };
     let lang_settings = Settings {
         replacements: &replacements,
         spoken_punctuation: d.spoken_punctuation,
@@ -230,6 +237,11 @@ pub(crate) fn run_with_engine(
         rules: &rules,
         llm: &loaded.config.llm,
         local: Some(&local),
+        cleanup: cleanup.as_ref().map(|engine| Cleanup {
+            engine,
+            asr: &provider,
+            language: heard_language,
+        }),
     };
     let mode = pipeline_mode(p.mode);
     let mut segments = transcript.contract_segments();

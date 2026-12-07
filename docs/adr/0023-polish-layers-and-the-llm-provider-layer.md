@@ -1,6 +1,6 @@
 # 0023. The Polish layers are ported verbatim from macOS and sit behind one provider interface with a trust gate
 
-Status: Accepted 2026-09-04, amended 2026-09-05 (the raw layer's token rule), 2026-09-06 by 0048 (Polish hides protected tokens; the numeric guard compares numbers), 2026-09-06 by 0049 (a redirect is never followed and a preset's model binds the request), and 2026-12-07 (per-website presets via bounded AT-SPI browser URL context)
+Status: Accepted 2026-09-04, amended 2026-09-05 (the raw layer's token rule), 2026-09-06 by 0048 (Polish hides protected tokens; the numeric guard compares numbers), 2026-09-06 by 0049 (a redirect is never followed and a preset's model binds the request), 2026-12-07 (per-website presets via bounded AT-SPI browser URL context), and 2026-12-07 by [0110](0110-polish-runs-a-neural-cleanup-tagger-and-is-the-default-mode.md) (Polish runs a cleanup tagger with the rules as its fallback, and is the default mode)
 
 ## What this gives you
 
