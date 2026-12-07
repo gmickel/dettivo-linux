@@ -18,7 +18,10 @@ SettingRow {
     readonly property bool ready: root.cleanup ? root.cleanup.ready : false
     readonly property string size: root.cleanup ? root.cleanup.size : ""
     readonly property string failure: root.cleanup ? root.cleanup.error : ""
-    readonly property string action: !root.on || root.ready ? "" : root.readiness === "downloading" || root.readiness === "queued" ? "cancel" : root.readiness === "partial" ? "resume" : root.readiness === "quarantined" || root.failure.length > 0 ? "retry" : root.readiness === "missing" ? "download" : ""
+    // A failure outranks the partial file it may leave: the action is the
+    // retry the caption names.
+    readonly property bool failed: root.readiness === "quarantined" || root.failure.length > 0
+    readonly property string action: !root.on || root.ready || root.readiness === "unlisted" ? "" : root.readiness === "downloading" || root.readiness === "queued" ? "cancel" : root.failed ? "retry" : root.readiness === "partial" ? "resume" : root.readiness === "missing" ? "download" : ""
 
     actionLabel: ({
             "download": root.size.length > 0 ? qsTr("Download · %1").arg(root.size) : qsTr("Download"),
@@ -41,6 +44,8 @@ SettingRow {
             return qsTr("queued behind another download; Polish runs its rules until it lands");
         if (root.failure.length > 0)
             return qsTr("download failed: %1").arg(root.failure);
+        if (root.readiness === "quarantined")
+            return qsTr("download did not verify and was set aside; Polish runs its rules until a retry lands");
         if (root.readiness === "partial")
             return qsTr("download paused; Polish runs its rules until it finishes");
         return qsTr("not downloaded yet; Polish runs its rules until then");

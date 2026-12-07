@@ -128,6 +128,7 @@ usr/lib/dettivo/qml/Dettivo/app/meetings/TranscriptRow.qml
 usr/lib/dettivo/qml/Dettivo/app/settings/AgentHostRow.qml
 usr/lib/dettivo/qml/Dettivo/app/settings/AgentsKeys.qml
 usr/lib/dettivo/qml/Dettivo/app/settings/AgentsSection.qml
+usr/lib/dettivo/qml/Dettivo/app/settings/CleanupModelRow.qml
 usr/lib/dettivo/qml/Dettivo/app/settings/DiagnosticsSection.qml
 usr/lib/dettivo/qml/Dettivo/app/settings/FactPanel.qml
 usr/lib/dettivo/qml/Dettivo/app/settings/GeneralSection.qml

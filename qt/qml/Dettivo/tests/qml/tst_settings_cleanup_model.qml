@@ -107,6 +107,24 @@ TestCase {
         compare(p.cleanup.modelId, "dettivo-cleanup-v1");
     }
 
+    // A failure outranks the partial file it leaves, and a quarantined
+    // file without a stored error still reads as failed, so the caption
+    // and the button always agree.
+    function test_a_failure_offers_retry_and_says_so() {
+        const p = page("partial");
+        compare(p.row.actionLabel, "Resume");
+        verify(p.row.caption.startsWith("download paused"), p.row.caption);
+        p.cleanup.error = "connection reset";
+        compare(p.row.actionLabel, "Retry");
+        compare(p.row.caption, "download failed: connection reset");
+        p.cleanup.error = "";
+        p.cleanup.readiness = "quarantined";
+        compare(p.row.actionLabel, "Retry");
+        verify(p.row.caption.includes("did not verify"), p.row.caption);
+        p.row.actionClicked();
+        compare(p.cleanup.downloads, 1);
+    }
+
     Component {
         id: polishC
 
