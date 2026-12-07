@@ -147,23 +147,30 @@ impl CallDetect {
     ) {
         let loaded = daemon.config();
         let cfg = to_detect_config(&loaded.config.meetings.auto);
-        let active_meeting = daemon.meetings().snapshot().is_some();
         let disclosure_acknowledged = daemon.meetings().disclosure().acknowledged;
-        let events = self
-            .detector
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .tick(
+        let events = {
+            let mut det = self.detector.lock().unwrap_or_else(|p| p.into_inner());
+            let active_meeting = daemon.meetings().snapshot().is_some();
+            det.tick(
                 now,
                 apps,
                 browser_host,
                 active_meeting,
                 &cfg,
                 disclosure_acknowledged,
-            );
+            )
+        };
         for event in events {
             self.handle_event(daemon, event);
         }
+    }
+
+    /// Disarms tracking/offers without advancing snooze absence timers.
+    pub fn disable(&self) {
+        self.detector
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .disable();
     }
 
     fn handle_event(&self, daemon: &Daemon, event: CallEvent) {
@@ -192,6 +199,20 @@ impl CallDetect {
                 inferred_title,
                 ..
             } => {
+                let loaded = daemon.config();
+                let auto_cfg = &loaded.config.meetings.auto;
+                let still_auto = auto_cfg.mode == ConfigAutoMode::Auto
+                    || auto_cfg
+                        .apps
+                        .get(&app_key.to_ascii_lowercase())
+                        .is_some_and(|m| *m == ConfigAutoMode::Auto);
+                let still_capturing = daemon
+                    .audio()
+                    .is_some_and(|a| !a.active_mic_apps().is_empty());
+                if !still_auto || !still_capturing || !daemon.meetings().disclosure().acknowledged {
+                    tracing::debug!(app = %app_name, "auto-start skipped after recheck");
+                    return;
+                }
                 tracing::info!(app = %app_name, "call detected in auto mode; starting meeting");
                 let params = json!({
                     "capture": { "microphone": true, "system_audio": true },
@@ -288,18 +309,22 @@ fn to_detect_config(cfg: &dettivo_core::config::MeetingAuto) -> CallDetectConfig
     }
 }
 
-fn probe_browser_host(daemon: &Daemon, apps: &[MicActivity]) -> Option<String> {
+fn attach_focused_browser_host(daemon: &Daemon, apps: &mut [MicActivity]) {
     let settings = daemon.insert_settings();
-    let target = blocking(|| {
+    let Some(target) = blocking(|| {
         let session = daemon.insert.session();
         daemon.insert.probe_context(&session, &settings).target
-    })?;
-    // Only trust the focused browser's host when it belongs to one of the
-    // browsers actually holding a microphone stream.
-    let matches_holder = apps
-        .iter()
-        .any(|app| browser_matches_window(app, &target.app_id, target.pid));
-    matches_holder.then_some(target.browser_host).flatten()
+    }) else {
+        return;
+    };
+    let Some(host) = target.browser_host else {
+        return;
+    };
+    for app in apps.iter_mut() {
+        if browser_matches_window(app, &target.app_id, target.pid) {
+            app.browser_host = Some(host.clone());
+        }
+    }
 }
 
 struct RunningGuard<'a>(&'a AtomicBool);
@@ -322,12 +347,10 @@ pub async fn supervise(daemon: Arc<Daemon>) {
         let any_enabled = auto.mode != ConfigAutoMode::Off
             || auto.apps.values().any(|m| *m != ConfigAutoMode::Off);
         if !any_enabled {
-            daemon
-                .call_detect()
-                .step(&daemon, Instant::now(), &[], None);
+            daemon.call_detect().disable();
             continue;
         }
-        let apps: Vec<MicActivity> = daemon
+        let mut apps: Vec<MicActivity> = daemon
             .audio()
             .map(|audio| {
                 audio
@@ -337,17 +360,16 @@ pub async fn supervise(daemon: Arc<Daemon>) {
                         pid: a.pid,
                         app_name: a.app_name,
                         binary: a.binary,
+                        browser_host: None,
                     })
                     .collect()
             })
             .unwrap_or_default();
-        let browser_host = if apps.iter().any(is_browser_activity) {
-            probe_browser_host(&daemon, &apps)
-        } else {
-            None
-        };
+        if apps.iter().any(is_browser_activity) {
+            attach_focused_browser_host(&daemon, &mut apps);
+        }
         daemon
             .call_detect()
-            .step(&daemon, Instant::now(), &apps, browser_host.as_deref());
+            .step(&daemon, Instant::now(), &apps, None);
     }
 }

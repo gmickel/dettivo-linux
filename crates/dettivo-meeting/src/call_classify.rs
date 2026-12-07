@@ -1,10 +1,67 @@
 //! Pure classification and stream-matching rules for [`super::call_detect`].
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-use super::call_detect::{
-    AutoMode, CallDetectConfig, KNOWN_TRIGGER, MicActivity, UNKNOWN_BROWSER_TRIGGER,
-};
+use super::call_detect::{DEFAULT_END_GRACE, KNOWN_TRIGGER, UNKNOWN_BROWSER_TRIGGER};
+
+/// Configured auto-detection behaviour (`[meetings.auto] mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AutoMode {
+    /// Disabled: never detect or auto-end calls.
+    Off,
+    /// Publish an offer (`meeting.call_detected`) for user confirmation.
+    #[default]
+    Offer,
+    /// Start recording automatically once meeting disclosure is acknowledged
+    /// (downgrades to `Offer` otherwise).
+    Auto,
+}
+
+impl AutoMode {
+    /// Wire and config spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Offer => "offer",
+            Self::Auto => "auto",
+        }
+    }
+}
+
+/// Configuration snapshot passed into [`super::call_detect::CallDetector::tick`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallDetectConfig {
+    /// Global mode (`off`, `offer`, `auto`).
+    pub mode: AutoMode,
+    /// How long the call app must remain off the mic before ending the meeting.
+    pub end_grace: Duration,
+    /// Per-app or per-host mode overrides (lowercased keys).
+    pub apps: BTreeMap<String, AutoMode>,
+}
+
+impl Default for CallDetectConfig {
+    fn default() -> Self {
+        Self {
+            mode: AutoMode::Offer,
+            end_grace: DEFAULT_END_GRACE,
+            apps: BTreeMap::new(),
+        }
+    }
+}
+
+/// One external application currently holding a microphone stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MicActivity {
+    /// Process id when reported by the audio server.
+    pub pid: Option<u32>,
+    /// Human-facing application name.
+    pub app_name: String,
+    /// Process executable name, empty when absent.
+    pub binary: String,
+    /// Active browser host matched to this specific browser window, when known.
+    pub browser_host: Option<String>,
+}
 
 /// How we match whether a call's underlying microphone stream is still present,
 /// even after the user focuses a non-browser window.
@@ -181,11 +238,24 @@ fn lookup_override(config: &CallDetectConfig, keys: &[Option<&str>]) -> Option<A
     None
 }
 
+pub(crate) fn effective_mode_for_key(
+    app_key: &str,
+    browser_host: Option<&str>,
+    stream: &StreamMatch,
+    config: &CallDetectConfig,
+) -> AutoMode {
+    let stream_key = match stream {
+        StreamMatch::Desktop(s) | StreamMatch::Browser(s) | StreamMatch::Custom(s) => s.as_str(),
+    };
+    lookup_override(config, &[browser_host, Some(app_key), Some(stream_key)]).unwrap_or(config.mode)
+}
+
 pub(crate) fn classify_activity(
     app: &MicActivity,
-    browser_host: Option<&str>,
+    fallback_browser_host: Option<&str>,
     config: &CallDetectConfig,
 ) -> Option<Classified> {
+    let browser_host = app.browser_host.as_deref().or(fallback_browser_host);
     if let Some((slug, display)) = known_desktop_app(app) {
         let mode = lookup_override(
             config,

@@ -5,13 +5,16 @@
 //! auto-starts, snooze dismissed calls, and emit `CallEnded` once an active
 //! call leaves the microphone for the configured grace period.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::call_classify::{
-    StreamMatch, classify_activity, is_self_activity, stream_match_for_key, stream_present,
+pub use crate::call_classify::{
+    AutoMode, CallDetectConfig, MicActivity, browser_matches_window, is_browser_activity,
 };
-pub use crate::call_classify::{browser_matches_window, is_browser_activity};
+use crate::call_classify::{
+    StreamMatch, classify_activity, effective_mode_for_key, is_self_activity, stream_match_for_key,
+    stream_present,
+};
 
 /// Sustained mic capture required before triggering for a known desktop call
 /// app or known web meeting host.
@@ -30,62 +33,6 @@ pub const SNOOZE_RESET: Duration = Duration::from_secs(60);
 /// Default grace period after a call app leaves the microphone before ending
 /// an auto-detected meeting.
 pub const DEFAULT_END_GRACE: Duration = Duration::from_secs(30);
-
-/// Configured auto-detection behaviour (`[meetings.auto] mode`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AutoMode {
-    /// Disabled: never detect or auto-end calls.
-    Off,
-    /// Publish an offer (`meeting.call_detected`) for user confirmation.
-    #[default]
-    Offer,
-    /// Start recording automatically once meeting disclosure is acknowledged
-    /// (downgrades to `Offer` otherwise).
-    Auto,
-}
-
-impl AutoMode {
-    /// Wire and config spelling.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Off => "off",
-            Self::Offer => "offer",
-            Self::Auto => "auto",
-        }
-    }
-}
-
-/// Configuration snapshot passed into [`CallDetector::tick`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CallDetectConfig {
-    /// Global mode (`off`, `offer`, `auto`).
-    pub mode: AutoMode,
-    /// How long the call app must remain off the mic before ending the meeting.
-    pub end_grace: Duration,
-    /// Per-app or per-host mode overrides (lowercased keys).
-    pub apps: BTreeMap<String, AutoMode>,
-}
-
-impl Default for CallDetectConfig {
-    fn default() -> Self {
-        Self {
-            mode: AutoMode::Offer,
-            end_grace: DEFAULT_END_GRACE,
-            apps: BTreeMap::new(),
-        }
-    }
-}
-
-/// One external application currently holding a microphone stream.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MicActivity {
-    /// Process id when reported by the audio server.
-    pub pid: Option<u32>,
-    /// Human-facing application name.
-    pub app_name: String,
-    /// Process executable name, empty when absent.
-    pub binary: String,
-}
 
 /// An active, undismissed call offer awaiting user action.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -288,8 +235,18 @@ impl CallDetector {
         }
     }
 
-    /// Clears tracking after a manual stop/cancel and snoozes that call so it
-    /// does not immediately re-trigger while the user is still on the line.
+    /// Clears pending offers/tracking when detection is disabled without
+    /// advancing snooze absence timers.
+    pub fn disable(&mut self) {
+        self.candidates.clear();
+        self.active_offer = None;
+        self.tracked = None;
+        for snooze in self.snoozed.values_mut() {
+            snooze.off_mic_since = None;
+        }
+    }
+
+    /// Clears tracking after a manual stop/cancel and snoozes that call.
     pub fn meeting_ended_externally(&mut self, now: Instant) {
         if let Some(tracked) = self.tracked.take() {
             self.snoozed.insert(
@@ -321,13 +278,19 @@ impl CallDetector {
         let any_enabled =
             config.mode != AutoMode::Off || config.apps.values().any(|m| *m != AutoMode::Off);
 
+        if !any_enabled {
+            self.disable();
+            return events;
+        }
+
         // Update snoozes: check expiry before clearing off_mic_since so an app
         // returning on the exact 60 s boundary does not stay snoozed.
         self.snoozed.retain(|_, snooze| {
-            if let Some(since) = snooze.off_mic_since {
-                if now.saturating_duration_since(since) >= SNOOZE_RESET {
-                    return false;
-                }
+            if snooze
+                .off_mic_since
+                .is_some_and(|s| now.saturating_duration_since(s) >= SNOOZE_RESET)
+            {
+                return false;
             }
             if stream_present(&snooze.stream, &external) {
                 snooze.off_mic_since = None;
@@ -337,22 +300,18 @@ impl CallDetector {
             true
         });
 
-        // Turning call detection completely off clears pending state and stops
-        // tracking without ever stopping a live recording.
-        if !any_enabled {
-            self.candidates.clear();
-            self.active_offer = None;
-            self.tracked = None;
-            return events;
-        }
-
-        // Track an active auto/offer-started meeting for auto-end.
+        // Track an active auto/offer-started meeting for auto-end. If the
+        // tracked app's effective mode was turned off, disarm without stopping.
         if !active_meeting {
             if self.tracked.is_some() {
                 self.meeting_ended_externally(now);
             }
         } else if let Some(tracked) = self.tracked.as_mut() {
-            if stream_present(&tracked.stream, &external) {
+            if effective_mode_for_key(&tracked.app_key, None, &tracked.stream, config)
+                == AutoMode::Off
+            {
+                self.tracked = None;
+            } else if stream_present(&tracked.stream, &external) {
                 tracked.off_mic_since = None;
             } else {
                 let since = *tracked.off_mic_since.get_or_insert(now);
@@ -410,16 +369,23 @@ impl CallDetector {
             match self.candidates.get_mut(&info.stream) {
                 Some(existing) => {
                     existing.last_seen = now;
-                    // Upgrade an unknown browser candidate immediately when a
-                    // known web meeting host comes into focus.
                     if info.trigger < existing.trigger {
                         existing.app_key = info.app_key;
                         existing.app_name = info.app_name;
                         existing.inferred_title = info.inferred_title;
                         existing.browser_host = info.browser_host;
                         existing.trigger = info.trigger;
+                        existing.mode = info.mode;
+                    } else if existing.browser_host.is_some() && info.browser_host.is_none() {
+                        existing.mode = effective_mode_for_key(
+                            &existing.app_key,
+                            existing.browser_host.as_deref(),
+                            &existing.stream,
+                            config,
+                        );
+                    } else {
+                        existing.mode = info.mode;
                     }
-                    existing.mode = info.mode;
                 }
                 None => {
                     self.candidates.insert(
@@ -440,9 +406,9 @@ impl CallDetector {
             }
         }
 
-        // Drop candidates whose stream has been absent longer than DROPOUT_GRACE.
-        self.candidates
-            .retain(|_, c| now.saturating_duration_since(c.last_seen) <= DROPOUT_GRACE);
+        self.candidates.retain(|_, c| {
+            c.mode != AutoMode::Off && now.saturating_duration_since(c.last_seen) <= DROPOUT_GRACE
+        });
 
         // Pick the first ready candidate that is actively capturing right now
         // (preferring known apps over unknown browser tabs, then earliest first_seen).

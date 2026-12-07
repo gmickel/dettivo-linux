@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 
 fn s(secs: u64) -> Duration {
@@ -13,6 +15,16 @@ fn app(pid: u32, app_name: &str, binary: &str) -> MicActivity {
         pid: Some(pid),
         app_name: app_name.into(),
         binary: binary.into(),
+        browser_host: None,
+    }
+}
+
+fn browser_app(pid: u32, app_name: &str, binary: &str, host: Option<&str>) -> MicActivity {
+    MicActivity {
+        pid: Some(pid),
+        app_name: app_name.into(),
+        binary: binary.into(),
+        browser_host: host.map(str::to_string),
     }
 }
 
@@ -355,4 +367,35 @@ fn browser_window_matcher_rejects_mismatched_browser() {
     assert!(browser_matches_window(&chrome, "google-chrome", None));
     assert!(!browser_matches_window(&chrome, "firefox", Some(6002)));
     assert!(!browser_matches_window(&chrome, "firefox", None));
+}
+
+#[test]
+fn browser_host_is_scoped_per_browser_and_unfocus_preserves_host_override() {
+    let mut det = CallDetector::new(1000);
+    let mut apps_cfg = BTreeMap::new();
+    apps_cfg.insert("meet.google.com".into(), AutoMode::Offer);
+    apps_cfg.insert("firefox".into(), AutoMode::Off);
+    let cfg = CallDetectConfig {
+        mode: AutoMode::Auto,
+        end_grace: s(30),
+        apps: apps_cfg,
+    };
+    let t0 = Instant::now();
+    // Chrome focused on meet.google.com while Firefox (disabled) also holds mic.
+    let tick0 = [
+        browser_app(5001, "Google Chrome", "chrome", Some("meet.google.com")),
+        browser_app(6002, "Firefox", "firefox", None),
+    ];
+    assert!(det.tick(t0, &tick0, None, false, &cfg, true).is_empty());
+
+    // User alt-tabs away before 2 s: Chrome keeps meet.google.com = Offer (never AutoStart).
+    let tick2 = [
+        browser_app(5001, "Google Chrome", "chrome", None),
+        browser_app(6002, "Firefox", "firefox", None),
+    ];
+    let ev = det.tick(t0 + s(2), &tick2, None, false, &cfg, true);
+    assert!(
+        matches!(&ev[..], [CallEvent::Offer(o)] if o.app_key == "meet.google.com"),
+        "expected Offer for meet.google.com (not AutoStart), got {ev:?}"
+    );
 }

@@ -98,10 +98,10 @@ pub(crate) fn active_apps(
                 // not capturing from a microphone.
                 return false;
             }
-            // Must have at least one upstream node that is not a pure sink monitor.
+            // Require at least one verified Audio/Source (microphone) upstream.
             upstream
                 .iter()
-                .any(|id| !nodes.get(id).is_some_and(|n| n.is_sink && !n.is_source))
+                .any(|id| nodes.get(id).is_some_and(|n| n.is_source))
         })
         .map(|(_, s)| s.app.clone())
         .collect()
