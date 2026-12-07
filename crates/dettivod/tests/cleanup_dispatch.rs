@@ -28,12 +28,13 @@ fn dispatch_keeps_contract_field_diagnostics() {
 fn daemon_aggregates_required_diagnostic_probes() {
     let daemon = Daemon::spawn(Tree::new(), &[]);
     let result = daemon.result("system.diagnostics", json!({}));
-    assert_eq!(result["probes"].as_object().unwrap().len(), 13);
+    assert_eq!(result["probes"].as_object().unwrap().len(), 14);
     for method in [
         "system.health",
         "config.validate",
         "speech.engines",
         "llm.engine.status",
+        "meetings.auto.status",
     ] {
         assert_eq!(
             result["probes"][method]["state"], "success",
