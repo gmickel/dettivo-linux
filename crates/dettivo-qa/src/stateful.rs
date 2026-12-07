@@ -162,6 +162,14 @@ pub const STATEFUL: &[(&str, &str)] = &[
         "speech/vocabulary.suggest.json",
         "needs Piper, its voices and a speech model on the machine",
     ),
+    (
+        "speech/models.add.json",
+        "registers a model file this machine holds; covered by a_local_file_is_added_selected_kept_across_a_restart_and_deleted",
+    ),
+    (
+        "speech/models.discover.json",
+        "links what this machine's Hugging Face cache holds; covered by discovery_takes_a_catalogue_model_from_the_cache_only_on_a_checksum_match",
+    ),
 ];
 
 #[cfg(test)]

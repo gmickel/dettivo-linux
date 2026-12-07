@@ -163,6 +163,10 @@ pub struct Insert {
     pub clipboard_restore_delay_ms: u64,
     /// How long after an insertion `insert.undo` may take it back.
     pub undo_window_ms: u64,
+    /// App ids (`prefix*` globs) that get a Return after typed text.
+    pub submit_apps: Vec<String>,
+    /// How long that Return waits, in milliseconds; a cancel drops it.
+    pub submit_delay_ms: u64,
 }
 
 impl Default for Insert {
@@ -191,6 +195,8 @@ impl Default for Insert {
             restore_clipboard: true,
             clipboard_restore_delay_ms: 500,
             undo_window_ms: 5000,
+            submit_apps: Vec::new(),
+            submit_delay_ms: 100,
         }
     }
 }
@@ -355,6 +361,10 @@ pub struct Dictation {
     /// A dictation into the window the previous one landed in, within
     /// 30 s and with no input between them, continues it (ADR 0091).
     pub join_continuations: bool,
+    /// Said at the end of a hands-free take, finishes it; empty is off.
+    pub stop_phrase: String,
+    /// Replaced by the clipboard text at insertion; empty is off.
+    pub clipboard_phrase: String,
 }
 
 impl Default for Dictation {
@@ -371,6 +381,8 @@ impl Default for Dictation {
             silence_dbfs: -50.0,
             silence_peak_threshold: serde::de::IgnoredAny,
             join_continuations: true,
+            stop_phrase: String::new(),
+            clipboard_phrase: String::new(),
         }
     }
 }

@@ -368,7 +368,9 @@ pub struct ModelStatus {
     pub recommended_for: Option<String>,
     /// Linux addition on `llm.models.status` rows: `catalogue` for a
     /// catalogue model, `sideload` for the fine-tune `[llm]
-    /// polish_experiment` names (ADR 0032); absent on the speech rows.
+    /// polish_experiment` names (ADR 0032); on `speech.models.status`
+    /// rows `custom` for a model `speech.models.add` registered, absent on
+    /// the catalogue's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// Linux addition on a sideload row: `gguf` (fused) or `gguf-lora`.

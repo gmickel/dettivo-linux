@@ -28,7 +28,7 @@ pub const PROVIDER: &str = "llm";
 fn model_error(e: ModelError) -> JsonRpcError {
     let message = e.to_string();
     match e {
-        ModelError::Unknown(_) | ModelError::Unavailable(_) => {
+        ModelError::Unknown(_) | ModelError::Unavailable(_) | ModelError::Invalid(_) => {
             JsonRpcError::new(AppCode::InvalidParams, message, ErrorDetails::empty())
         }
         ModelError::Selected(_) => {

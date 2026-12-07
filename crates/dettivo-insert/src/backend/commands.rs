@@ -134,6 +134,13 @@ impl Backend for Ydotool {
         args.extend(sequence.iter().map(|s| s.to_string()));
         run("ydotool", &args, None).map_err(|f| f.to_string())
     }
+
+    fn press_return(&self, ctx: &Ctx<'_>) -> Result<(), String> {
+        // evdev code 28 is KEY_ENTER.
+        ctx.recheck().map_err(|f| f.to_string())?;
+        let args = ["key", "28:1", "28:0"].map(str::to_string);
+        run("ydotool", &args, None).map_err(|f| f.to_string())
+    }
 }
 
 /// `xdotool` on an X11 display (XTEST).
@@ -195,6 +202,12 @@ impl Backend for Xdotool {
             None,
         )
         .map_err(|f| f.to_string())
+    }
+
+    fn press_return(&self, ctx: &Ctx<'_>) -> Result<(), String> {
+        ctx.recheck().map_err(|f| f.to_string())?;
+        let args = ["key", "--clearmodifiers", "Return"].map(str::to_string);
+        run("xdotool", &args, None).map_err(|f| f.to_string())
     }
 }
 

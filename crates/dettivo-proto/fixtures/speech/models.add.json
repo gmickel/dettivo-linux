@@ -1,0 +1,43 @@
+{
+  "capabilities": {},
+  "method": "speech.models.add",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "speech.models.add",
+    "params": {
+      "display_name": "Large v3 (German)",
+      "id": "large-v3-de",
+      "path": "/home/user/models/ggml-large-v3-de.bin",
+      "provider": "whisper"
+    }
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "linked": true,
+      "model": {
+        "available": true,
+        "bytes_done": 1624555275,
+        "bytes_total": 1624555275,
+        "display_name": "Large v3 (German)",
+        "error": null,
+        "id": "large-v3-de",
+        "is_default": false,
+        "is_selected": false,
+        "kind": "stt",
+        "languages": [
+          "multilingual"
+        ],
+        "license": "unknown",
+        "path": "/home/user/.local/share/dettivo/models/custom/whisper/large-v3-de/large-v3-de.bin",
+        "provider": "whisper",
+        "readiness": "ready",
+        "recommended_for": null,
+        "size_bytes": 1624555275,
+        "source": "custom"
+      }
+    }
+  }
+}

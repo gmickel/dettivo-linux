@@ -188,8 +188,11 @@ fn toggle_decision(daemon: &Daemon, at: Instant) -> Result<ToggleDecision, JsonR
     let _reservation = daemon.capture_start_lock();
     match daemon.dictation().snapshot() {
         Some(snapshot) => Ok(ToggleDecision::Stop(snapshot.job_id)),
-        None => start_reserved(daemon, None, None, None, at)
-            .map(|s| ToggleDecision::Started(Box::new(s))),
+        // A toggled take is hands-free: its stop phrase ends it (ADR 0108).
+        None => start_reserved(daemon, None, None, None, at).map(|s| {
+            daemon.dictation().set_hands_free(&s.job_id);
+            ToggleDecision::Started(Box::new(s))
+        }),
     }
 }
 
@@ -259,7 +262,14 @@ pub fn on_hotkey(daemon: &Arc<Daemon>, event: HotkeyEvent, at: Instant) {
         HotkeyEvent::Press(Action::PushToTalk) => hold(daemon, Edge::Press, at),
         HotkeyEvent::Release(Action::PushToTalk) => hold(daemon, Edge::Release, at),
         HotkeyEvent::Press(Action::Toggle) => return toggle_detached(daemon, action, at),
-        HotkeyEvent::Press(Action::Cancel) => cancel(daemon).map(|_| "cancelled"),
+        // The chord drops a Return still waiting first, then the take.
+        HotkeyEvent::Press(Action::Cancel) => {
+            let dropped = daemon.dictation().cancel_submit(None).is_some();
+            match cancel(daemon) {
+                Err(_) if dropped => Ok("submit cancelled"),
+                other => other.map(|_| "cancelled"),
+            }
+        }
         HotkeyEvent::Press(Action::ReinsertLast) => reinsert_last(daemon).map(|_| "reinserted"),
         HotkeyEvent::Release(_) => return,
     };

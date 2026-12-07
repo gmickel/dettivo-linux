@@ -88,6 +88,11 @@ impl Tree {
             // shortcuts through the desktop's real portal. A test that
             // wants a bus starts a private one.
             "DBUS_SESSION_BUS_ADDRESS",
+            // The Hugging Face cache and mirror the developer uses must
+            // not reach a test daemon's discovery or downloads.
+            "HF_HUB_CACHE",
+            "HF_HOME",
+            "HF_ENDPOINT",
         ] {
             cmd.env_remove(var);
         }

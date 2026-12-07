@@ -26,7 +26,7 @@ dettivo  Talk to the Dettivo daemon
 ├─ dictation  dictation.* methods: start, stop, cancel, status, toggle, press, release, reinsert-last, pause, resume
 │  ├─ start --language --mode --expected-target-bundle-id --expected-target-pid  dictation.start
 │  ├─ stop --print  dictation.stop: finish the take, transcribe and insert
-│  ├─ cancel  dictation.cancel: drop the session
+│  ├─ cancel  dictation.cancel: drop the session, and a Return [insert] submit_apps still waits to send
 │  ├─ status  dictation.status
 │  ├─ toggle*  Start when idle, stop when a session runs (Linux addition)
 │  ├─ press*  dictation.press: the hold key went down; it also finishes a take whose release was lost (Linux addition)
@@ -44,6 +44,8 @@ dettivo  Talk to the Dettivo daemon
 │  ├─ download* --model --provider --wait  speech.models.download: fetch and verify a catalogue model
 │  ├─ cancel* --model --provider  speech.models.cancel: stop a download, keeping the partial file
 │  ├─ delete* --model --provider --force  speech.models.delete: remove a model from disk
+│  ├─ add* <path> --provider --id --name  speech.models.add: register a local whisper.cpp ggml (.bin) or GGUF speech model file as a custom model you can select
+│  ├─ discover* --apply  speech.models.discover: find missing catalogue models in the Hugging Face cache by SHA-256; --apply links or copies them in
 │  └─ status* --provider --follow  speech.models.status: every model's readiness, then whether each speech engine is cold, loaded or warm
 ├─ insert --mode --text --kind --id --expected-target-bundle-id --expected-target-pid  Insert text into the focused window (insert.perform); `undo` and `target` are Linux additions
 │  ├─ undo*  Take the last insertion back (insert.undo, within the undo window)
@@ -113,8 +115,9 @@ dettivo  Talk to the Dettivo daemon
 │     ├─ status*  The sideload in force: its manifest, readiness and form
 │     ├─ use* [name]  Run Enhanced on the fine-tune a manifest names (sets `[llm] polish_experiment`)
 │     └─ clear*  Back to the catalogue model (clears `[llm] polish_experiment`)
-├─ vocabulary  Import a plain-text list of terms into dictation.vocabulary, or suggest sounds_like spellings for its terms, through the daemon
+├─ vocabulary  Import a plain-text list of terms into dictation.vocabulary, teach it a misheard word, or suggest sounds_like spellings for its terms, through the daemon
 │  ├─ import* <file> --dry-run  Add a plain-text list to dictation.vocabulary: one term per line, `term = spelling, spelling` for how it is misheard
+│  ├─ learn* --heard --term  Teach a misheard word: the engine wrote --heard where you said --term; the heard words join the term's sounds_like in dictation.vocabulary
 │  └─ suggest* [terms] --apply  Hear each term (or the whole vocabulary) spoken by two Piper voices and propose how the engine mishears it as sounds_like
 ├─ app*  Raise the desktop app, open a route in it, or read its status, without the daemon
 │  ├─ open* <route> --id  Open a route in the running window, or launch the app on it

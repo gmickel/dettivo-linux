@@ -68,6 +68,7 @@ constexpr RouteKey kRouteKeys[] = {
     {"models", "models.max_concurrent_downloads"},
     {"models", "models.verify_on_start"},
     {"models", "models.catalogue_file"},
+    {"models", "models.mirror_url"},
     {"polish", "dictation.mode"},
     {"polish", "dictation.spoken_punctuation"},
     {"polish", "dictation.replacements"},
@@ -170,6 +171,10 @@ constexpr Excluded kExcluded[] = {
     {"polish.sites", "a table of tables edited through `dettivo polish sites`"},
     {"polish.presets", "a table of tables with nested lists; edited in the file"},
     {"dictation.vocabulary_boost", "Parakeet's vocabulary lean (off, light, normal, strong); set in the file or with `dettivo config set`"},
+    {"dictation.stop_phrase", "a spoken phrase, off when empty; set in the file or with `dettivo config set` (docs/dictation.md)"},
+    {"dictation.clipboard_phrase", "a spoken phrase, off when empty; set in the file or with `dettivo config set` (docs/dictation.md)"},
+    {"insert.submit_apps", "app ids that get a Return after a dictation, off when empty; set in the file or with `dettivo config set` (docs/insertion.md)"},
+    {"insert.submit_delay_ms", "the wait before that Return; set in the file or with `dettivo config set` (docs/insertion.md)"},
     {"meetings.auto.apps", "per-app call-detection overrides (off, offer, auto); edited in config.toml"},
 };
 // excluded:end

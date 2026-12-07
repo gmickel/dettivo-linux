@@ -84,6 +84,25 @@ A Parakeet take on a GPU is transcribed while you speak, so letting go leaves on
 
 Capture never waits on a round, and every captured sample reaches the take. The speech gate judges the whole take as before. Every round and the release carry the take's vocabulary, so Parakeet rescores towards the terms in each window it transcribes, and the output guards, the replacements and the rest of the text step run on the joined text.
 
+## Say it to finish
+
+With `[dictation] stop_phrase = "stop dictation"`, a hands-free take ends when you say the phrase and pause, so you can finish a long dictation without reaching for the keyboard. The phrase is left out of the text, together with a comma, colon, semicolon or dash just before it: "Send the report, stop dictation." inserts "Send the report". A take of the phrase alone inserts nothing. A take is hands-free when a toggle started it (`dettivo dictation toggle`, the toggle chord) or a double tap locked a hold ([docs/hotkeys.md](hotkeys.md#what-a-press-does)); a hold-to-talk take and a take `dettivo dictation start` began never listen for the phrase.
+
+- **Matching.** The phrase matches as whole words, in any case and with any punctuation around the words, so "Stop, dictation!" ends the take and "stop-dictation" or "nonstop dictation" do not. It must be the last words before the pause; said mid-sentence, it stays in the text.
+- **When it is heard.** At each pause after speech, 400 ms quieter than `silence_dbfs` or 25 dB under the loudest moment of the take so far, the daemon transcribes the last 4 s through the take's engine and checks the last words. That costs one short transcription per pause, only during hands-free takes, and the take then ends as if you had pressed the key at that moment.
+- **Finishing with the key.** A hands-free take you finish with the key also drops the phrase when it ends with it.
+
+`stop_phrase = ""`, the default, turns it off ([ADR 0108](adr/0108-spoken-phrases-teach-and-submit-ease-daily-dictation.md)).
+
+## Paste the clipboard by name
+
+With `[dictation] clipboard_phrase = "my clipboard"`, saying the phrase puts whatever text you copied into the dictation at that point: "Fix the error in my clipboard and rerun." types the copied stack trace, path or URL in place of "my clipboard". The clipboard's text goes in verbatim, after the text step, so Polish and Enhanced never rewrite copied code. Every whole-word use of the phrase is replaced, matched as the stop phrase is.
+
+- The daemon reads the clipboard once, as the take is inserted and before a `clipboard_paste` delivery puts the dictation on it, and only when the phrase was said. A clipboard with no text (an image, nothing copied) leaves the phrase as you said it.
+- History keeps the take with the phrase, never the clipboard's contents, and `dettivo dictation reinsert-last` reads the clipboard again.
+
+`clipboard_phrase = ""`, the default, turns it off.
+
 ## The modes
 
 `raw` returns the engine's text with three deterministic passes: whole-word, case-insensitive replacements from `[dictation] replacements` (`replacements = { teh = "the" }`), spoken punctuation when `spoken_punctuation` is on (`comma`, `period` or `full stop`, `question mark`, `exclamation mark`, `colon`, `semicolon`, `new line`, `new paragraph`, `open quote` and `close quote`, `open paren` and `close paren`, `dash`, `ellipsis`), and whitespace discipline with a capital after a sentence end. A punctuation word after `a`, `an`, `the`, `each`, `every` or `my`, `your`, `our`, `their` or `its` is a noun and stays a word ("a period of three weeks", "a dash of salt"). A spoken mark beside one the engine wrote leaves one mark: the spoken one wins a sentence end ("is it done? question mark." pastes "Is it done?", "send me the report period." pastes "Send me the report."), a comma the engine wrote around a spoken stop gives way and the next sentence keeps its capital ("the report, period, then go" pastes "the report. Then go"), and a spoken comma beside a written one is one comma. So "the exam period" said as words also loses the word: the two read the same. File names, paths, URLs, email addresses, versions, dotted identifiers and backticked spans pass through all three byte for byte: a dot with no whitespace around it is part of the token (`index.ts`, `example.com`, `v1.2.3`, `foo.bar()`), a replacement never rewrites inside one (`example` stays as it is in `https://example.com`), and the sentence end is the dot that whitespace follows, so "open index.ts. Then run it" keeps both. `[dictation] protect_tokens = false` makes every dot a sentence end again. `deterministic_polish` runs that result through the Polish pass — fillers, casing, punctuation, and the preset's repairs for spoken paths, lists and abbreviations — with no model involved. `enhanced` sends the Polish result to a language model and keeps the Polish text whenever the model is slow, missing or wrong, with a notice saying which. Both are [docs/polish.md](polish.md); `polish` is the contract's alias for `deterministic_polish`.
@@ -164,6 +183,19 @@ nothing written; --apply would write new sounds_like for 2 terms already in dict
 
 The command needs Piper and two of its voices on the machine; nothing leaves it. Install Piper with `pipx install piper-tts` so `piper` is on the daemon's `PATH` or in `~/.local/bin`, and put `en_US-amy-low.onnx` and `en_US-ryan-low.onnx`, each with its `.onnx.json`, from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US) into the `piper` folder of the models directory (`~/.local/share/dettivo/models/piper/` by default). Without them the command names what is missing and exits 1. A term takes about six seconds on a GPU, so a long vocabulary takes a while.
 
+### Teaching a correction
+
+When the engine writes a word wrong, teach the vocabulary the correction in one step and the next take hears it:
+
+```text
+$ dettivo vocabulary learn --heard "clay" --term "Clef"
+Clef now also sounds like clay
+```
+
+- The heard words join the term's `sounds_like` in `[dictation] vocabulary`, in place beside the entry's comment. A term the vocabulary lacks is added with the heard words as its first spelling ("added SapienXT to dictation.vocabulary; it sounds like sapient x t"), and a spelling the entry already lists writes nothing ("Clef already sounds like clay; nothing written").
+- History's dictation detail has the same action: **Correct & teach** shows the take's text and asks what the engine wrote and what you said.
+- The daemon writes the change through `config.vocabulary.add` with `extend` under the lock every edit of `config.toml` takes ([ADR 0101](adr/0101-a-vocabulary-import-is-appended-by-the-daemon-under-its-edit-lock.md)), so a comment or an edit Settings saves at the same moment is kept. A spelling past the limit of 16 a term, or past the vocabulary's size budget, writes nothing and exits 4 naming the limit; heard words that are the term itself exit 4 too. Without a running daemon it exits 2.
+
 ## Configuration
 
 | Key | Default | Meaning |
@@ -176,6 +208,8 @@ The command needs Piper and two of its voices on the machine; nothing leaves it.
 | `[dictation] protect_tokens` | `true` | File names, paths, URLs, addresses, versions and dotted identifiers pass through untouched. |
 | `[dictation] max_duration_seconds` | `300` | The longest take. |
 | `[dictation] silence_dbfs` | `-50.0` | Under this level, over the loudest 30 ms, the take is silence. |
+| `[dictation] stop_phrase` | `""` | Said last in a hands-free take, finishes it and is left out ([Say it to finish](#say-it-to-finish)). Empty is off. |
+| `[dictation] clipboard_phrase` | `""` | Replaced by the clipboard's text as the take is inserted ([Paste the clipboard by name](#paste-the-clipboard-by-name)). Empty is off. |
 | `[history] keep_audio` | `true` | Keep the take with the stored item. |
 | `[dictation] join_continuations` | `true` | A take into the window the previous one landed in, within 30 s and with no input in between, continues it ([docs/insertion.md](insertion.md#consecutive-dictations-join)). |
 | `[audio] input_device` | `""` | A pinned PipeWire node; empty follows the default. |

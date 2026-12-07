@@ -12,6 +12,8 @@ Speech recognition, the language model and diarization run in their own processe
 | `dettivo-engine-diarize` | sherpa-onnx (ONNX Runtime) | CPU by default; CUDA through the optional drop-in (ADR 0057) |
 | `dettivo-engine-nemotron` | NeMo-Speech.cpp (ggml) | Vulkan when built with it and a device loads the model, CPU otherwise; CUDA through the optional drop-in (ADR 0073) |
 
+The Whisper engine loads whisper.cpp ggml model files and the Parakeet engine parakeet.cpp GGUF conversions, so a model added with `dettivo speech add` runs in its provider's engine exactly as a catalogue model does; the daemon checks the file's header against that engine's format before it accepts it ([docs/models.md](models.md#custom-models)).
+
 The daemon looks for an engine in `[engines] directory` when set, then in `/usr/lib/dettivo/engines-cuda` (the optional CUDA diarization drop-in), then in `/usr/lib/dettivo/engines` (where the package installs them), then beside its own binary, then on `PATH`; `speech.engines` reports the directory that answered ([docs/install.md](install.md)). `dettivo doctor` names each engine it found, the backend of its last load and why, and whether it is degraded.
 
 ## Running an engine by hand

@@ -162,15 +162,18 @@ impl Daemon {
         ));
         let self_target = Arc::new(SelfTargetAllowance::default());
         let joins = Arc::new(Continuation::new(Arc::new(IdleMonitor::start())));
+        let submits = Arc::new(crate::submit::Submits::default());
         let inserter = Arc::new(ChainInserter::new(
             insert.clone(),
             config.clone(),
             self_target.clone(),
             joins.clone(),
+            submits.clone(),
         ));
         let mut dictation =
             Dictation::new(&paths, bus.clone(), inserter, history.clone(), feedback);
         dictation.set_continuation(joins);
+        dictation.set_submits(submits);
         dictation.set_local_llm(engines.local_llm());
         let transfers = Transfers::new(&paths.cache_dir, crate::platform::transfer_caps());
         transfers.set_max_upload(
@@ -249,7 +252,6 @@ impl Daemon {
         &self.self_target
     }
 
-    /// True when the daemon started with QA mode on.
     /// The lock a configuration edit holds from reading the file to the
     /// reload after its write.
     pub fn config_edit_lock(&self) -> MutexGuard<'_, ()> {
@@ -267,6 +269,7 @@ impl Daemon {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// True when the daemon started with QA mode on.
     pub fn qa_mode(&self) -> bool {
         self.qa_mode
     }
@@ -383,57 +386,36 @@ impl Daemon {
         );
     }
 
-    /// The history store.
     pub fn history(&self) -> &Arc<History> {
         &self.history
     }
-
-    /// The transfer service.
     pub fn transfers(&self) -> &Transfers {
         &self.transfers
     }
-
-    /// The background jobs (re-runs, imports).
     pub fn jobs(&self) -> &Arc<Jobs> {
         &self.jobs
     }
-
-    /// The post-meeting speaker pass (ADR 0035).
     pub fn diarization(&self) -> &Arc<Diarization> {
         &self.diarization
     }
-
-    /// The model service.
     pub fn models(&self) -> &Models {
         &self.models
     }
-
-    /// The engine supervisor.
     pub fn engines(&self) -> &Engines {
         &self.engines
     }
-
-    /// The event bus.
     pub fn bus(&self) -> &Arc<EventBus> {
         &self.bus
     }
-
-    /// The dictation service.
     pub fn dictation(&self) -> &Dictation {
         &self.dictation
     }
-
-    /// The meeting service.
     pub fn meetings(&self) -> &Meetings {
         &self.meetings
     }
-
-    /// The meeting analysis service.
     pub fn analysis(&self) -> &Arc<Analysis> {
         &self.analysis
     }
-
-    /// The archive the meeting session and the meeting import write through.
     pub fn meeting_archive(&self) -> &Arc<MeetingArchive> {
         &self.meeting_archive
     }

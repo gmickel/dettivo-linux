@@ -27,6 +27,7 @@ pub mod meetings_segments;
 pub mod meetings_speakers;
 pub mod polish;
 pub mod speech;
+pub mod speech_models;
 pub mod speech_vocabulary;
 pub mod system;
 pub mod transcribe;
@@ -218,6 +219,8 @@ pub fn resolve(method: &str) -> Option<Handler> {
         "speech.models.download" => |daemon, _ctx, value| speech::models_download(daemon, value),
         "speech.models.cancel" => |daemon, _ctx, value| speech::models_cancel(daemon, value),
         "speech.models.delete" => |daemon, _ctx, value| speech::models_delete(daemon, value),
+        "speech.models.add" => |daemon, _ctx, value| speech_models::add(daemon, value),
+        "speech.models.discover" => |daemon, _ctx, value| speech_models::discover(daemon, value),
         "speech.vocabulary.suggest" => {
             |daemon, _ctx, value| speech_vocabulary::suggest(daemon, value)
         }

@@ -348,6 +348,26 @@ fn write_meta(path: &Path, url: &str, bytes_total: u64) {
     let _ = std::fs::write(path, serde_json::to_string(&meta).unwrap_or_default());
 }
 
+/// The Hugging Face host the catalogue's sources name.
+const HF_ORIGIN: &str = "https://huggingface.co/";
+
+/// `entry` with every Hugging Face source fetched from `mirror` instead
+/// (a base URL in `HF_ENDPOINT`'s form, `https://hf-mirror.example`);
+/// other hosts and every checksum stay as they are, so the mirror's bytes
+/// are verified exactly as the origin's would be.
+pub fn mirrored(entry: &ModelEntry, mirror: &str) -> ModelEntry {
+    let base = format!("{}/", mirror.trim().trim_end_matches('/'));
+    let swap = |url: &mut String| {
+        if let Some(rest) = url.strip_prefix(HF_ORIGIN) {
+            *url = format!("{base}{rest}");
+        }
+    };
+    let mut out = entry.clone();
+    swap(&mut out.url);
+    out.files.iter_mut().for_each(|f| swap(&mut f.url));
+    out
+}
+
 /// A transport error without the URL's query string.
 fn transport(e: &reqwest::Error) -> String {
     let mut text = e.to_string();

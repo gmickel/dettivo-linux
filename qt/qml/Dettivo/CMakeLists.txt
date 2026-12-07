@@ -82,6 +82,7 @@ set(dettivo_history_files
     app/history/HistoryRoute.qml
     app/history/HistoryRow.qml
     app/history/RerunDialog.qml
+    app/history/TeachDialog.qml
     components/SearchField.qml
 )
 

@@ -7,10 +7,12 @@
 //! the fallback to Polish), the [`provider`] layer behind it (`ollama`,
 //! `openai_compatible`, the `local` engine, the QA mock and the trust gate
 //! for remote endpoints) and the meeting [`analysis`] that runs the
-//! finalised transcript through the same providers (ADR 0036).
+//! finalised transcript through the same providers (ADR 0036), and the
+//! spoken [`phrase`]s a take acts on (ADR 0108).
 
 pub mod analysis;
 pub mod enhanced;
+pub mod phrase;
 pub mod pipeline;
 pub mod policy;
 pub mod polish;

@@ -64,6 +64,9 @@ fn semantic(config: &Config) -> Option<(&'static str, String)> {
     if let Some(m) = config.rest.bind_error() {
         return Some(("rest.bind", m));
     }
+    if let Some(m) = config.models.mirror_error() {
+        return Some(("models.mirror_url", m));
+    }
     let t = &config.transcribe;
     if t.chunk_seconds <= t.overlap_seconds + t.safety_margin_seconds {
         return Some((
@@ -212,6 +215,21 @@ mod tests {
         for ok in ["127.0.0.1", "127.0.0.53", "::1", "[::1]", "localhost"] {
             assert!(
                 validate(&format!("[rest]\nbind = \"{ok}\"\n")).is_ok(),
+                "{ok}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_mirror_that_is_not_an_http_url_names_the_key_and_line() {
+        for bad in ["hf-mirror.com", "ftp://m", "https://", "https://a b"] {
+            let err = validate(&format!("[models]\n\nmirror_url = \"{bad}\"\n")).unwrap_err();
+            assert_eq!(err.key.as_deref(), Some("models.mirror_url"), "{bad}");
+            assert_eq!(err.line, Some(3), "{bad}");
+        }
+        for ok in ["", "https://hf-mirror.com", "http://127.0.0.1:8080/hf/"] {
+            assert!(
+                validate(&format!("[models]\nmirror_url = \"{ok}\"\n")).is_ok(),
                 "{ok}"
             );
         }

@@ -3,8 +3,9 @@ import QtQuick
 import QtTest
 
 // History's detail (fn-22): Enhanced, Raw, the strip and the facts from a
-// fake detail model, Re-run enabled only with a take, and the delete
-// confirmation that asks with urgent text before the action runs.
+// fake detail model, Re-run enabled only with a take, the delete
+// confirmation that asks with urgent text before the action runs, and
+// Correct & teach handing the heard words and the term to the actions.
 TestCase {
     id: root
 
@@ -84,6 +85,36 @@ TestCase {
         compare(copy.enabled, false);
     }
 
+    function test_correct_and_teach_hands_the_correction_to_the_daemon() {
+        const detail = createTemporaryObject(detailC, root);
+        const actions = createTemporaryObject(actionsC, root);
+        const pane = createTemporaryObject(detailPaneC, root, {
+            width: 680,
+            height: 800,
+            itemId: "x",
+            detail: detail,
+            actions: actions
+        });
+        waitForRendering(pane);
+        mouseClick(findByName(pane, "Correct & teach"));
+        const overlay = root.Window.window.contentItem;
+        tryVerify(() => findByName(overlay, "Heard words") !== null);
+        compare(findByName(overlay, "Dictated text").text, "Raw words.");
+        const teach = findByName(overlay, "Teach");
+        compare(teach.enabled, false, "both fields are needed");
+        findByName(overlay, "Heard words").text = "clay";
+        findByName(overlay, "Correct term").text = "Clef";
+        actions.refuse = "a term takes at most 16";
+        mouseClick(teach);
+        tryVerify(() => findByName(overlay, "Teach refused") !== null && findByName(overlay, "Teach refused").visible);
+        compare(findByName(overlay, "Teach refused").text, "a term takes at most 16");
+        actions.refuse = "";
+        mouseClick(teach);
+        compare(actions.teaches[1], ["clay", "Clef"]);
+        tryVerify(() => findByName(overlay, "Heard words") === null || !findByName(overlay, "Heard words").visible);
+        verify(pane.actionNote.indexOf("Clef sounds like clay") >= 0, pane.actionNote);
+    }
+
     Component {
         id: detailC
 
@@ -151,6 +182,16 @@ TestCase {
             property string selectedModel: ""
             property var removedIds: []
             property string copiedText: ""
+            property var teaches: []
+            property string refuse: ""
+            function teach(heard, term) {
+                teaches.push([heard, term]);
+                if (refuse.length > 0)
+                    failed("teach", refuse);
+                else
+                    taught(term, heard, "extended");
+            }
+            signal taught(string term, string heard, string change)
             function copyText(text) {
                 copiedText = text;
                 return true;

@@ -5,8 +5,9 @@ import Dettivo
 
 // The dictation detail (history.png): the title with Copy transcript, Re-run
 // and Export, the when line, Enhanced first with the mode that produced
-// it, Raw in the light weight, the audio strip with the played portion
-// in accent, the facts grid, and delete as text in the urgent colour.
+// it, Raw in the light weight with Correct & teach for a misheard word,
+// the audio strip with the played portion in accent, the facts grid, and
+// delete as text in the urgent colour.
 // Without an item the designed state says what to pick; a refused action
 // names the daemon's reason where the action sits.
 Item {
@@ -64,6 +65,10 @@ Item {
         }
         function onRerunStarted(itemId, newItemId, jobId) {
             root.actionNote = qsTr("Re-run started as %1.").arg(newItemId.slice(0, 8));
+        }
+        function onTaught(term, heard, change) {
+            root.actionError = "";
+            root.actionNote = change === "known" ? qsTr("%1 already sounds like %2.").arg(term).arg(heard) : qsTr("Taught: %1 sounds like %2. The next dictation hears it.").arg(term).arg(heard);
         }
     }
 
@@ -189,6 +194,13 @@ Item {
                 width: parent.width
             }
 
+            Button {
+                enabled: root.actions !== null && !root.actions.busy && root.transcript.length > 0
+                icon.name: "edit"
+                text: qsTr("Correct & teach")
+                onClicked: teachDialog.openFor(root.transcript)
+            }
+
             AudioStrip {
                 meta: root.detail ? root.detail.audioMeta : ""
                 player: root.player
@@ -258,6 +270,12 @@ Item {
         actions: root.actions
         anchors.centerIn: parent
         detail: root.detail
+    }
+
+    TeachDialog {
+        id: teachDialog
+        actions: root.actions
+        anchors.centerIn: parent
     }
 
     ExportSheet {

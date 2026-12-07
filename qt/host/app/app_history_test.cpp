@@ -117,6 +117,7 @@ private slots:
     void filterKeepsOneKind();
     void detailReadsTheFacts();
     void actionsRerunDeleteAndExportThroughTheLink();
+    void teachExtendsTheVocabularyThroughTheLink();
     void playerReadsBarsAndClockFromAWav();
     void playerStaysOffTheSoundServerUntilPlayed();
     void firstPlaybackKeepsThePreviewSeekPosition();
@@ -304,6 +305,50 @@ void AppHistoryTest::actionsRerunDeleteAndExportThroughTheLink()
     QCOMPARE(failed.last().at(1).toString(), QStringLiteral("chunk lost"));
     QCOMPARE(sentinel(), QByteArray("{\"items\":[]}\n"));
     QVERIFY(!actions.busy());
+}
+
+// Correct & teach (ADR 0108): one `config.vocabulary.add` with `extend`
+// carrying the term and the heard words; the answer says what changed, a
+// limit the daemon names is the refusal, and an empty field or the term
+// itself never reaches the daemon.
+void AppHistoryTest::teachExtendsTheVocabularyThroughTheLink()
+{
+    FakeLink link;
+    HistoryActions actions(&link, QString());
+    QSignalSpy failed(&actions, &HistoryActions::failed);
+    QSignalSpy taught(&actions, &HistoryActions::taught);
+    const QString method = QStringLiteral("config.vocabulary.add");
+
+    link.answers.insert(method, {{QStringLiteral("added"), QJsonArray{}}, {QStringLiteral("extended"), QJsonArray{0}}});
+    actions.teach(QStringLiteral(" clay "), QStringLiteral("Clef"));
+    QCOMPARE(taught.count(), 1);
+    QCOMPARE(taught.first(), (QVariantList{QStringLiteral("Clef"), QStringLiteral("clay"), QStringLiteral("extended")}));
+    const QJsonObject sent = link.lastParams.value(method);
+    QCOMPARE(sent.value(QStringLiteral("extend")).toBool(), true);
+    const QJsonObject entry = sent.value(QStringLiteral("entries")).toArray().first().toObject();
+    QCOMPARE(entry.value(QStringLiteral("term")).toString(), QStringLiteral("Clef"));
+    QCOMPARE(entry.value(QStringLiteral("sounds_like")).toArray(), (QJsonArray{QStringLiteral("clay")}));
+
+    link.answers.insert(method, {{QStringLiteral("added"), QJsonArray{0}}});
+    actions.teach(QStringLiteral("sapient x t"), QStringLiteral("SapienXT"));
+    QCOMPARE(taught.last().at(2).toString(), QStringLiteral("added"));
+    link.answers.insert(method, {{QStringLiteral("skipped"), QJsonArray{QJsonObject{{QStringLiteral("index"), 0}}}}});
+    actions.teach(QStringLiteral("clay"), QStringLiteral("Clef"));
+    QCOMPARE(taught.last().at(2).toString(), QStringLiteral("known"));
+
+    const QJsonObject refused{{QStringLiteral("index"), 0}, {QStringLiteral("message"), QStringLiteral("a term takes at most 16")}};
+    link.errors.insert(method, {{QStringLiteral("message"), QStringLiteral("invalid params")},
+                                {QStringLiteral("data"), QJsonObject{{QStringLiteral("details"), QJsonObject{{QStringLiteral("refused"), QJsonArray{refused}}}}}}});
+    actions.teach(QStringLiteral("cleff"), QStringLiteral("Clef"));
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.last(), (QVariantList{QStringLiteral("teach"), QStringLiteral("a term takes at most 16")}));
+    QVERIFY(!actions.busy());
+
+    const int calls = link.calls.count();
+    actions.teach(QStringLiteral("clef"), QStringLiteral("Clef"));
+    actions.teach(QString(), QStringLiteral("Clef"));
+    QCOMPARE(failed.count(), 3);
+    QCOMPARE(link.calls.count(), calls);
 }
 
 void AppHistoryTest::playerReadsBarsAndClockFromAWav()

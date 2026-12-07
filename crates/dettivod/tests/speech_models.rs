@@ -14,6 +14,7 @@ use common::{Daemon, Tree};
 use dettivo_proto::methods::speech::{
     ModelDeleteResult, ModelStatus, ModelsStatusResult, ProvidersListResult, SelectionResult,
 };
+use dettivo_proto::methods::speech_models::{DiscoverResult, ModelAddResult};
 use dettivo_speech::fixture_server::FixtureServer;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -372,6 +373,12 @@ fn speech_fixtures_parse_into_their_shapes() {
             "speech.models.delete" => {
                 serde_json::from_value::<ModelDeleteResult>(result).unwrap();
             }
+            "speech.models.add" => {
+                serde_json::from_value::<ModelAddResult>(result).unwrap();
+            }
+            "speech.models.discover" => {
+                serde_json::from_value::<DiscoverResult>(result).unwrap();
+            }
             "speech.providers.list" => {
                 serde_json::from_value::<ProvidersListResult>(result).unwrap();
             }
@@ -382,5 +389,5 @@ fn speech_fixtures_parse_into_their_shapes() {
         }
         checked += 1;
     }
-    assert!(checked >= 7, "{checked}");
+    assert!(checked >= 9, "{checked}");
 }

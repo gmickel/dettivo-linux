@@ -115,6 +115,14 @@ Column {
         }
 
         SettingRow {
+            hint: qsTr("a Hugging Face mirror downloads use; checksums still apply")
+            key: "models.mirror_url"
+            label: qsTr("Download mirror")
+            placeholder: qsTr("HF_ENDPOINT, else huggingface.co")
+            settings: root.settings
+        }
+
+        SettingRow {
             hint: qsTr("the Parakeet model a provider switch picks")
             key: "speech.parakeet_model_id"
             label: qsTr("Parakeet default")
