@@ -316,8 +316,12 @@ EOF
                 refuse "$ZYPP_REPO does not match Dettivo's signed zypper configuration for $rpm_url (with gpgcheck=1, repo_gpgcheck=1, pkg_gpgcheck=1 and gpgkey=file://$RPM_KEY). Remove or fix that file, then run this again."
             configured=1
         fi
-        zypper_yes=""
-        [ "$yes" = 1 ] && zypper_yes=" --non-interactive"
+        zypper_refresh_flags=""
+        zypper_install_flags=""
+        if [ "$yes" = 1 ]; then
+            zypper_refresh_flags=" --non-interactive --gpg-auto-import-keys"
+            zypper_install_flags=" --non-interactive"
+        fi
         say ""
         if [ "$configured" = 1 ]; then
             say "$ZYPP_REPO already lists the signed [dettivo] repository."
@@ -331,8 +335,8 @@ EOF
         say "  ${prefix}install -Dm644 KEY.gpg $RPM_KEY"
         say "  ${prefix}rpm --import $RPM_KEY"
         [ "$configured" = 0 ] && say "  ${prefix}install -Dm644 dettivo.repo $ZYPP_REPO"
-        say "  ${prefix}zypper${zypper_yes} refresh dettivo"
-        say "  ${prefix}zypper${zypper_yes} install --from dettivo dettivo"
+        say "  ${prefix}zypper${zypper_refresh_flags} refresh dettivo"
+        say "  ${prefix}zypper${zypper_install_flags} install --from dettivo dettivo"
         say ""
         ;;
 esac
@@ -441,7 +445,7 @@ case "$family" in
             step "${prefix}install -Dm644 dettivo.repo $ZYPP_REPO" as_root install -Dm644 "$work/expected.repo" "$ZYPP_REPO"
         fi
         if [ "$yes" = 1 ]; then
-            step "${prefix}zypper --non-interactive refresh dettivo" as_root zypper --non-interactive refresh dettivo
+            step "${prefix}zypper --non-interactive --gpg-auto-import-keys refresh dettivo" as_root zypper --non-interactive --gpg-auto-import-keys refresh dettivo
             step "${prefix}zypper --non-interactive install --from dettivo dettivo" as_root zypper --non-interactive install --from dettivo dettivo
         else
             step "${prefix}zypper refresh dettivo" as_root zypper refresh dettivo

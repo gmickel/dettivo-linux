@@ -271,7 +271,8 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
 
   # Signed RPM repositories (ADR 0113): signs each release's .rpm in place
-  # with rpmsign and publishes to https://pkg.dettivo.dev/rpm/fedora/x86_64/
+  # inside its own distro container (so Fedora uses RPM 6 rpmsign and openSUSE
+  # uses RPM 4.20 rpmsign) and publishes to https://pkg.dettivo.dev/rpm/fedora/x86_64/
   # and .../rpm/opensuse/x86_64/.
   rpm-repo:
     name: rpm repo (${{ matrix.distro }})
@@ -281,11 +282,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [fedora, opensuse]
+        include:
+          - distro: fedora
+            image: docker.io/library/fedora:44@sha256:b189269dfee735c54ebcd3b4e43ff2dc0d4a4b07855468970217c9df57968eb0
+          - distro: opensuse
+            image: registry.opensuse.org/opensuse/tumbleweed:latest@sha256:1b8fb91f298b7a91decd814074ec33b81da4317767c87b964c07d8cde3c7ae78
     container:
-      image: docker.io/library/fedora:44@sha256:b189269dfee735c54ebcd3b4e43ff2dc0d4a4b07855468970217c9df57968eb0
+      image: ${{ matrix.image }}
     steps:
-      - run: dnf -y install git curl ca-certificates gnupg2 rpm-sign createrepo_c python3 gh awscli2
+      - name: Install repository signing and upload tools
+        run: |
+          set -euo pipefail
+          case "${{ matrix.distro }}" in
+            fedora)
+              dnf -y install git curl ca-certificates gnupg2 rpm-sign createrepo_c python3 gh awscli2
+              ;;
+            opensuse)
+              zypper --non-interactive refresh
+              zypper --non-interactive install --no-recommends git curl ca-certificates gpg2 createrepo_c python3 gh aws-cli
+              ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download and verify the release's .rpm package
         run: |

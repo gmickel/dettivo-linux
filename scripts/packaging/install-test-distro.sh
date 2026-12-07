@@ -183,29 +183,33 @@ check_doctor_and_dictation() {
   if ! "${cli[@]}" --quiet status ping 2>/dev/null; then
     record doctor fail 1 "dettivod did not answer within 10s; see $log"
     record dictation fail 1 "skipped because dettivod did not start"
-    kill "$pid" 2>/dev/null || true; rm -rf "$run_dir"; return
+    kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$run_dir"; return
   fi
 
-  local events="$tmp/events.jsonl" timings=""
+  local events="$tmp/events.jsonl" timings="" events_pid=""
   "${cli[@]}" events --follow >"$events" 2>>"$tmp/cli.log" &
-  local events_pid=$!
+  events_pid=$!
   sleep 0.5
   "${cli[@]}" --quiet dictation start >>"$tmp/cli.log" 2>&1 || true
-  for _ in $(seq 1 300); do
+  # Allow up to ~180 s for cold Whisper CPU load and dictation on slow CI runners.
+  for _ in $(seq 1 900); do
     timings="$(awk '$2 == "dictation.state" { print substr($0, index($0, "{")) }' "$events" \
       | jq -c 'select(.state == "idle" and .timings != null) | .timings' 2>/dev/null | head -n1 || true)"
     [ -n "$timings" ] && break
     sleep 0.2
   done
   kill "$events_pid" 2>/dev/null || true
+  wait "$events_pid" 2>/dev/null || true
 
-  local text doctor tier whisper_backend engine_count
-  text="$("${cli[@]}" history latest 2>/dev/null | tr '\n' ' ')"
+  local raw_text="" text="" doctor="" tier="" whisper_backend="" engine_count="0"
+  raw_text="$("${cli[@]}" history latest 2>/dev/null || true)"
+  text="$(printf '%s' "$raw_text" | tr '\n' ' ')"
   doctor="$("${cli[@]}" --json doctor 2>/dev/null || true)"
   printf '%s\n' "$doctor" >"$out/doctor.json"
   tier="$(jq -r '.tier.tier // empty' <<<"$doctor" 2>/dev/null || true)"
   whisper_backend="$(jq -r '.engines[] | select(.binary == "dettivo-engine-whisper") | .backend // empty' <<<"$doctor" 2>/dev/null || true)"
   engine_count="$(jq -r '.engines | length' <<<"$doctor" 2>/dev/null || echo 0)"
+  case "$engine_count" in ''|*[!0-9]*) engine_count=0 ;; esac
 
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true

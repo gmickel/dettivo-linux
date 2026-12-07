@@ -190,6 +190,7 @@ DNF_REPO="$dnf_pkg_gpg_off" expect 1 "does not match Dettivo's signed DNF config
 
 # openSUSE Tumbleweed: signed zypper repository with gpgcheck=1 + repo_gpgcheck=1 + local key.
 QT="6.12.1-1.1" expect 0 "baseurl=file://$work/base/rpm/opensuse/\$basearch" "$tumbleweed" --dry-run
+QT="6.12.1-1.1" expect 0 "zypper --non-interactive --gpg-auto-import-keys refresh dettivo" "$tumbleweed" --dry-run --yes
 QT="6.12.1-1.1" expect 0 "zypper --non-interactive install --from dettivo dettivo" "$tumbleweed" --dry-run --yes
 ZYPP_REPO="$zypp_ok" expect 0 "already lists the signed [dettivo] repository" "$tumbleweed" --dry-run
 ZYPP_REPO="$zypp_bad_url" expect 1 "does not match Dettivo's signed zypper configuration" "$tumbleweed" --dry-run
