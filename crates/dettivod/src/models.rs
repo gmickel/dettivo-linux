@@ -20,10 +20,10 @@ pub struct Models {
     inner: Arc<Mutex<Inner>>,
 }
 
-struct Inner {
+pub(crate) struct Inner {
     /// The service itself, so a finished download can start a queued one.
     self_ref: Weak<Mutex<Inner>>,
-    store: ModelStore,
+    pub(crate) store: ModelStore,
     max_concurrent: usize,
     running: BTreeMap<String, Download>,
     queued: VecDeque<String>,
@@ -31,6 +31,8 @@ struct Inner {
     last: BTreeMap<String, Progress>,
     /// Payloads published since the last drain (the event stream's feed).
     published: Vec<ModelDownloadPayload>,
+    /// The Hugging Face mirror downloads fetch from (R4), if any.
+    mirror: Option<String>,
 }
 
 fn key(entry: &ModelEntry) -> String {
@@ -48,6 +50,8 @@ pub enum ModelError {
     Selected(String),
     /// A download of the model is still running after a cancel.
     Busy(String),
+    /// A request the model cannot serve; the message says why.
+    Invalid(String),
     /// An I/O failure.
     Io(String),
 }
@@ -59,7 +63,7 @@ impl std::fmt::Display for ModelError {
             Self::Unavailable(m) => write!(f, "{m} is not available for download yet"),
             Self::Selected(m) => write!(f, "{m} is the selected model; pass force to delete it"),
             Self::Busy(m) => write!(f, "{m} is still downloading; cancel it and retry"),
-            Self::Io(e) => write!(f, "{e}"),
+            Self::Invalid(e) | Self::Io(e) => write!(f, "{e}"),
         }
     }
 }
@@ -67,7 +71,7 @@ impl std::fmt::Display for ModelError {
 impl Models {
     /// Builds the service from the configuration in force.
     pub fn new(paths: &Paths, loaded: &Loaded) -> Self {
-        let store = ModelStore::new(loaded.models_dir(paths), catalogue_for(loaded));
+        let store = ModelStore::new(loaded.models_dir(paths), catalogue_for(paths, loaded));
         Self {
             inner: Arc::new_cyclic(|w| {
                 Mutex::new(Inner {
@@ -78,6 +82,7 @@ impl Models {
                     queued: VecDeque::new(),
                     last: BTreeMap::new(),
                     published: Vec::new(),
+                    mirror: mirror_for(loaded, std::env::var("HF_ENDPOINT").ok()),
                 })
             }),
         }
@@ -90,14 +95,15 @@ impl Models {
         let mut g = self.lock();
         let root = loaded.models_dir(paths);
         if g.store.root() != root.as_path()
-            || g.store.catalogue().version != catalogue_for(loaded).version
+            || g.store.catalogue().version != catalogue_for(paths, loaded).version
         {
-            g.store = ModelStore::new(root, catalogue_for(loaded));
+            g.store = ModelStore::new(root, catalogue_for(paths, loaded));
         }
+        g.mirror = mirror_for(loaded, std::env::var("HF_ENDPOINT").ok());
         g.max_concurrent = loaded.config.models.max_concurrent_downloads.max(1) as usize;
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
@@ -181,6 +187,12 @@ impl Models {
     /// Starts (or joins) a download. Idempotent while it runs; a full
     /// slot queues the model until one frees.
     pub fn download(&self, entry: &ModelEntry) -> Result<(), ModelError> {
+        if entry.custom {
+            return Err(ModelError::Invalid(format!(
+                "{} is a custom model; it is added from a file, never downloaded",
+                key(entry)
+            )));
+        }
         if !entry.available {
             return Err(ModelError::Unavailable(key(entry)));
         }
@@ -234,9 +246,13 @@ impl Models {
         if !self.wait_stopped(entry, std::time::Duration::from_secs(3)) {
             return Err(ModelError::Busy(key(entry)));
         }
-        store
+        let removed = store
             .delete(entry)
-            .map_err(|e| ModelError::Io(e.to_string()))
+            .map_err(|e| ModelError::Io(e.to_string()))?;
+        if entry.custom {
+            self.refresh_custom();
+        }
+        Ok(removed)
     }
 
     /// Waits until no download of `entry` runs; false when it still does.
@@ -298,6 +314,10 @@ impl Inner {
     fn spawn(&mut self, entry: ModelEntry, inner: Arc<Mutex<Inner>>) {
         let k = key(&entry);
         let (provider, model) = (entry.provider.clone(), entry.id.clone());
+        let entry = match &self.mirror {
+            Some(mirror) => download::mirrored(&entry, mirror),
+            None => entry,
+        };
         let d = download::start(self.store.clone(), entry, move |p: &Progress| {
             let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
             g.last.insert(format!("{provider}/{model}"), p.clone());
@@ -409,7 +429,7 @@ impl Inner {
             .to_string(),
             languages: entry.languages.clone(),
             recommended_for: entry.recommended_for.clone(),
-            source: None,
+            source: entry.custom.then(|| "custom".to_string()),
             format: None,
             base_model: None,
             manifest_error: None,
@@ -417,20 +437,34 @@ impl Inner {
     }
 }
 
-/// The catalogue the configuration names, or the built-in one.
-pub(crate) fn catalogue_for(loaded: &Loaded) -> Catalogue {
+/// The catalogue the configuration names, or the built-in one, with the
+/// custom models under the models directory appended.
+pub(crate) fn catalogue_for(paths: &Paths, loaded: &Loaded) -> Catalogue {
     let file = &loaded.config.models.catalogue_file;
-    if file.is_empty() {
-        return Catalogue::builtin();
-    }
-    match std::fs::read_to_string(file)
-        .map_err(|e| e.to_string())
-        .and_then(|t| Catalogue::parse(&t))
-    {
-        Ok(c) => c,
-        Err(e) => {
-            tracing::warn!(path = %file, error = %e, "catalogue file unusable; using the built-in catalogue");
-            Catalogue::builtin()
+    let base = if file.is_empty() {
+        Catalogue::builtin()
+    } else {
+        match std::fs::read_to_string(file)
+            .map_err(|e| e.to_string())
+            .and_then(|t| Catalogue::parse(&t))
+        {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::warn!(path = %file, error = %e, "catalogue file unusable; using the built-in catalogue");
+                Catalogue::builtin()
+            }
         }
+    };
+    base.with_custom(&loaded.models_dir(paths))
+}
+
+/// The mirror downloads use: `[models] mirror_url` when set, else the
+/// `HF_ENDPOINT` the daemon was started with, else none.
+pub(crate) fn mirror_for(loaded: &Loaded, hf_endpoint: Option<String>) -> Option<String> {
+    let set = |v: &str| !v.trim().is_empty();
+    let configured = &loaded.config.models.mirror_url;
+    if set(configured) {
+        return Some(configured.trim().to_string());
     }
+    hf_endpoint.filter(|v| set(v)).map(|v| v.trim().to_string())
 }

@@ -133,6 +133,10 @@ pub struct ModelEntry {
     /// model set: the embedding model beside the segmentation model).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<ModelFile>,
+    /// Registered from a local file (`speech.models.add`), never read from
+    /// a catalogue document: it lives under `<models>/custom/`.
+    #[serde(skip)]
+    pub custom: bool,
 }
 
 impl ModelEntry {

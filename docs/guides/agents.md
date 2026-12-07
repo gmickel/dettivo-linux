@@ -44,6 +44,8 @@ dettivo  Talk to the Dettivo daemon
 │  ├─ download* --model --provider --wait  speech.models.download: fetch and verify a catalogue model
 │  ├─ cancel* --model --provider  speech.models.cancel: stop a download, keeping the partial file
 │  ├─ delete* --model --provider --force  speech.models.delete: remove a model from disk
+│  ├─ add* <path> --provider --id --name  speech.models.add: register a local whisper.cpp ggml (.bin) or GGUF speech model file as a custom model you can select
+│  ├─ discover* --apply  speech.models.discover: find missing catalogue models in the Hugging Face cache by SHA-256; --apply links or copies them in
 │  └─ status* --provider --follow  speech.models.status: every model's readiness, then whether each speech engine is cold, loaded or warm
 ├─ insert --mode --text --kind --id --expected-target-bundle-id --expected-target-pid  Insert text into the focused window (insert.perform); `undo` and `target` are Linux additions
 │  ├─ undo*  Take the last insertion back (insert.undo, within the undo window)

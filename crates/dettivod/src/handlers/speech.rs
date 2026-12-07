@@ -27,11 +27,12 @@ fn invalid(message: String, _reason: &str) -> JsonRpcError {
     JsonRpcError::new(AppCode::InvalidParams, message, ErrorDetails::empty())
 }
 
-fn model_error(e: ModelError) -> JsonRpcError {
+pub(super) fn model_error(e: ModelError) -> JsonRpcError {
     let message = e.to_string();
     match e {
         ModelError::Unknown(_) => invalid(message, "unknown_model"),
         ModelError::Unavailable(_) => invalid(message, "model_unavailable"),
+        ModelError::Invalid(_) => invalid(message, "invalid_model"),
         ModelError::Selected(_) => {
             JsonRpcError::new(AppCode::Conflict, message, ErrorDetails::empty())
         }
@@ -56,7 +57,7 @@ fn provider_display(id: &str) -> String {
 }
 
 /// The dictation selection `(provider, model)` in force.
-fn selected(daemon: &Daemon) -> (String, String) {
+pub(super) fn selected(daemon: &Daemon) -> (String, String) {
     let speech = daemon.config().config.speech;
     (speech.provider, speech.model)
 }
@@ -436,7 +437,8 @@ pub fn models_cancel(daemon: &Daemon, params_value: Value) -> Result<Value, Json
     json(one(daemon, &p.provider, &p.model)?)
 }
 
-/// `speech.models.delete`: the selected model needs `force`.
+/// `speech.models.delete`: the selected model needs `force`; a custom
+/// model leaves the catalogue with its file, so its row is the entry's.
 pub fn models_delete(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError> {
     let p: ModelDeleteParams = params(params_value)?;
     let entry = speech_entry(daemon, &p.provider, &p.model)?;
@@ -448,6 +450,6 @@ pub fn models_delete(daemon: &Daemon, params_value: Value) -> Result<Value, Json
     tracing::info!(provider = %p.provider, model = %p.model, deleted, "model deleted");
     json(ModelDeleteResult {
         deleted,
-        model: one(daemon, &p.provider, &p.model)?,
+        model: daemon.models().status_of(&entry, (&sp, &sm)),
     })
 }

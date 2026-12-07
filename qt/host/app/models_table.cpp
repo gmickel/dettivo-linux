@@ -143,7 +143,11 @@ ModelsTable::Row ModelsTable::rowFrom(const QJsonObject &m)
     if (r.provider == QStringLiteral("whisper") && !r.name.startsWith(QStringLiteral("Whisper")))
         r.name = QStringLiteral("Whisper ") + r.name;
     QStringList detail{engineOf(r.provider)};
-    for (const QJsonValue &l : m.value(QStringLiteral("languages")).toArray()) {
+    // A custom model carries no catalogue metadata to describe.
+    const bool custom = r.source == QStringLiteral("custom");
+    if (custom)
+        detail.append(tr("custom model"));
+    for (const QJsonValue &l : custom ? QJsonArray() : m.value(QStringLiteral("languages")).toArray()) {
         const QString lang = l.toString();
         if (lang == QStringLiteral("multilingual"))
             detail.append(r.provider == QStringLiteral("parakeet") ? tr("25 European languages") : tr("99 languages"));
@@ -157,7 +161,8 @@ ModelsTable::Row ModelsTable::rowFrom(const QJsonObject &m)
     const QString recommended = m.value(QStringLiteral("recommended_for")).toString();
     if (!recommended.isEmpty())
         detail.append(recommended);
-    detail.append(m.value(QStringLiteral("license")).toString());
+    if (!custom)
+        detail.append(m.value(QStringLiteral("license")).toString());
     detail.removeAll(QString());
     r.detail = detail.join(QStringLiteral(" · "));
     r.bytesDone = quint64(m.value(QStringLiteral("bytes_done")).toDouble());

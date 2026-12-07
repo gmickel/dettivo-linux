@@ -122,9 +122,15 @@ impl ModelStore {
         &self.catalogue
     }
 
-    /// `<models>/<provider>/<id>/`.
+    /// `<models>/<provider>/<id>/`, or `<models>/custom/<provider>/<id>/`
+    /// for a model registered from a local file.
     pub fn dir(&self, entry: &ModelEntry) -> PathBuf {
-        self.root.join(&entry.provider).join(&entry.id)
+        let root = if entry.custom {
+            self.root.join(crate::custom::DIR)
+        } else {
+            self.root.clone()
+        };
+        root.join(&entry.provider).join(&entry.id)
     }
 
     /// The model file (the first of a model set).
@@ -343,10 +349,13 @@ impl ModelStore {
     }
 
     /// Removes every file of the set, their partial downloads and the
-    /// manifest.
+    /// manifest (and a custom model's registration).
     pub fn delete(&self, entry: &ModelEntry) -> std::io::Result<bool> {
         let mut removed = false;
         let mut paths = vec![self.manifest_path(entry)];
+        if entry.custom {
+            paths.push(self.dir(entry).join(crate::custom::RECORD));
+        }
         for f in entry.files() {
             paths.push(self.file_path(entry, &f));
             paths.push(self.file_part_path(entry, &f));

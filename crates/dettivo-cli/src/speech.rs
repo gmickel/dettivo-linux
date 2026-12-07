@@ -61,6 +61,28 @@ pub enum SpeechCmd {
         #[arg(long)]
         force: bool,
     },
+    /// speech.models.add: register a local whisper.cpp ggml (.bin) or
+    /// GGUF speech model file as a custom model you can select.
+    Add {
+        /// The model file.
+        path: std::path::PathBuf,
+        /// whisper (a ggml .bin) or parakeet (a .gguf).
+        #[arg(long, default_value = "whisper")]
+        provider: String,
+        /// The model id to select it by (default: the file name's stem).
+        #[arg(long)]
+        id: Option<String>,
+        /// The name to show (default: the id).
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// speech.models.discover: find missing catalogue models in the
+    /// Hugging Face cache by SHA-256; --apply links or copies them in.
+    Discover {
+        /// Take the matches in instead of only listing them.
+        #[arg(long)]
+        apply: bool,
+    },
     /// speech.models.status: every model's readiness, then whether each
     /// speech engine is cold, loaded or warm.
     Status {
@@ -158,6 +180,27 @@ pub fn run(cli: &Cli, client: &Client, what: &SpeechCmd) -> Result<(), Failure> 
             "speech.models.delete",
             json!({ "provider": provider, "model": model, "force": force }),
         ),
+        SpeechCmd::Add {
+            path,
+            provider,
+            id,
+            name,
+        } => {
+            // The daemon runs elsewhere: a relative path is the caller's.
+            let path = std::path::absolute(path).map_err(|e| {
+                Failure::reported(Exit::InvalidArgs, format!("{}: {e}", path.display()))
+            })?;
+            (
+                "speech.models.add",
+                crate::commands::strip_nulls(json!({
+                    "provider": provider,
+                    "path": path.to_string_lossy(),
+                    "id": id,
+                    "display_name": name,
+                })),
+            )
+        }
+        SpeechCmd::Discover { apply } => ("speech.models.discover", json!({ "apply": apply })),
         SpeechCmd::Status { provider, follow } => {
             let params = strip_null_key(json!({ "provider": provider }));
             if *follow {

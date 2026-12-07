@@ -150,6 +150,9 @@ pub struct Models {
     pub verify_on_start: bool,
     /// A catalogue file to use instead of the built-in one (mirrors, tests).
     pub catalogue_file: String,
+    /// A Hugging Face mirror the catalogue's Hugging Face sources are
+    /// fetched from; empty follows `HF_ENDPOINT`, else the origin.
+    pub mirror_url: String,
 }
 
 impl Default for Models {
@@ -158,6 +161,25 @@ impl Default for Models {
             max_concurrent_downloads: 1,
             verify_on_start: true,
             catalogue_file: String::new(),
+            mirror_url: String::new(),
+        }
+    }
+}
+
+impl Models {
+    /// Why `mirror_url` is unusable: it must be an `http://` or
+    /// `https://` base URL without spaces.
+    pub fn mirror_error(&self) -> Option<String> {
+        let url = self.mirror_url.as_str();
+        let base = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"));
+        match base {
+            _ if url.is_empty() => None,
+            Some(host) if !host.is_empty() && !url.contains(char::is_whitespace) => None,
+            _ => Some(format!(
+                "models.mirror_url ({url:?}) must be an http:// or https:// URL"
+            )),
         }
     }
 }
