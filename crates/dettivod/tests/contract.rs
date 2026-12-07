@@ -344,7 +344,8 @@ fn speech_engines_reports_the_whisper_binary() {
             "dettivo-engine-parakeet",
             "dettivo-engine-llm",
             "dettivo-engine-diarize",
-            "dettivo-engine-nemotron"
+            "dettivo-engine-nemotron",
+            "dettivo-engine-cleanup"
         ]
     );
     let whisper = &rows[0];
