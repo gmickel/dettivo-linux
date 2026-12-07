@@ -43,6 +43,9 @@ pub(crate) fn agrees(
                 {
                     return false;
                 }
+                if method == "meetings.auto.status" && result.get("active_offer").is_some() {
+                    return false;
+                }
                 json!({"jsonrpc":"2.0", "id":"probe", "result":result})
             }
             ProbeState::Failure => {
@@ -56,9 +59,16 @@ pub(crate) fn agrees(
             }
             ProbeState::Unknown => return probe.result.is_none() && probe.error.is_none(),
         };
-        let Some(direct) = read(method) else {
+        let Some(mut direct) = read(method) else {
             return false;
         };
+        if method == "meetings.auto.status" {
+            // system.diagnostics strips active_offer for privacy while the
+            // direct RPC may carry an open offer.
+            if let Some(result) = direct["result"].as_object_mut() {
+                result.remove("active_offer");
+            }
+        }
         crate::replay::replies_agree(
             method,
             &crate::replay::normalise(method, observed),
@@ -123,5 +133,35 @@ mod tests {
         let mut bad = want.clone();
         bad["result"]["probes"]["llm.engine.status"]["error"]["message"] = json!("lost failure");
         assert!(!agrees(&want, &bad, read));
+    }
+
+    #[test]
+    fn diagnostics_requires_meetings_auto_status_to_redact_active_offer() {
+        let want = fixture("system/diagnostics.json")["response"].clone();
+        let offer = json!({
+            "offer_id": "offer_1",
+            "title": "Weekly sync",
+            "source_app": "firefox",
+            "source_kind": "browser",
+            "detected_at_ms": 1_700_000_000_000u64,
+        });
+        let read_with_offer = |method: &str| {
+            let probe = &want["result"]["probes"][method];
+            let mut result = probe["result"].clone();
+            if method == "meetings.auto.status" {
+                result["active_offer"] = offer.clone();
+            }
+            Some(if probe["state"] == "success" {
+                json!({"jsonrpc":"2.0","id":"probe", "result":result})
+            } else {
+                json!({"jsonrpc":"2.0","id":"probe", "error":probe["error"]})
+            })
+        };
+        assert!(agrees(&want, &want, read_with_offer));
+
+        let mut leaked = want.clone();
+        leaked["result"]["probes"]["meetings.auto.status"]["result"]["active_offer"] =
+            offer.clone();
+        assert!(!agrees(&want, &leaked, read_with_offer));
     }
 }

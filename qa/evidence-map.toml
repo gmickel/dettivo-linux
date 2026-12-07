@@ -5935,13 +5935,25 @@ note = "The polish.* IPC contract fixtures keep their existing methods and shape
 rids = ["R2"]
 kind = "unit"
 ref = "dettivod::speech_engines_reports_the_whisper_binary"
-note = "The daemon supervises dettivo-engine-cleanup as a separate engine process without linking ONNX Runtime into dettivo-language or dettivod."
+note = "speech.engines registers dettivo-engine-cleanup in the daemon's engine table alongside the other engine binaries."
+
+[[spec.route]]
+rids = ["R2"]
+kind = "unit"
+ref = "dettivo-engine-cleanup::upstream_edges_resolve"
+note = "dettivo-engine-cleanup builds as its own engine binary declaring dettivo-engine-proto as its only workspace dependency."
+
+[[spec.route]]
+rids = ["R2"]
+kind = "unit"
+ref = "xtask::full_workspace_passes"
+note = "Workspace edge checks keep dettivo-engine-cleanup isolated on dettivo-engine-proto and keep dettivo-language and dettivod free of engine bindings."
 
 [[spec.route]]
 rids = ["R2", "R6"]
 kind = "unit"
 ref = "dettivo-language::the_tagger_cleans_the_text_and_names_its_model"
-note = "deterministic_polish invokes the cleanup engine and reports model cleanup:dettivo-cleanup-v1 with unchanged policy hash."
+note = "deterministic_polish invokes a CleanupEngine implementation and reports model cleanup:dettivo-cleanup-v1 with unchanged policy hash."
 
 [[spec.route]]
 rids = ["R3", "R6"]
@@ -5974,16 +5986,28 @@ ref = "dettivo-language::marks_case_and_written_form_rebuild_the_text"
 note = "Punctuation, casing, and written forms rebuild the cleaned transcript."
 
 [[spec.route]]
+rids = ["R4"]
+kind = "unit"
+ref = "dettivo-language::the_engine_and_decoder_reproduce_the_reference_end_to_end"
+note = "Local end-to-end parity test runs dettivo-engine-cleanup against the model bundle and checks all 99 reference texts byte for byte."
+
+[[spec.route]]
+rids = ["R5"]
+kind = "unit"
+ref = "dettivo-speech::the_diarization_model_set_lists_both_files"
+note = "Catalogue::builtin() validates every file's size, 64-hex SHA-256, and allowlisted host URL, and asserts the default cleanup model is an available 3-file directory bundle."
+
+[[spec.route]]
 rids = ["R5"]
 kind = "unit"
 ref = "dettivo-speech::the_builtin_catalogue_is_complete"
-note = "The built-in catalogue lists cleanup/dettivo-cleanup-v1 with pinned revision, sizes, and SHA-256 checksums."
+note = "Catalogue::builtin() includes cleanup in the built-in provider list while keeping stt_providers unchanged."
 
 [[spec.route]]
 rids = ["R5"]
 kind = "unit"
 ref = "dettivod::speech_models_status_lists_the_cleanup_model_only_when_asked_for"
-note = "speech.models.status serves cleanup/dettivo-cleanup-v1 when provider cleanup is requested."
+note = "speech.models.status serves cleanup/dettivo-cleanup-v1 when provider cleanup is requested and omits it from unfiltered speech queries."
 
 [[spec.route]]
 rids = ["R6", "R7"]

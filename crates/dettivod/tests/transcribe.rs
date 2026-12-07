@@ -57,6 +57,13 @@ fn transcribe_rejects_missing_model_and_transcribes_committed_upload() {
         missing["error"]["data"]["app_code"], "NOT_FOUND",
         "{missing}"
     );
+    assert!(
+        missing["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("not downloaded"),
+        "{missing}"
+    );
     missing_daemon.stop();
 
     let Some((model, wav)) = local_model() else {
@@ -96,6 +103,13 @@ fn transcribe_rejects_missing_model_and_transcribes_committed_upload() {
     );
     assert_eq!(
         missing_upload["error"]["data"]["app_code"], "NOT_FOUND",
+        "{missing_upload}"
+    );
+    assert!(
+        missing_upload["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Transfer not found"),
         "{missing_upload}"
     );
 

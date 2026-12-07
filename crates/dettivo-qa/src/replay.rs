@@ -283,13 +283,6 @@ pub fn normalise(method: &str, mut value: Value) -> Value {
             result.values_mut().for_each(|v| *v = Value::Null);
         }
     }
-    if method == "meetings.auto.status" {
-        // system.diagnostics strips active_offer for privacy while the direct
-        // RPC includes any open offer.
-        if let Some(result) = value["result"].as_object_mut() {
-            result.remove("active_offer");
-        }
-    }
     if MACHINE_SPECIFIC.contains(&method) || STORE_SPECIFIC.contains(&method) {
         // These results describe the machine (its devices, engines, models
         // and selection); the replay compares the type shape of the result
