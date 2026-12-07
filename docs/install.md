@@ -77,7 +77,15 @@ systemd.user.services.dettivo-osd.wantedBy = [ "graphical-session.target" ];  # 
 hardware.graphics.enable = true;   # the Vulkan driver the engines run on
 ```
 
-The two `wantedBy` lines enable the units the way the pacman package's preset does, and they follow each upgrade, so nothing points at an old store path. Set up the bindings with `dettivo setup hyprland` (or `sway`, `niri`). A `nix profile` install puts the units under `~/.nix-profile/lib/systemd/user`, outside systemd's search path; there, start `dettivod` yourself or `systemctl --user link` the units, whose links follow the profile.
+The two `wantedBy` lines enable the units the way the pacman package's preset does, and they follow each upgrade, so nothing points at an old store path. Set up the bindings with `dettivo setup hyprland` (or `sway`, `niri`). A `nix profile` install puts the units under `~/.nix-profile/lib/systemd/user`, outside systemd's search path. Link them into your user unit directory once; the links go through the profile, so they follow each upgrade:
+
+```
+mkdir -p ~/.config/systemd/user
+ln -sf ~/.nix-profile/lib/systemd/user/dettivod.socket ~/.nix-profile/lib/systemd/user/dettivod.service \
+  ~/.nix-profile/lib/systemd/user/dettivo-osd.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now dettivod.socket
+```
 
 The flake builds the daemon, the CLI, the engines on Vulkan and the Qt apps from the same pinned sources as the release. It installs the files the pacman package installs, under its store path instead of `/usr`, plus the small wrappers Nix puts in front of the Qt apps. Dettivo itself is not in a binary cache yet, so the first install compiles it on your machine, while every dependency comes from the NixOS cache. The engines use Vulkan when `hardware.graphics.enable` provides a Vulkan driver for your GPU, and run on the CPU when there is none; `dettivo doctor` names the backend each engine loaded. The flake is for NixOS; on another distribution with Nix, the store's Qt and Vulkan loader need the host's graphics drivers through a tool such as nixGL ([ADR 0114](adr/0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md)).
 
