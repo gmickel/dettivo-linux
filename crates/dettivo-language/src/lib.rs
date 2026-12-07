@@ -1,7 +1,8 @@
 //! The text layers of a dictation (FR-M1 to FR-M8, ADR 0023): `raw` (the
 //! replacement table, spoken punctuation and whitespace discipline), the
 //! deterministic Polish pass in [`polish`] (transforms, presets, styles and
-//! post-processors ported from macOS with their golden cases), the frozen
+//! post-processors ported from macOS with their golden cases) with the
+//! neural [`cleanup`] tagger's decoder in front of it (ADR 0110), the frozen
 //! effective [`policy`] with its hash, the Enhanced rewrite in [`enhanced`]
 //! (prompt profiles, output guards, thinking-block stripping, retries and
 //! the fallback to Polish), the [`provider`] layer behind it (`ollama`,
@@ -11,6 +12,7 @@
 //! spoken [`phrase`]s a take acts on (ADR 0108).
 
 pub mod analysis;
+pub mod cleanup;
 pub mod enhanced;
 pub mod phrase;
 pub mod pipeline;

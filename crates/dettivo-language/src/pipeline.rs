@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use dettivo_core::config::polish_schema::Llm;
 
+use crate::cleanup::{self, Cleanup, Polished};
 use crate::enhanced::{self, Notice};
 use crate::policy::{Backend, Context, EffectivePolicy, RulesConfig, resolve};
 use crate::provider::{self, LlmProvider, LocalEngine};
@@ -74,6 +75,10 @@ pub struct Settings<'a> {
     pub llm: &'a Llm,
     /// The daemon's local engine, when it attached one (ADR 0026).
     pub local: Option<&'a Arc<dyn LocalEngine>>,
+    /// The daemon's cleanup tagger with the take's speech engine and
+    /// language, when it attached one; Polish runs its rules without it
+    /// (ADR 0110).
+    pub cleanup: Option<Cleanup<'a>>,
 }
 
 impl std::fmt::Debug for Settings<'_> {
@@ -85,6 +90,7 @@ impl std::fmt::Debug for Settings<'_> {
             .field("vocabulary", &self.vocabulary.len())
             .field("llm", &self.llm.provider)
             .field("local", &self.local.is_some())
+            .field("cleanup", &self.cleanup.is_some())
             .finish()
     }
 }
@@ -220,7 +226,10 @@ pub fn run_for_site(
             model: "raw".into(),
         };
     }
-    let polished = enhanced::deterministic(&raw_text, &policy);
+    let Polished {
+        text: polished,
+        model: polish_model,
+    } = cleanup::polish(&raw_text, &policy, settings.cleanup.as_ref());
     if mode == Mode::DeterministicPolish {
         return Outcome {
             raw: raw_text,
@@ -230,7 +239,7 @@ pub fn run_for_site(
             notice: None,
             policy,
             policy_hash,
-            model: "deterministic".into(),
+            model: polish_model,
         };
     }
     let Some(provider) = provider else {
@@ -245,11 +254,12 @@ pub fn run_for_site(
             )),
             policy,
             policy_hash,
-            model: "deterministic".into(),
+            model: polish_model,
         };
     };
     let rewrite = enhanced::rewrite(
         &raw_text,
+        polished.clone(),
         &policy,
         provider.as_ref(),
         settings.vocabulary,
@@ -264,7 +274,11 @@ pub fn run_for_site(
         notice: rewrite.notice,
         policy,
         policy_hash,
-        model: rewrite.model,
+        model: if rewrite.model == "deterministic" {
+            polish_model
+        } else {
+            rewrite.model
+        },
     }
 }
 

@@ -86,7 +86,7 @@ fn leading_wrappers(core: &[char]) -> usize {
 
 /// Sentence punctuation and closing quotes after the token stay outside
 /// it; a closing bracket is stripped only when the token did not open it.
-fn trailing_punctuation(core: &[char]) -> usize {
+pub(crate) fn trailing_punctuation(core: &[char]) -> usize {
     let mut n = 0;
     let mut opened: i64 = core.iter().filter(|&&c| c == '(').count() as i64
         - core.iter().filter(|&&c| c == ')').count() as i64;
@@ -108,7 +108,7 @@ fn is_word(c: char) -> bool {
 }
 
 /// `scheme://...` or `www.` followed by anything.
-fn is_url(core: &[char]) -> bool {
+pub(crate) fn is_url(core: &[char]) -> bool {
     if core.len() > 4
         && core[..4]
             .iter()
@@ -128,7 +128,7 @@ fn is_url(core: &[char]) -> bool {
 }
 
 /// `local@domain.tld`: word characters, one `@`, a dotted domain.
-fn is_email(core: &[char]) -> bool {
+pub(crate) fn is_email(core: &[char]) -> bool {
     let Some(at) = core.iter().position(|&c| c == '@') else {
         return false;
     };
@@ -146,7 +146,7 @@ fn is_email(core: &[char]) -> bool {
 /// A dot, a slash or a `::` with a word character on both sides: file
 /// names, paths, versions, dotted identifiers and `foo.bar()` calls. A
 /// leading `/`, `~/` or `./` also marks a path.
-fn has_joined_separator(core: &[char]) -> bool {
+pub(crate) fn has_joined_separator(core: &[char]) -> bool {
     if core.len() >= 2
         && (core[0] == '/' || (matches!(core[0], '~' | '.') && core[1] == '/'))
         && core.iter().any(|&c| c.is_alphanumeric())

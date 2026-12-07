@@ -1,2 +1,4 @@
 # The Content-Length wire fixtures carry CRLF headers byte for byte.
 crates/dettivo-mcp/fixtures/framing/* -text
+# The cleanup tagger's reference rows: little-endian f32, compared bit for bit.
+crates/dettivo-language/tests/fixtures/cleanup/rows.f32 binary

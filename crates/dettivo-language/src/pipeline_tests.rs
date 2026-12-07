@@ -11,6 +11,7 @@ fn settings<'a>(rules: &'a RulesConfig, llm: &'a Llm) -> Settings<'a> {
         rules,
         llm,
         local: None,
+        cleanup: None,
     }
 }
 
@@ -184,6 +185,7 @@ fn a_preset_model_override_is_the_model_the_request_carries() {
     };
     let local_settings = Settings {
         local: Some(&local),
+        cleanup: None,
         ..settings(&rules, &llm)
     };
     let out = run(

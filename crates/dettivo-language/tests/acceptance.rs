@@ -19,6 +19,7 @@ fn settings<'a>(rules: &'a RulesConfig, llm: &'a Llm) -> Settings<'a> {
         rules,
         llm,
         local: None,
+        cleanup: None,
     }
 }
 

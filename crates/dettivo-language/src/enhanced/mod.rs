@@ -118,16 +118,17 @@ pub fn deterministic(input: &str, policy: &EffectivePolicy) -> String {
     )
 }
 
-/// Runs the Enhanced pass: the Polish result, then a model rewrite when
-/// one is worth asking for and the whole pass fits in `timeout`.
+/// Runs the Enhanced pass over `input`: a model rewrite when one is worth
+/// asking for and the whole pass fits in `timeout`, else `baseline`, the
+/// Polish result.
 pub fn rewrite(
     input: &str,
+    baseline: String,
     policy: &EffectivePolicy,
     provider: &dyn LlmProvider,
     vocabulary: &[dettivo_core::config::vocabulary_schema::VocabularyEntry],
     timeout: Duration,
 ) -> Rewrite {
-    let baseline = deterministic(input, policy);
     let deadline = Instant::now() + timeout;
     if skip::should_skip_model(input, &baseline, policy) {
         return Rewrite {

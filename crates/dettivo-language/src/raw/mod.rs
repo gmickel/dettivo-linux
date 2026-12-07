@@ -8,7 +8,7 @@
 //! the sentence-end rule never fires on a dot inside one, and every
 //! span comes back byte for byte.
 
-mod protect;
+pub(crate) mod protect;
 #[cfg(test)]
 mod tests;
 

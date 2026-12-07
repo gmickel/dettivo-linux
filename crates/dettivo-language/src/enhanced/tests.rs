@@ -33,12 +33,24 @@ fn fixture_provider(body: &str, input: &str) -> (tempfile::TempDir, MockProvider
     (dir, provider)
 }
 
+/// The Enhanced pass over `input` with the rules' Polish as its baseline.
+fn enhance(input: &str, provider: &dyn LlmProvider, timeout: Duration) -> Rewrite {
+    rewrite(
+        input,
+        deterministic(input, &policy()),
+        &policy(),
+        provider,
+        &[],
+        timeout,
+    )
+}
+
 const LONG: &str = "um so we should probably rewrite the onboarding flow before the release lands";
 
 #[test]
 fn echo_inserts_the_polish_text_and_never_notices() {
     let provider = MockProvider::new(Mode::Echo);
-    let out = rewrite(LONG, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(LONG, &provider, Duration::from_secs(5));
     assert_eq!(out.notice, None);
     assert_eq!(out.text, deterministic(LONG, &policy()));
     assert_eq!(out.model, "deterministic");
@@ -50,7 +62,7 @@ fn a_thinking_block_is_stripped_before_the_guard_sees_the_rewrite() {
         "<think>weighing it up</think>So we should rewrite the onboarding flow before the release lands.",
         LONG,
     );
-    let out = rewrite(LONG, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(LONG, &provider, Duration::from_secs(5));
     assert_eq!(out.notice, None);
     assert_eq!(
         out.text,
@@ -67,7 +79,7 @@ fn a_rewrite_that_drops_a_path_is_rejected_and_falls_back() {
         "The quarterly report lives in the repository and marketing needs it by tomorrow.",
         input,
     );
-    let out = rewrite(input, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(input, &provider, Duration::from_secs(5));
     assert_eq!(
         out.notice.map(|n| n.kind),
         Some(NoticeKind::GuardRejected),
@@ -78,7 +90,7 @@ fn a_rewrite_that_drops_a_path_is_rejected_and_falls_back() {
 #[test]
 fn a_provider_timeout_falls_back_with_provider_unavailable() {
     let (_dir, provider) = fixture_provider("__TIMEOUT__", LONG);
-    let out = rewrite(LONG, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(LONG, &provider, Duration::from_secs(5));
     let notice = out.notice.expect("a timeout is noticed");
     assert_eq!(notice.kind, NoticeKind::ProviderUnavailable);
     assert_eq!(out.text, deterministic(LONG, &policy()));
@@ -87,7 +99,7 @@ fn a_provider_timeout_falls_back_with_provider_unavailable() {
 #[test]
 fn an_unavailable_provider_inserts_the_polish_text_with_the_notice() {
     let detached = LocalProvider::detached();
-    let out = rewrite(LONG, &policy(), &detached, &[], Duration::from_secs(5));
+    let out = enhance(LONG, &detached, Duration::from_secs(5));
     assert_eq!(
         out.notice.map(|n| n.kind),
         Some(NoticeKind::ProviderUnavailable)
@@ -139,7 +151,7 @@ impl LlmProvider for Runaway {
 #[test]
 fn a_runaway_generation_stops_at_the_budget_and_falls_back() {
     let provider = Runaway(Default::default());
-    let out = rewrite(LONG, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(LONG, &provider, Duration::from_secs(5));
     assert_eq!(
         provider.0.lock().unwrap().as_slice(),
         &[Some(guard::output_budget(LONG))],
@@ -162,7 +174,7 @@ fn a_rewrite_that_drops_a_meaningful_word_inserts_the_draft() {
     let draft = deterministic(input, &policy());
     assert_eq!(draft, "We should not ship the release on friday.");
     let (_dir, provider) = fixture_provider("We should ship the release on Friday.", input);
-    let out = rewrite(input, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(input, &provider, Duration::from_secs(5));
     assert_eq!(out.text, draft);
     assert_eq!(out.model, "deterministic");
     assert_eq!(out.attempts, 1);
@@ -175,7 +187,7 @@ fn a_dropped_word_inserts_the_draft_at_once_when_it_equals_the_dictation() {
     let input = "We should not ship the release on Friday.";
     assert_eq!(deterministic(input, &policy()), input);
     let (_dir, provider) = fixture_provider("We should ship the release on Friday.", input);
-    let out = rewrite(input, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(input, &provider, Duration::from_secs(5));
     assert_eq!(out.text, input);
     assert_eq!(out.notice, None);
     assert_eq!(out.attempts, 1);
@@ -191,7 +203,7 @@ fn a_dropped_number_inserts_the_draft_at_once() {
         "We should run tests before shipping the release on Friday.",
         input,
     );
-    let out = rewrite(input, &policy(), &provider, &[], Duration::from_secs(5));
+    let out = enhance(input, &provider, Duration::from_secs(5));
     assert_eq!(out.text, input);
     assert_eq!(out.notice, None);
     assert_eq!(out.attempts, 1);
@@ -200,7 +212,7 @@ fn a_dropped_number_inserts_the_draft_at_once() {
 #[test]
 fn a_zero_budget_never_asks_the_provider() {
     let provider = MockProvider::new(Mode::Echo);
-    let out = rewrite(LONG, &policy(), &provider, &[], Duration::ZERO);
+    let out = enhance(LONG, &provider, Duration::ZERO);
     assert_eq!(out.attempts, 0);
     assert_eq!(
         out.notice.map(|n| n.kind),
