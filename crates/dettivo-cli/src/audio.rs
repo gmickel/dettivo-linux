@@ -86,6 +86,11 @@ pub fn render_devices(value: &Value) -> String {
         }
     }
 
+    let pinned_in_monitors = !pinned.is_empty()
+        && monitors
+            .iter()
+            .any(|d| d.get("name").and_then(Value::as_str) == Some(pinned));
+
     let mut out = String::from("Microphones:\n");
     let mut pinned_seen = false;
     for dev in &sources {
@@ -120,7 +125,7 @@ pub fn render_devices(value: &Value) -> String {
         out.push_str(&format_device_line(marker, desc, name, &flags));
     }
 
-    if !pinned.is_empty() && !pinned_seen {
+    if !pinned.is_empty() && !pinned_seen && !pinned_in_monitors {
         out.push_str(&format_device_line(
             "*",
             "",
@@ -140,11 +145,16 @@ pub fn render_devices(value: &Value) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .trim();
+            let is_pinned = !pinned.is_empty() && pinned == name;
+            let marker = if is_pinned { "*" } else { " " };
             let mut flags = Vec::new();
             if default_sink == Some(name) {
                 flags.push("default");
             }
-            out.push_str(&format_device_line(" ", desc, name, &flags));
+            if is_pinned {
+                flags.push("pinned");
+            }
+            out.push_str(&format_device_line(marker, desc, name, &flags));
         }
     }
 
@@ -268,6 +278,36 @@ mod tests {
                 "Microphones:\n",
                 "    Desk Mic  (alsa_input.desk)  [default]\n",
                 "  * bluez_input.gone  [pinned, disconnected]\n",
+            )
+        );
+
+        let pinned_monitor = json!({
+            "pipewire": true,
+            "default_source": "alsa_input.desk",
+            "default_sink": "alsa_output.speakers",
+            "pinned": "alsa_output.speakers",
+            "devices": [
+                {
+                    "name": "alsa_input.desk",
+                    "description": "Desk Mic",
+                    "kind": "source",
+                    "is_default": true
+                },
+                {
+                    "name": "alsa_output.speakers",
+                    "description": "Built-in Speakers",
+                    "kind": "sink_monitor",
+                    "is_default": false
+                }
+            ]
+        });
+        assert_eq!(
+            render_devices(&pinned_monitor),
+            concat!(
+                "Microphones:\n",
+                "    Desk Mic  (alsa_input.desk)  [default]\n",
+                "Sink monitors:\n",
+                "  * Built-in Speakers  (alsa_output.speakers)  [default, pinned]\n",
             )
         );
     }

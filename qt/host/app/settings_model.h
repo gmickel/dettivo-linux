@@ -119,6 +119,7 @@ private:
     QHash<QString, QString> m_errors;
     QStringList m_pending;
     QList<InputDevice> m_inputDevices;
+    QHash<QString, QString> m_monitorDescriptions;
     QString m_defaultSource;
     QStringList m_inputDeviceValues;
     QStringList m_inputDeviceLabels;

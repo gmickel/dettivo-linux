@@ -105,6 +105,27 @@ private slots:
         QCOMPARE(model.inputDeviceValues(), (QStringList{QString(), QStringLiteral("usb-mic")}));
         QCOMPARE(model.inputDeviceLabels(),
                  (QStringList{QStringLiteral("System default (Desk Mic)"), QStringLiteral("Desk Mic")}));
+
+        // A connected pinned sink monitor is kept as "(monitor)", not "(disconnected)",
+        // while staying absent once unpinned.
+        model.applyInputDevices({
+            {QStringLiteral("pipewire"), true},
+            {QStringLiteral("default_source"), QStringLiteral("usb-mic")},
+            {QStringLiteral("devices"),
+             QJsonArray{device(QStringLiteral("usb-mic"), QStringLiteral("Desk Mic"), QStringLiteral("source"), true),
+                        device(QStringLiteral("speakers.monitor"), QStringLiteral("Monitor of Speakers"),
+                               QStringLiteral("sink_monitor"), false)}},
+        });
+        QCOMPARE(model.inputDeviceValues(), (QStringList{QString(), QStringLiteral("usb-mic")}));
+        config.applyEntries({QJsonObject{{QStringLiteral("key"), QStringLiteral("audio.input_device")},
+                                         {QStringLiteral("value"), QStringLiteral("speakers.monitor")},
+                                         {QStringLiteral("source"), QStringLiteral("file")}}});
+        QCOMPARE(model.inputDeviceValues(),
+                 (QStringList{QString(), QStringLiteral("usb-mic"), QStringLiteral("speakers.monitor")}));
+        QCOMPARE(model.inputDeviceLabels(),
+                 (QStringList{QStringLiteral("System default (Desk Mic)"),
+                              QStringLiteral("Desk Mic"),
+                              QStringLiteral("Monitor of Speakers (monitor)")}));
     }
 
     void refreshCallsAudioDevicesAndSamplePopulatesOptions()

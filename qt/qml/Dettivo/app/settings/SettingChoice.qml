@@ -59,7 +59,11 @@ Item {
             enabled: root.enabled
             model: root.effectiveChoices.map((c, i) => root.labelAt(i))
             width: root.width > 0 ? root.width : Theme.settingsControlWidth
-            onActivated: index => root.chosen(String(root.effectiveChoices[index]))
+            onActivated: index => {
+                const choice = String(root.effectiveChoices[index]);
+                box.currentIndex = root.currentIndex;
+                root.chosen(choice);
+            }
             ToolTip.visible: box.hovered && box.displayText.length > 0
             ToolTip.text: box.displayText
             Accessible.name: root.name

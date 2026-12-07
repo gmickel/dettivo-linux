@@ -106,15 +106,18 @@ void SettingsModel::applyInputDevices(const QJsonObject &result)
 {
     m_defaultSource = result.value(QStringLiteral("default_source")).toString();
     m_inputDevices.clear();
+    m_monitorDescriptions.clear();
     for (const QJsonValue &v : result.value(QStringLiteral("devices")).toArray()) {
         const QJsonObject obj = v.toObject();
-        if (obj.value(QStringLiteral("kind")).toString() != QStringLiteral("source"))
-            continue;
         const QString name = obj.value(QStringLiteral("name")).toString();
         if (name.isEmpty())
             continue;
-        m_inputDevices.append({name, obj.value(QStringLiteral("description")).toString().trimmed(),
-                               obj.value(QStringLiteral("is_default")).toBool()});
+        const QString desc = obj.value(QStringLiteral("description")).toString().trimmed();
+        if (obj.value(QStringLiteral("kind")).toString() != QStringLiteral("source")) {
+            m_monitorDescriptions.insert(name, desc);
+            continue;
+        }
+        m_inputDevices.append({name, desc, obj.value(QStringLiteral("is_default")).toBool()});
     }
     rebuildInputDevices();
 }
@@ -151,7 +154,12 @@ void SettingsModel::rebuildInputDevices()
     const QString pinned = text(QStringLiteral("audio.input_device"));
     if (!pinned.isEmpty() && !values.contains(pinned)) {
         values.append(pinned);
-        labels.append(tr("%1 (disconnected)").arg(pinned));
+        if (m_monitorDescriptions.contains(pinned)) {
+            const QString desc = m_monitorDescriptions.value(pinned);
+            labels.append(tr("%1 (monitor)").arg(desc.isEmpty() ? pinned : desc));
+        } else {
+            labels.append(tr("%1 (disconnected)").arg(pinned));
+        }
     }
 
     if (values == m_inputDeviceValues && labels == m_inputDeviceLabels)

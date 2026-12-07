@@ -80,12 +80,22 @@ TestCase {
         compare(box.displayText, "bluez_input.dead_headset (disconnected)");
         compare(settings.value("audio.input_device"), "bluez_input.dead_headset");
 
-        // Long device names stay capped at Theme.settingsControlWidth and expose the full text in ToolTip.
+        // Long device names stay capped at Theme.settingsControlWidth, widen the popup,
+        // and expose the full text in ToolTip.
         box.activated(0);
         waitForRendering(page);
         compare(box.displayText, "System default (Focusrite Scarlett 2i2 3rd Gen Analog Stereo)");
         compare(box.width, Theme.settingsControlWidth);
         compare(box.ToolTip.text, "System default (Focusrite Scarlett 2i2 3rd Gen Analog Stereo)");
+        verify(box.popup.width > box.width);
+
+        // A daemon refusal reverts the ComboBox to the confirmed setting instead of keeping the rejected pick.
+        settings.reject = true;
+        box.activated(1);
+        waitForRendering(page);
+        compare(settings.value("audio.input_device"), "");
+        compare(box.currentIndex, 0);
+        settings.reject = false;
 
         // Environment lock disables the picker and Reset, while Refresh remains available.
         settings.locked = true;
@@ -107,6 +117,7 @@ TestCase {
             property string notice: ""
             property bool registryLoaded: true
             property bool locked: false
+            property bool reject: false
             property int refreshCount: 0
             property var inputDeviceValues: ["", "alsa_input.desk", "alsa_input.headset"]
             property var inputDeviceLabels: ["System default (Desk Mic)", "Desk Mic", "USB Headset"]
@@ -128,7 +139,7 @@ TestCase {
                 return locked ? "DETTIVO_AUDIO_INPUT_DEVICE" : "";
             }
             function error(key) {
-                return "";
+                return reject ? "Device not found" : "";
             }
             function writesBlock(section) {
                 return "";
@@ -137,6 +148,10 @@ TestCase {
                 return '""';
             }
             function set(key, value) {
+                if (reject) {
+                    errorChanged(key);
+                    return;
+                }
                 const next = Object.assign({}, values);
                 next[key] = value;
                 values = next;
