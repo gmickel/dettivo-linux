@@ -24,19 +24,71 @@ pub fn daemon_binary() -> PathBuf {
     DAEMON
         .get_or_init(|| {
             let exe = std::env::current_exe().unwrap();
-            let deps = exe.parent().unwrap();
-            let candidate = deps.parent().unwrap().join("dettivod");
-            if !candidate.is_file() {
-                let status =
-                    Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-                        .args(["build", "-p", "dettivod"])
-                        .status()
-                        .expect("cargo build -p dettivod");
-                assert!(status.success());
+            let profile = target_profile_dir(&exe);
+            let candidate = profile.join("dettivod");
+            if candidate.is_file() {
+                candidate
+            } else {
+                build_daemon(&profile)
             }
-            candidate
         })
         .clone()
+}
+
+/// Builds dettivod in the profile the tests were built with and answers
+/// the executable cargo reports, which is right wherever the target and
+/// build directories are.
+fn build_daemon(profile: &Path) -> PathBuf {
+    let out = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .args(build_args(profile))
+        .stderr(Stdio::inherit())
+        .output()
+        .expect("cargo build -p dettivod");
+    assert!(out.status.success(), "cargo build -p dettivod failed");
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|m| m["reason"] == "compiler-artifact" && m["target"]["name"] == "dettivod")
+        .find_map(|m| m["executable"].as_str().map(PathBuf::from))
+        .expect("cargo build -p dettivod reported no dettivod executable")
+}
+
+/// The `cargo build` arguments for dettivod in the profile whose directory
+/// is `profile`: `debug` is the dev profile, any other directory names its
+/// profile.
+pub fn build_args(profile: &Path) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "build",
+        "-p",
+        "dettivod",
+        "--message-format=json-render-diagnostics",
+    ]
+    .map(String::from)
+    .into();
+    match profile.file_name().and_then(|n| n.to_str()) {
+        Some("debug") | None => {}
+        Some(name) => args.extend(["--profile".to_string(), name.to_string()]),
+    }
+    args
+}
+
+/// The profile directory (`target/debug`, `target/release`) a test binary
+/// was built for, where cargo puts the workspace's binaries when the build
+/// directory is the target directory. Cargo has kept integration test
+/// binaries in `<profile>/deps/`, the grandparent's child; its newer
+/// build-dir layout keeps them in `<profile>/build/<crate>/<hash>/out/`.
+/// Any other path answers the grandparent.
+pub fn target_profile_dir(exe: &Path) -> PathBuf {
+    let up = |n: usize| exe.ancestors().nth(n);
+    let named = |n: usize, name: &str| up(n).and_then(Path::file_name).is_some_and(|f| f == name);
+    let profile = if named(1, "out") && named(4, "build") {
+        up(5)
+    } else {
+        up(2)
+    };
+    profile
+        .unwrap_or_else(|| panic!("{} has no profile directory", exe.display()))
+        .to_path_buf()
 }
 
 /// A private tree for one daemon.
@@ -247,4 +299,60 @@ pub fn link_test_models(models: &Path, data: &Path) {
         std::fs::copy(&manifest, tiny.join("manifest.json")).unwrap();
     }
     std::os::unix::fs::symlink(models.join("fixtures"), tree.join("fixtures")).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{build_args, target_profile_dir};
+    use std::path::Path;
+
+    #[test]
+    fn target_profile_dir_finds_the_deps_layout() {
+        let exe = Path::new("/w/target/debug/deps/harness-0123abcd");
+        assert_eq!(target_profile_dir(exe), Path::new("/w/target/debug"));
+    }
+
+    #[test]
+    fn target_profile_dir_finds_the_build_dir_layout() {
+        let exe = Path::new("/w/target/debug/build/dettivo-rest/0123abcd/out/harness-0123abcd");
+        assert_eq!(target_profile_dir(exe), Path::new("/w/target/debug"));
+    }
+
+    #[test]
+    fn target_profile_dir_finds_the_release_profile() {
+        let old = Path::new("/w/target/release/deps/harness-0123abcd");
+        let new = Path::new("/w/target/release/build/dettivo-rest/0123abcd/out/harness-0123abcd");
+        assert_eq!(target_profile_dir(old), Path::new("/w/target/release"));
+        assert_eq!(target_profile_dir(new), Path::new("/w/target/release"));
+    }
+
+    #[test]
+    fn target_profile_dir_takes_the_nearest_match() {
+        // A checkout under a directory named `build` keeps its own profile.
+        let exe = Path::new("/home/u/build/repo/target/debug/deps/harness-0123abcd");
+        assert_eq!(
+            target_profile_dir(exe),
+            Path::new("/home/u/build/repo/target/debug")
+        );
+    }
+
+    #[test]
+    fn target_profile_dir_falls_back_to_the_grandparent() {
+        let exe = Path::new("/opt/tests/bin/harness");
+        assert_eq!(target_profile_dir(exe), Path::new("/opt/tests"));
+        // A directory named `build` higher up is not cargo's.
+        let exe = Path::new("/work/build/repo/target/debug/bin/harness");
+        assert_eq!(
+            target_profile_dir(exe),
+            Path::new("/work/build/repo/target/debug")
+        );
+    }
+
+    #[test]
+    fn build_args_build_the_daemon_in_the_tests_profile() {
+        let debug = build_args(Path::new("/w/target/debug"));
+        assert!(!debug.iter().any(|a| a == "--profile"), "{debug:?}");
+        let release = build_args(Path::new("/w/target/release"));
+        assert_eq!(&release[release.len() - 2..], ["--profile", "release"]);
+    }
 }
