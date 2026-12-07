@@ -30,7 +30,7 @@ runs:
           libxkbcommon layer-shell-qt wayland ttf-cascadia-mono-nerd \
           vulkan-headers vulkan-icd-loader shaderc spirv-headers \
           tomlplusplus pipewire clang dbus \
-          just zstd python jq xorg-server-xvfb
+          just zstd python jq xorg-server-xvfb shellcheck
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
     - name: Identify the installed toolchain and build configuration
