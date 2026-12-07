@@ -28,6 +28,7 @@ use crate::{
 mod check;
 mod ending;
 mod held;
+mod phrase;
 mod record;
 mod release;
 use record::Recorded;
@@ -46,6 +47,8 @@ pub(crate) struct Worker {
     pub(crate) released: Arc<OnceLock<Instant>>,
     /// A cancel ends the take as a tap.
     pub(crate) tap: Arc<AtomicBool>,
+    /// The take listens for its stop phrase (ADR 0107).
+    pub(crate) hands_free: Arc<AtomicBool>,
     /// When the press arrived; the take qualifies `min_hold` after it.
     pub(crate) pressed: Instant,
     /// A hold-key release waiting behind the start, shared with the session.
@@ -216,6 +219,13 @@ impl Worker {
                 );
                 return;
             }
+        };
+        // A hands-free take leaves its stop phrase out, before the text step
+        // can rewrite it (ADR 0107).
+        let raw_text = match self.hands_free.load(Ordering::Relaxed) {
+            true => dettivo_language::phrase::strip_trailing(&raw_text, &self.policy.stop_phrase)
+                .unwrap_or(raw_text),
+            false => raw_text,
         };
         let mode = Mode::parse(&self.policy.mode).unwrap_or(Mode::Raw);
         let app_id = self.target.as_ref().and_then(|t| t.app_id.as_deref());

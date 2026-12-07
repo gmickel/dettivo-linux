@@ -112,6 +112,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0104](0104-vocabulary-suggest-proposes-what-the-engine-hears-where-the-vocabulary-misses.md) | Vocabulary suggest proposes what the engine hears where the vocabulary misses | Accepted 2026-11-08 |
 | [0105](0105-build-sources-are-fetched-with-the-job-token-and-cached-by-checksum.md) | The `-sys` bindings fetch github.com sources with the job token and CI caches every pinned source archive by checksum | Accepted 2026-11-08 |
 | [0106](0106-a-dictation-runs-beside-a-recording-meeting-and-stays-out-of-it.md) | A dictation runs beside a recording meeting on a separate engine, and the meeting's microphone track is silence for its span by default | Accepted 2026-12-07, amends 0046 and 0092 |
+| [0107](0107-spoken-phrases-teach-and-submit-ease-daily-dictation.md) | A spoken stop phrase and clipboard phrase, a Return after the text in listed apps, and one-step vocabulary teaching ease daily dictation | Accepted 2026-12-07 |
 
 ## Writing a record
 

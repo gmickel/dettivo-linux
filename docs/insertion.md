@@ -70,6 +70,15 @@ When the environment names a live instance of another display, such as a nested 
 compositor Hyprland instance 7c2a…_1762075000_123; the environment's 9f1b…_1762070000_789 belongs to another display
 ```
 
+## Send with Return
+
+`[insert] submit_apps` sends a Return after a dictation lands in a chat box or an agent's prompt, so the message goes without a key press: `submit_apps = ["com.mitchellh.ghostty", "cursor*"]` submits in Ghostty and in every app whose id starts with `cursor`. An entry matches the window's app id in any case, and an entry ending in `*` matches every id that starts with the rest. `dettivo insert target` prints the app id of the focused window. The list is empty by default, so no Return is sent.
+
+- **When it fires.** After a take was typed into a listed app (outcome `inserted`, typed or pasted), `submit_delay_ms` (100 ms) later, so an app that takes text asynchronously has it before the Return. A take copied to the clipboard, printed with `--print`, refused, or handed over again with `reinsert-last` sends none.
+- **Where it goes.** Only into the window the take went to: the daemon probes the focus again and presses Return through the first keystroke backend that reaches that window, under the same guards and origin check as the text. A focus that moved meanwhile gets no Return, and the daemon log says why.
+- **Taking it back.** `dettivo dictation cancel` (`dictation.cancel`) or the cancel chord (`[hotkeys] cancel`, Super+Ctrl+Escape by default) during the delay keeps the text and drops the Return; `dictation.cancel` then answers with the take's job, `succeeded`, message `submit cancelled`. Raise `submit_delay_ms` to leave yourself time for that, 600 ms or more.
+- **Escape on Wayland.** A bare Escape does not cancel the Return. Hyprland, Sway and Niri deliver Escape to the focused app, and Wayland lets no client watch the keyboard of another, so Dettivo would have to bind Escape globally and take it from every app; the compositor bindings `dettivo setup` writes bind only the cancel chord. The same holds on GNOME and KDE through the portal. In a terminal agent, an Escape you press during the delay reaches the agent, which may clear the prompt the Return was about to send.
+
 ## Undo
 
 `dettivo insert undo` remains available as a protocol operation, but the built-in backends report `undo_supported = false` and refuse with `unsupported_backend`. Synthesizing Shift+Left and Delete cannot verify the inserted range after cursor movement, intervening typing or a same-process window switch. The OSD offers "copy again" instead. A future backend must identify the range or use an application transaction before advertising undo ([ADR 0054](adr/0054-delete-duplicate-work-and-keep-one-owner.md)).

@@ -181,10 +181,28 @@ fn stop_result(transcript: dettivo_session::Transcript) -> Result<StopResult, Js
 /// `dictation.cancel`.
 pub fn cancel(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError> {
     let p: CancelParams = params(params_value)?;
-    let snapshot = daemon
-        .dictation()
-        .cancel_expected(p.expected_job_id.as_deref())
-        .map_err(actions::session_error)?;
+    let expected = p.expected_job_id.as_deref();
+    let snapshot = match daemon.dictation().cancel_expected(expected) {
+        Ok(snapshot) => snapshot,
+        // With no take to cancel, a Return the last take still waits to send
+        // is dropped and its text stays (ADR 0107).
+        Err(dettivo_session::SessionError::NoSession) => {
+            let job_id = daemon
+                .dictation()
+                .cancel_submit(expected)
+                .ok_or_else(|| actions::session_error(dettivo_session::SessionError::NoSession))?;
+            return json(CancelResult {
+                job: JobStatus {
+                    job_id,
+                    state: JobState::Succeeded,
+                    progress: 1.0,
+                    message: Some("submit cancelled".into()),
+                    error: None,
+                },
+            });
+        }
+        Err(e) => return Err(actions::session_error(e)),
+    };
     json(CancelResult {
         job: job(&snapshot),
     })

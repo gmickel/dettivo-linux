@@ -36,6 +36,7 @@ use crate::daemon::Daemon;
 use crate::events::EventBus;
 use crate::feedback::Feedback;
 use crate::ready::MicReady;
+use crate::submit::Submits;
 
 /// Bridges session events onto the bus and to the feedback service.
 struct BusPublisher {
@@ -165,6 +166,8 @@ pub struct Dictation {
     /// Told when a take starts, so a join knows whether the user typed
     /// since the last delivery (ADR 0091).
     joins: Option<Arc<Continuation>>,
+    /// The Return a dictation still waits to send (ADR 0107).
+    submits: Arc<Submits>,
 }
 
 impl Dictation {
@@ -193,12 +196,34 @@ impl Dictation {
             session,
             ready: MicReady::default(),
             joins: None,
+            submits: Arc::default(),
         }
     }
 
     /// The continuation each take start is reported to.
     pub fn set_continuation(&mut self, joins: Arc<Continuation>) {
         self.joins = Some(joins);
+    }
+
+    /// The Returns the inserter schedules, which a cancel drops.
+    pub fn set_submits(&mut self, submits: Arc<Submits>) {
+        self.submits = submits;
+    }
+
+    /// Drops the Return the last take still waits to send, when it is the
+    /// take `expected_job_id` names (any take without one); that take's
+    /// job id when one was dropped.
+    pub fn cancel_submit(&self, expected_job_id: Option<&str>) -> Option<String> {
+        let job = self.session.last().map(|t| t.job_id).unwrap_or_default();
+        if expected_job_id.is_some_and(|id| id != job) {
+            return None;
+        }
+        self.submits.cancel().then_some(job)
+    }
+
+    /// Makes the take `job_id` hands-free: its stop phrase ends it.
+    pub fn set_hands_free(&self, job_id: &str) -> bool {
+        self.session.set_hands_free(job_id)
     }
 
     /// The inserter in force (the chain; its mock backend in QA mode).
@@ -243,6 +268,7 @@ impl Dictation {
             config_hash: config_hash(loaded, paths),
             rules: RulesConfig::from_config(&loaded.config.polish),
             llm: loaded.config.llm.clone(),
+            stop_phrase: d.stop_phrase.clone(),
         }
     }
 

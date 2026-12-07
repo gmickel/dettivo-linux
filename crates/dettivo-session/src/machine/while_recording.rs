@@ -1,9 +1,10 @@
 //! What may run only while a take records: the hold key's lock notice
-//! (ADR 0083). It runs under the session's lock, so the take cannot begin
+//! (ADR 0083) and the mark that makes a take hands-free (ADR 0107). It runs under the session's lock, so the take cannot begin
 //! to end meanwhile, and not at all once the take's end began, so a
 //! notice never follows the take's terminal state.
 
 use std::sync::Mutex;
+use std::sync::atomic::Ordering;
 
 use super::{Active, Session};
 use crate::State;
@@ -15,6 +16,22 @@ impl Session {
         let g = self.active.lock().unwrap_or_else(|p| p.into_inner());
         let a = g.as_ref()?;
         (a.snapshot.job_id == job_id && a.snapshot.state == State::Recording && !a.ending).then(f)
+    }
+
+    /// Makes the take `job_id` hands-free (a toggle, or a hold take a
+    /// double tap locked): its stop phrase ends it from now on. False when
+    /// that take no longer records.
+    pub fn set_hands_free(&self, job_id: &str) -> bool {
+        let g = self.active.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(a) = g.as_ref() else {
+            return false;
+        };
+        let recording =
+            a.snapshot.job_id == job_id && a.snapshot.state == State::Recording && !a.ending;
+        if recording {
+            a.hands_free.store(true, Ordering::Relaxed);
+        }
+        recording
     }
 }
 

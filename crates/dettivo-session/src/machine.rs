@@ -65,6 +65,8 @@ pub(crate) struct Active {
     pub(crate) tap: Arc<AtomicBool>,
     /// The take began to end: its terminal state is being published.
     pub(crate) ending: bool,
+    /// The take listens for its stop phrase (ADR 0107).
+    pub(crate) hands_free: Arc<AtomicBool>,
 }
 
 /// The session service.
@@ -202,6 +204,7 @@ impl Session {
         let completion = Arc::new(Completion::default());
         let released = Arc::new(OnceLock::new());
         let tap = Arc::new(AtomicBool::new(false));
+        let hands_free = Arc::new(AtomicBool::new(false));
         // The slot is taken now, with this take's completion; the worker
         // fills in the rest.
         *guard = Some(Active {
@@ -215,6 +218,7 @@ impl Session {
             released: released.clone(),
             tap: tap.clone(),
             ending: false,
+            hands_free: hands_free.clone(),
         });
         drop(guard);
         let shared = self.shared(completion);
@@ -249,6 +253,7 @@ impl Session {
             cancel,
             released,
             tap,
+            hands_free,
             pressed: pressed_at,
             release_waiting: self.release_waiting.clone(),
             route,

@@ -232,6 +232,7 @@ pub fn policy(dir: &std::path::Path, keep: bool) -> Policy {
             &dettivo_core::config::polish_schema::Polish::default(),
         ),
         llm: dettivo_core::config::polish_schema::Llm::default(),
+        stop_phrase: String::new(),
     }
 }
 

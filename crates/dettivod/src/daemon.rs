@@ -160,15 +160,18 @@ impl Daemon {
         ));
         let self_target = Arc::new(SelfTargetAllowance::default());
         let joins = Arc::new(Continuation::new(Arc::new(IdleMonitor::start())));
+        let submits = Arc::new(crate::submit::Submits::default());
         let inserter = Arc::new(ChainInserter::new(
             insert.clone(),
             config.clone(),
             self_target.clone(),
             joins.clone(),
+            submits.clone(),
         ));
         let mut dictation =
             Dictation::new(&paths, bus.clone(), inserter, history.clone(), feedback);
         dictation.set_continuation(joins);
+        dictation.set_submits(submits);
         dictation.set_local_llm(engines.local_llm());
         let transfers = Transfers::new(&paths.cache_dir, crate::platform::transfer_caps());
         transfers.set_max_upload(

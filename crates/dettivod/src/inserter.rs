@@ -4,7 +4,9 @@
 //! mismatch at insertion time is reported as a failed insertion with a
 //! `CONFLICT` reason; the transcript is kept either way. A take that
 //! continues the previous one in the same window is joined to it first
-//! (ADR 0091).
+//! (ADR 0091). The clipboard phrase takes the clipboard's text before
+//! anything is typed, and a take typed into one of `[insert] submit_apps`
+//! schedules its Return (ADR 0107).
 
 use std::borrow::Cow;
 use std::sync::{Arc, RwLock};
@@ -18,6 +20,7 @@ use dettivo_proto::runtime::{InsertionMethod, InsertionOutcome, InsertionResult,
 use dettivo_session::{Inserter, SessionTarget, no_context_pack};
 
 use crate::self_target::{APP_IDS, SelfTargetAllowance};
+use crate::submit::{Submits, Window, with_clipboard};
 
 /// The bridge.
 pub struct ChainInserter {
@@ -25,22 +28,25 @@ pub struct ChainInserter {
     config: Arc<RwLock<Loaded>>,
     self_target: Arc<SelfTargetAllowance>,
     joins: Arc<Continuation>,
+    submits: Arc<Submits>,
 }
 
 impl ChainInserter {
     /// Over the daemon's service, configuration, self-target allowance
-    /// and the last delivery a continuation joins.
+    /// the last delivery a continuation joins and the Returns a cancel drops.
     pub fn new(
         service: Arc<Service>,
         config: Arc<RwLock<Loaded>>,
         self_target: Arc<SelfTargetAllowance>,
         joins: Arc<Continuation>,
+        submits: Arc<Submits>,
     ) -> Self {
         Self {
             service,
             config,
             self_target,
             joins,
+            submits,
         }
     }
 }
@@ -85,6 +91,18 @@ fn place_of(target: Option<&SessionTarget>) -> Option<Place> {
         app_id: t.app_id.clone()?,
         pid: t.pid,
         window: t.window.clone()?,
+    })
+}
+
+/// The window a take's Return goes to: the verified window it was typed
+/// into, when its app is one of `submit_apps`.
+fn submit_window(target: Option<&SessionTarget>, submit_apps: &[String]) -> Option<Window> {
+    let t = target.filter(|t| !t.unverified)?;
+    let app_id = t.app_id.clone()?;
+    dettivo_insert::service::submit::matches(submit_apps, &app_id).then(|| Window {
+        app_id,
+        pid: t.pid.map(|p| p.to_string()),
+        window: t.window.clone(),
     })
 }
 
@@ -133,15 +151,22 @@ pub fn annotate(mut result: InsertionResult, target: Option<&SessionTarget>) -> 
 
 impl Inserter for ChainInserter {
     fn insert(&self, text: &str, target: Option<&SessionTarget>) -> InsertionResult {
-        let (settings, join) = {
+        let (settings, join, phrase, submit) = {
             let loaded = self.config.read().unwrap_or_else(|p| p.into_inner());
+            let c = &loaded.config;
             (
                 insert_settings(&loaded),
-                loaded.config.dictation.join_continuations,
+                c.dictation.join_continuations,
+                c.dictation.clipboard_phrase.clone(),
+                (c.insert.submit_apps.clone(), c.insert.submit_delay_ms),
             )
         };
         let place = place_of(target);
-        let dictated = text;
+        // Read before a paste puts the text on the clipboard.
+        let spoken = with_clipboard(text, &phrase, || {
+            dettivo_insert::clip::text(&self.service.session())
+        });
+        let dictated = spoken.as_ref();
         let text = if join {
             self.joins.text_for(place.as_ref(), dictated)
         } else {
@@ -176,6 +201,11 @@ impl Inserter for ChainInserter {
         let typed = result.outcome == InsertionOutcome::Inserted;
         self.joins
             .delivered(place.filter(|_| typed), &text, landed(&result, &settings));
+        if let Some(window) = submit_window(target, &submit.0).filter(|_| typed) {
+            let delay = std::time::Duration::from_millis(submit.1);
+            self.submits
+                .schedule(self.service.clone(), settings, window, delay);
+        }
         result
     }
 }
@@ -268,6 +298,7 @@ mod tests {
                 Arc::new(RwLock::new(loaded)),
                 Arc::new(SelfTargetAllowance::default()),
                 joins.clone(),
+                Arc::default(),
             );
             let target = SessionTarget {
                 app_id: Some(dettivo_insert::probe::MOCK_APP_ID.into()),
@@ -318,6 +349,7 @@ mod tests {
             config.clone(),
             Arc::new(SelfTargetAllowance::default()),
             joins.clone(),
+            Arc::default(),
         );
         let target = SessionTarget {
             app_id: Some(dettivo_insert::probe::MOCK_APP_ID.into()),
