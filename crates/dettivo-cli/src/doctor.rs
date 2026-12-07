@@ -180,7 +180,7 @@ pub fn run(cli: &Cli, client: &Client) -> Result<(), Failure> {
     };
     report.insert("llm".into(), llm);
     let diarization = match probe("speech.models.status") {
-        Ok(v) => crate::doctor_diarization::facts(&v, &report["engines"], client),
+        Ok(_) => crate::doctor_diarization::facts(&report["engines"], client),
         Err(_) => Value::Null,
     };
     report.insert("diarization".into(), diarization);

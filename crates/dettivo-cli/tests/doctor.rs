@@ -99,6 +99,8 @@ fn the_json_matches_the_golden_by_shape_and_the_human_report_groups_the_rows() {
     );
     assert_eq!(report["models"]["providers"][0]["provider"], "parakeet");
     assert_eq!(report["llm"]["provider_order"][0]["id"], "local");
+    assert_eq!(report["diarization"]["model"], "diarize/diarization-en");
+    assert_eq!(report["diarization"]["model_readiness"], "missing");
     assert_eq!(report["portals"]["available"], false);
     assert_eq!(report["mcp"]["server"]["name"], "dettivo-mcp");
 
@@ -120,7 +122,7 @@ fn the_json_matches_the_golden_by_shape_and_the_human_report_groups_the_rows() {
         "models    ",
         "llm       provider ",
         "cleanup   cleanup/dettivo-cleanup-v1 missing: Polish runs its rules until it is fetched; run `dettivo speech download --provider cleanup --model dettivo-cleanup-v1`",
-        "diarize   model diarize/diarization",
+        "diarize   model diarize/diarization-en missing;",
         "mcp       dettivo-mcp",
         "rest      ",
         "app       not running",

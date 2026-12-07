@@ -71,7 +71,7 @@
       "warm": false
     },
     "model": "diarize/diarization-en",
-    "model_readiness": null
+    "model_readiness": "missing"
   },
   "engines": [
     {
