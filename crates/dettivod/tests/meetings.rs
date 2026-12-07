@@ -161,7 +161,10 @@ fn a_meeting_writes_both_tracks_streams_segments_and_finalises_and_the_fixtures_
     let mut got = status.clone();
     let capture = got.as_object_mut().unwrap().remove("capture").unwrap();
     got.as_object_mut().unwrap().remove("recoverable");
+    let auto_detect = got.as_object_mut().unwrap().remove("auto_detect").unwrap();
     assert_eq!(got, want, "{status}");
+    assert_eq!(auto_detect["mode"], "offer");
+    assert_eq!(auto_detect["disclosure_acknowledged"], true);
     assert_eq!(capture["system_audio"], true);
     assert_eq!(capture["microphone_takes"], 1);
     assert!(capture["duration_ms"].as_u64().unwrap() >= 1000);

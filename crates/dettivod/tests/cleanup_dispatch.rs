@@ -28,7 +28,7 @@ fn dispatch_keeps_contract_field_diagnostics() {
 fn daemon_aggregates_required_diagnostic_probes() {
     let daemon = Daemon::spawn(Tree::new(), &[]);
     let result = daemon.result("system.diagnostics", json!({}));
-    assert_eq!(result["probes"].as_object().unwrap().len(), 13);
+    assert_eq!(result["probes"].as_object().unwrap().len(), 14);
     for method in [
         "system.health",
         "config.validate",
@@ -45,6 +45,11 @@ fn daemon_aggregates_required_diagnostic_probes() {
         );
         assert!(result["probes"][method]["error"].is_null());
     }
+    let auto_probe = &result["probes"]["meetings.auto.status"];
+    assert_eq!(auto_probe["state"], "success", "{result}");
+    assert!(auto_probe["error"].is_null());
+    assert_eq!(auto_probe["result"]["mode"], "offer");
+    assert!(auto_probe["result"].get("active_offer").is_none());
     daemon.stop();
 }
 
