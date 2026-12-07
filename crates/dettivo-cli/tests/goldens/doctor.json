@@ -28,6 +28,11 @@
     "end_grace_seconds": 30,
     "mode": "offer"
   },
+  "cleanup": {
+    "action": "dettivo speech download --provider cleanup --model dettivo-cleanup-v1",
+    "model": "cleanup/dettivo-cleanup-v1",
+    "readiness": "missing"
+  },
   "compositor": {
     "name": "Hyprland",
     "source": "daemon"
@@ -130,6 +135,19 @@
       "memory_bytes": null,
       "model": null,
       "path": "/usr/lib/dettivo/engines/dettivo-engine-nemotron",
+      "reason": null,
+      "running": false,
+      "warm": false
+    },
+    {
+      "backend": null,
+      "binary": "dettivo-engine-cleanup",
+      "crashes": 0,
+      "degraded": false,
+      "directory": null,
+      "memory_bytes": null,
+      "model": null,
+      "path": null,
       "reason": null,
       "running": false,
       "warm": false

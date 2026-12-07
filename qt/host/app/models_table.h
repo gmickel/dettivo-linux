@@ -9,6 +9,7 @@
 // offer come from here.
 #pragma once
 
+#include "cleanup_model.h"
 #include "daemon_link.h"
 
 #include <QAbstractListModel>
@@ -27,6 +28,8 @@ class ModelsTable : public QAbstractListModel {
     Q_PROPERTY(QVariantList speechChoices READ speechChoices NOTIFY countChanged)
     Q_PROPERTY(QVariantList llmChoices READ llmChoices NOTIFY countChanged)
     Q_PROPERTY(QString lastRefusal READ lastRefusal NOTIFY refused)
+    // The Polish route's cleanup model row, over the same link.
+    Q_PROPERTY(QObject *cleanup READ cleanup CONSTANT)
 
 public:
     enum Role {
@@ -83,6 +86,7 @@ public:
     /// The daemon's last refusal of an action, kept until the next
     /// attempt or a success; a refresh never clears it.
     QString lastRefusal() const { return m_lastRefusal; }
+    QObject *cleanup() const { return m_cleanup; }
 
     /// Applies the daemon's answers (tests, the sample).
     void applySpeech(const QJsonObject &result);
@@ -117,6 +121,7 @@ private:
     quint64 m_catalogueGeneration = 0;
     bool m_active = false;
     DaemonLink *m_link;
+    CleanupModel *m_cleanup;
     QList<Row> m_rows;
     QString m_modelsDir;
     QString m_gpu;

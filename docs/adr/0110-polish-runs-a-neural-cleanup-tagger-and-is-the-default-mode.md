@@ -1,6 +1,6 @@
 # 0110. Polish runs a neural cleanup tagger and is the default mode
 
-Status: Accepted 2026-12-07, amends 0003 and 0023
+Status: Accepted 2026-12-07, amends 0003 and 0023; amended by 0111
 
 ## What this gives you
 
@@ -48,5 +48,5 @@ The ONNX Runtime 1.27.1 library is already installed beside the engines for `det
   - a word with a leading minus is never read as a number, so `-5` stays `-5`;
   - the number grammar reads words by position and never adds up a sequence or a range, so "one two three", "five-six" and "eins zwei drei" stay as dictated while "two thousand and twenty-four" and "zwei hundert dreißig" become `2024` and `230`.
 - **Cost.** With a warm engine, one take costs one `tag` per 200 atoms. The reference measured 16 ms at 32 tokens, 28 ms at 64, 53 ms at 128 and 97 ms at 256 for the forward pass on four threads (p50). The first take after the engine was reaped also pays the load, unless the dictation's start already warmed it.
-- **Download required.** A machine without the model polishes with the rules, as before. Nothing downloads the model on its own.
+- **Download required.** A machine without the model polishes with the rules, as before. Nothing downloads the model on its own (amended by ADR 0111: a speech model's download now brings it, and Settings / Polish shows and fetches it).
 - **One more engine binary.** The package installs it next to `dettivo-engine-diarize`, whose ONNX Runtime it shares. ADR 0003's list of engine processes gains `dettivo-engine-cleanup`.

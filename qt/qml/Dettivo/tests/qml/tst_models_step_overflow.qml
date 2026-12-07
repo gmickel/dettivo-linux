@@ -62,6 +62,46 @@ TestCase {
         verify(footer.mapToItem(page.contentItem, 0, footer.height).y <= page.contentHeight);
     }
 
+    // Before a download, the caption under the progress line says the
+    // speech model brings its companions, with no extra step or row.
+    function test_the_idle_caption_names_the_companion_models() {
+        const page = englishRoute();
+        const caption = findByName(page, "Pick a model to start its download. The voice gate and Polish's cleanup model come with it.");
+        verify(caption, "the idle caption is missing");
+        verify(caption.mapToItem(page.contentItem, caption.width, 0).x <= page.width, "the caption runs past the window");
+    }
+
+    // An empty `[polish] cleanup_model` brings no cleanup model, and the
+    // caption does not promise one.
+    function test_an_empty_cleanup_key_drops_the_promise() {
+        const step = createTemporaryObject(stepC, root, {
+            "config": createTemporaryObject(configC, root),
+            "width": 1280
+        });
+        verify(!step.bringsCleanup);
+        verify(findByName(step, "Pick a model to start its download. The voice gate's model comes with it."), "the caption still names the cleanup model");
+    }
+
+    Component {
+        id: stepC
+
+        ModelsStep {}
+    }
+
+    Component {
+        id: configC
+
+        QtObject {
+            property int revision: 1
+            function source(key) {
+                return "file";
+            }
+            function text(key) {
+                return "";
+            }
+        }
+    }
+
     // Tab to Back scrolls the whole footer into view, its two-line note
     // included, not just the button.
     function test_focusing_a_footer_button_reveals_the_whole_footer() {

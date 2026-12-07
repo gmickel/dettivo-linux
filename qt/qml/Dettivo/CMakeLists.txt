@@ -137,6 +137,7 @@ set(dettivo_settings_files
     app/settings/AgentHostRow.qml
     app/settings/AgentsKeys.qml
     app/settings/AgentsSection.qml
+    app/settings/CleanupModelRow.qml
     app/settings/DiagnosticsSection.qml
     app/settings/FactPanel.qml
     app/settings/GeneralSection.qml

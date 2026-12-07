@@ -90,7 +90,7 @@ fn the_json_matches_the_golden_by_shape_and_the_human_report_groups_the_rows() {
     assert!(report["tier"]["reason"].is_string());
     assert_eq!(report["tier"]["tier"], report["platform"]["tier"]);
     let engines = report["engines"].as_array().unwrap();
-    assert_eq!(engines.len(), 5);
+    assert_eq!(engines.len(), 6);
     assert!(
         engines
             .iter()
@@ -119,6 +119,7 @@ fn the_json_matches_the_golden_by_shape_and_the_human_report_groups_the_rows() {
         "engine    dettivo-engine-whisper",
         "models    ",
         "llm       provider ",
+        "cleanup   cleanup/dettivo-cleanup-v1 missing: Polish runs its rules until it is fetched; run `dettivo speech download --provider cleanup --model dettivo-cleanup-v1`",
         "diarize   model diarize/diarization",
         "mcp       dettivo-mcp",
         "rest      ",

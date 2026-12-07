@@ -415,23 +415,35 @@ fn one(daemon: &Daemon, provider: &str, model: &str) -> Result<ModelStatus, Json
 }
 
 /// `speech.models.download`: starts or joins the download and answers the
-/// model's status. A speech model brings the voice activity model of the
-/// dictation gate with it when that is not on disk yet.
+/// model's status. A speech model brings two companions when they are not
+/// on disk yet, queued behind it: the dictation gate's voice activity
+/// model and the cleanup model `[polish] cleanup_model` names (ADR 0111).
 pub fn models_download(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcError> {
     let p: ModelParams = params(params_value)?;
     let entry = speech_entry(daemon, &p.provider, &p.model)?;
     daemon.models().download(&entry).map_err(model_error)?;
     if entry.kind == dettivo_speech::catalogue::ModelKind::Stt {
         let (provider, id) = dettivo_speech::gate::VAD_MODEL;
-        if let Err(e) = daemon
-            .models()
-            .entry(provider, id)
-            .and_then(|vad| daemon.models().download(&vad))
-        {
-            tracing::warn!(error = %e, "voice activity model not queued with the speech model");
+        queue_companion(daemon, provider, id, "voice activity model");
+        let cleanup = daemon.config().config.polish.cleanup_model;
+        if !cleanup.trim().is_empty() {
+            queue_companion(daemon, "cleanup", cleanup.trim(), "cleanup model");
         }
     }
     json(one(daemon, &p.provider, &p.model)?)
+}
+
+/// Queues a model that comes with a speech model; a refusal is logged and
+/// never fails the speech model's download. A model already on disk or
+/// under way is left as it is.
+fn queue_companion(daemon: &Daemon, provider: &str, id: &str, what: &str) {
+    if let Err(e) = daemon
+        .models()
+        .entry(provider, id)
+        .and_then(|m| daemon.models().download(&m))
+    {
+        tracing::warn!(error = %e, model = %format!("{provider}/{id}"), "{what} not queued with the speech model");
+    }
 }
 
 /// `speech.models.cancel`.

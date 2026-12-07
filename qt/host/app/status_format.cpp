@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QLocale>
+#include <QObject>
 #include <QRegularExpression>
 #include <QStringList>
 
@@ -153,6 +154,13 @@ QString dayLabel(const QString &iso, const QDate &today)
         .arg(locale.toString(day, QStringLiteral("ddd")))
         .arg(day.day())
         .arg(locale.toString(day, QStringLiteral("MMM")));
+}
+
+QString modelSize(quint64 bytes)
+{
+    if (bytes >= 1'000'000'000)
+        return QObject::tr("%1 GB").arg(QString::number(double(bytes) / 1e9, 'f', 1));
+    return QObject::tr("%1 MB").arg(qRound(double(bytes) / 1e6));
 }
 
 }  // namespace dettivo::format

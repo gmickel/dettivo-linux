@@ -281,6 +281,7 @@ Window {
     Component {
         id: onboardingPage
         OnboardingRoute {
+            config: root.config
             firstRun: root.firstRun
             router: root.router
             status: root.status
