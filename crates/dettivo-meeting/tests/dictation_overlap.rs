@@ -65,6 +65,7 @@ fn exclude_silences_the_span_on_the_microphone_alone_and_records_it() {
     assert!(link.began(origin + ms(100)));
     link.discarded();
     assert!(link.began(origin + ms(500)));
+    link.committed(origin + ms(500));
     link.ended(origin + ms(1000));
     feed(&feeds, origin);
     session.stop().unwrap();

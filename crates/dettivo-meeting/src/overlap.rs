@@ -50,7 +50,8 @@ struct Span {
 
 impl Span {
     fn committed(&self, now: Instant) -> bool {
-        self.end.is_some() || self.commit_after.is_some_and(|at| now >= at)
+        self.commit_after
+            .is_some_and(|at| now >= at || self.end.is_some())
     }
 }
 
@@ -78,7 +79,7 @@ impl Spans {
 
     fn commit(&self, at: Instant) {
         self.with(|spans| {
-            if let Some(s) = spans.iter_mut().find(|s| s.end.is_none()) {
+            if let Some(s) = spans.last_mut().filter(|s| s.commit_after.is_none()) {
                 s.commit_after = Some(at);
             }
         });
@@ -144,7 +145,10 @@ impl Spans {
         self.with(|spans| {
             let mut out = Vec::new();
             for s in spans.iter_mut() {
-                if close && s.end.is_none() && s.committed(now) {
+                if !s.committed(now) {
+                    continue;
+                }
+                if close && s.end.is_none() {
                     s.end = Some(horizon.max(s.start));
                 }
                 if let Some(end) = s.end.filter(|e| !s.journaled && (close || *e <= horizon)) {
@@ -339,6 +343,7 @@ mod tests {
         // t0 + 100 ms, so sample i was captured at t0 + (i + 1) / 16 ms.
         let at = t0 + ms(100);
         spans.begin(t0 + ms(25));
+        spans.commit(t0 + ms(25));
         spans.end(t0 + ms(50));
         let mut pcm = vec![7i16; 1600];
         spans.silence(&mut pcm, at, at);
@@ -377,10 +382,23 @@ mod tests {
         spans.silence(&mut pcm, t0 + ms(100), t0 + ms(200));
         assert!(pcm.iter().all(|&s| s == 7));
         assert!(spans.settled(t0 + ms(1000), true, t0 + ms(1000)).is_empty());
-        // A start whose capture failed: ended by `failed`, then discarded.
+        // A start whose capture failed: `failed` calls `end` before `discard`
+        // runs, while `commit` was never called. Neither silence nor settle may
+        // act on it, so meeting speech stays intact and `discard` drops it.
         spans.begin(t0 + ms(90));
         spans.end(t0 + ms(95));
+        assert_eq!(spans.pending_start(t0 + ms(100)), Some(t0 + ms(90)));
+        let mut pcm = vec![7i16; 1600];
+        spans.silence(&mut pcm, t0 + ms(100), t0 + ms(100));
+        assert!(pcm.iter().all(|&s| s == 7), "failed start never zeroes");
+        assert!(
+            spans
+                .settled(t0 + ms(1000), false, t0 + ms(1000))
+                .is_empty()
+        );
+        assert!(spans.settled(t0 + ms(1000), true, t0 + ms(1000)).is_empty());
         spans.discard();
+        assert_eq!(spans.pending_start(t0 + ms(100)), None);
         assert!(spans.settled(t0 + ms(1000), true, t0 + ms(1000)).is_empty());
     }
 
