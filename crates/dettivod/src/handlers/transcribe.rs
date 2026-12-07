@@ -232,7 +232,6 @@ pub(crate) fn run_with_engine(
         local: Some(&local),
     };
     let mode = pipeline_mode(p.mode);
-    let outcome = pipeline::run(mode, &transcript.text, None, &lang_settings);
     let mut segments = transcript.contract_segments();
     if start_offset_ms > 0 {
         for seg in &mut segments {
@@ -244,38 +243,12 @@ pub(crate) fn run_with_engine(
             }
         }
     }
-    match mode {
-        Mode::Raw => {
-            for seg in &mut segments {
-                let applied = dettivo_language::raw::apply(
-                    &seg.text,
-                    &replacements,
-                    d.spoken_punctuation,
-                    d.protect_tokens,
-                );
-                if applied != seg.text {
-                    seg.polished_text = Some(applied);
-                }
-            }
-        }
-        Mode::DeterministicPolish => {
-            for seg in &mut segments {
-                let seg_out =
-                    pipeline::run(Mode::DeterministicPolish, &seg.text, None, &lang_settings);
-                seg.polished_text = Some(seg_out.text);
-            }
-        }
-        Mode::Enhanced => {
-            if segments.len() == 1 {
-                segments[0].polished_text = Some(outcome.text.clone());
-            } else {
-                for seg in &mut segments {
-                    let seg_out = pipeline::run(Mode::Enhanced, &seg.text, None, &lang_settings);
-                    seg.polished_text = Some(seg_out.text);
-                }
-            }
-        }
-    }
+    let (final_text, effective_mode, polish_notice, policy_hash) =
+        apply_mode(mode, &transcript.text, &mut segments, &lang_settings);
+    let combined_notice = polish_notice
+        .as_ref()
+        .map(|n| format!("{}: {}", n.kind.as_str(), n.reason))
+        .or_else(|| transcript.notice.clone());
 
     let final_language = if !transcript.language.is_empty() {
         transcript.language.clone()
@@ -297,16 +270,19 @@ pub(crate) fn run_with_engine(
             .rsplit_once('.')
             .map(|(stem, _)| stem.to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| dettivo_storage::item::title_for(&outcome.text));
-        item.mode = p.mode.as_str().to_string();
+            .unwrap_or_else(|| dettivo_storage::item::title_for(&final_text));
+        item.mode = effective_mode.to_string();
         item.stt_provider = provider.clone();
         item.stt_model = model.clone();
         item.language = final_language.clone();
         item.duration_ms = duration_ms;
         item.raw_text = transcript.text.clone();
-        item.final_text = outcome.text.clone();
+        item.final_text = final_text.clone();
         item.segments = segments.clone();
-        item.notice = transcript.notice.clone().map(Value::String);
+        item.policy_hash = policy_hash;
+        item.notice = polish_notice
+            .and_then(|n| serde_json::to_value(n).ok())
+            .or_else(|| transcript.notice.clone().map(Value::String));
         let retention = history.retention();
         let keep_audio = retention.keep_audio && retention.artifacts != ArtifactPolicy::None;
         let mut retained_dest: Option<PathBuf> = None;
@@ -343,15 +319,15 @@ pub(crate) fn run_with_engine(
         let text = dettivo_transcribe::render::render(
             format,
             &RenderInput {
-                text: &outcome.text,
+                text: &final_text,
                 raw_text: &transcript.text,
                 language: &final_language,
-                mode: p.mode.as_str(),
+                mode: effective_mode,
                 provider: &provider,
                 model: &model,
                 duration_ms,
                 segments: &segments,
-                notice: transcript.notice.as_deref(),
+                notice: combined_notice.as_deref(),
                 reference: reference.as_ref(),
             },
         );
@@ -359,18 +335,74 @@ pub(crate) fn run_with_engine(
     };
 
     json(TranscribeResult {
-        text: outcome.text,
+        text: final_text,
         raw_text: transcript.text,
         rendered,
         format: format.as_str().to_string(),
         language: final_language,
-        mode: p.mode.as_str().to_string(),
+        mode: effective_mode.to_string(),
         provider,
         model,
         duration_ms,
         segments: wire_segments,
-        notice: transcript.notice,
+        notice: combined_notice,
         reference,
         job_id,
     })
+}
+
+fn apply_mode(
+    mode: Mode,
+    raw_text: &str,
+    segments: &mut [dettivo_proto::methods::meetings::Segment],
+    settings: &Settings<'_>,
+) -> (
+    String,
+    &'static str,
+    Option<dettivo_language::enhanced::Notice>,
+    Option<String>,
+) {
+    if segments.len() <= 1 {
+        let out = pipeline::run(mode, raw_text, None, settings);
+        if let Some(seg) = segments.first_mut() {
+            if mode != Mode::Raw || out.text != seg.text {
+                seg.polished_text = Some(out.text.clone());
+            }
+        }
+        let eff = if mode == Mode::Enhanced && out.enhanced.is_none() && out.notice.is_some() {
+            "deterministic_polish"
+        } else {
+            mode.as_str()
+        };
+        return (out.text, eff, out.notice, Some(out.policy_hash));
+    }
+    let mut joined = Vec::with_capacity(segments.len());
+    let mut first_notice = None;
+    let mut policy_hash = None;
+    let mut any_enhanced = false;
+    for seg in segments.iter_mut() {
+        let out = pipeline::run(mode, &seg.text, None, settings);
+        if policy_hash.is_none() {
+            policy_hash = Some(out.policy_hash);
+        }
+        if first_notice.is_none() {
+            first_notice = out.notice;
+        }
+        if out.enhanced.is_some() {
+            any_enhanced = true;
+        }
+        if mode != Mode::Raw || out.text != seg.text {
+            seg.polished_text = Some(out.text.clone());
+        }
+        let trimmed = out.text.trim();
+        if !trimmed.is_empty() {
+            joined.push(trimmed.to_string());
+        }
+    }
+    let eff = if mode == Mode::Enhanced && !any_enhanced && first_notice.is_some() {
+        "deterministic_polish"
+    } else {
+        mode.as_str()
+    };
+    (joined.join(" "), eff, first_notice, policy_hash)
 }

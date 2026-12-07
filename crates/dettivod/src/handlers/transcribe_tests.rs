@@ -309,3 +309,64 @@ fn transcribe_decodes_opus_and_video_without_mutating_history() {
         .unwrap();
     assert!(items.is_empty());
 }
+
+#[test]
+fn apply_mode_keeps_multi_segment_text_consistent_and_reports_enhanced_fallback() {
+    let (_tmp, _daemon, loaded) = daemon_in_tmp();
+    let rules = RulesConfig::from_config(&loaded.config.polish);
+    let llm = dettivo_core::config::polish_schema::Llm {
+        provider: dettivo_core::config::llm_schema::LlmProviderChoice::OpenaiCompatible,
+        endpoint_url: String::new(),
+        ..dettivo_core::config::polish_schema::Llm::default()
+    };
+    let settings = Settings {
+        replacements: &[],
+        spoken_punctuation: true,
+        protect_tokens: true,
+        vocabulary: &[],
+        rules: &rules,
+        llm: &llm,
+        local: None,
+    };
+    let mut segs = vec![
+        dettivo_proto::methods::meetings::Segment {
+            index: 0,
+            start_ms: 0,
+            end_ms: 1000,
+            text: "um first cue".into(),
+            polished_text: None,
+            speaker: None,
+            speaker_id: None,
+            speaker_confidence: None,
+            source_type: dettivo_proto::methods::meetings::SegmentSource::Microphone,
+            gap_before_ms: None,
+            words: Vec::new(),
+        },
+        dettivo_proto::methods::meetings::Segment {
+            index: 1,
+            start_ms: 1000,
+            end_ms: 2000,
+            text: "uh second cue".into(),
+            polished_text: None,
+            speaker: None,
+            speaker_id: None,
+            speaker_confidence: None,
+            source_type: dettivo_proto::methods::meetings::SegmentSource::Microphone,
+            gap_before_ms: None,
+            words: Vec::new(),
+        },
+    ];
+    let (final_text, effective_mode, notice, _hash) = apply_mode(
+        Mode::Enhanced,
+        "um first cue uh second cue",
+        &mut segs,
+        &settings,
+    );
+    assert_eq!(effective_mode, "deterministic_polish");
+    assert!(notice.is_some(), "provider fallback must surface a notice");
+    let joined: Vec<&str> = segs
+        .iter()
+        .map(|s| s.polished_text.as_deref().unwrap())
+        .collect();
+    assert_eq!(final_text, joined.join(" "));
+}

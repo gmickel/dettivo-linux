@@ -52,8 +52,15 @@ pub(crate) fn probe(
         .output();
 
     let Ok(out) = output else {
-        // `ffmpeg` is available even if `ffprobe` is missing; proceed with
-        // conservative defaults and let `ffmpeg` validate the stream on decode.
+        // `ffprobe` is missing while `ffmpeg` is available: still verify the
+        // container signature against `expected_containers` so a mismatched
+        // upload is rejected before decode.
+        if !container_magic_matches(path, expected_containers)? {
+            return Err(DecodeError::Mismatch {
+                declared: content_type.to_string(),
+                detected: "unknown".into(),
+            });
+        }
         return Ok(Info {
             content_type: content_type.to_string(),
             container: expected_containers
@@ -157,7 +164,11 @@ pub(crate) fn decode_to_wav(
         )));
     }
     let mut cmd = Command::new("ffmpeg");
-    cmd.args(["-v", "error", "-nostdin", "-i"]).arg(path).args([
+    cmd.args(["-v", "error", "-nostdin"]);
+    if let Some(demuxer) = ffmpeg_demuxer(&info.container) {
+        cmd.args(["-f", demuxer]);
+    }
+    cmd.arg("-i").arg(path).args([
         "-map",
         "0:a:0",
         "-vn",
@@ -212,4 +223,39 @@ fn format_matches(ffprobe_names: &str, expected: &[&str]) -> bool {
         "wave" => tokens.contains(&"wav"),
         other => tokens.contains(&other),
     })
+}
+
+fn ffmpeg_demuxer(container: &str) -> Option<&'static str> {
+    match container {
+        "ogg" => Some("ogg"),
+        "matroska" | "mkv" | "webm" => Some("matroska"),
+        "isomp4" | "mov" | "mp4" | "m4a" => Some("mov"),
+        "wave" | "wav" => Some("wav"),
+        "flac" => Some("flac"),
+        "caf" => Some("caf"),
+        _ => None,
+    }
+}
+
+fn container_magic_matches(path: &Path, expected: &[&str]) -> Result<bool, DecodeError> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)
+        .map_err(|e| DecodeError::Io(format!("{}: {e}", path.display())))?;
+    let mut buf = [0u8; 16];
+    let n = file
+        .read(&mut buf)
+        .map_err(|e| DecodeError::Io(format!("{}: {e}", path.display())))?;
+    let head = &buf[..n];
+    Ok(expected.iter().any(|want| match *want {
+        "ogg" => head.starts_with(b"OggS"),
+        "matroska" | "mkv" | "webm" => head.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]),
+        "isomp4" => {
+            head.len() >= 8
+                && matches!(&head[4..8], b"ftyp" | b"moov" | b"mdat" | b"wide" | b"free")
+        }
+        "wave" => head.len() >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"WAVE",
+        "flac" => head.starts_with(b"fLaC"),
+        "caf" => head.starts_with(b"caff"),
+        _ => false,
+    }))
 }

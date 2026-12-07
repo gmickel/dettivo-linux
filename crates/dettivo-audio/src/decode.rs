@@ -121,6 +121,8 @@ pub struct Decoder {
     reader: Box<dyn FormatReader>,
     decoder: Box<dyn AudioDecoder>,
     track_id: u32,
+    time_base: Option<symphonia::core::units::TimeBase>,
+    saw_first_packet: bool,
     info: Info,
     resampler: Option<ToSixteenK>,
     scratch: Vec<f32>,
@@ -181,6 +183,12 @@ impl Decoder {
                 let t = tb.calc_duration(track.duration?)?;
                 Some((t.as_secs_f64() * 1000.0) as u64)
             });
+        let time_base = track.time_base;
+        let start_offset_ms = time_base
+            .filter(|_| track.start_ts > symphonia::core::units::Timestamp::ZERO)
+            .and_then(|tb| tb.calc_time(track.start_ts))
+            .map(|t| (t.as_secs_f64() * 1000.0).round() as u64)
+            .unwrap_or(0);
         let info = Info {
             content_type: content_type.to_string(),
             container: detected,
@@ -192,10 +200,12 @@ impl Decoder {
                 .map(|c| c.count() as u16)
                 .unwrap_or(1),
             duration_ms,
-            start_offset_ms: 0,
+            start_offset_ms,
         };
         Ok(Self {
             track_id: track.id,
+            time_base,
+            saw_first_packet: false,
             reader,
             decoder,
             info,
@@ -233,6 +243,18 @@ impl Decoder {
             };
             if packet.track_id != self.track_id {
                 continue;
+            }
+            if !self.saw_first_packet {
+                self.saw_first_packet = true;
+                if self.info.start_offset_ms == 0
+                    && packet.pts > symphonia::core::units::Timestamp::ZERO
+                {
+                    if let Some(tb) = self.time_base {
+                        if let Some(t) = tb.calc_time(packet.pts) {
+                            self.info.start_offset_ms = (t.as_secs_f64() * 1000.0).round() as u64;
+                        }
+                    }
+                }
             }
             let (rate, channels) = match self.decoder.decode(&packet) {
                 Ok(buffer) => {
