@@ -139,7 +139,12 @@ pub fn discover(
 /// keeps it only when it matches; `None` when it does not.
 fn place(store: &ModelStore, entry: &ModelEntry, source: &Path) -> std::io::Result<Option<Placed>> {
     std::fs::create_dir_all(store.dir(entry))?;
-    let part = store.part_path(entry);
+    // Never the downloader's `.part`: a download that starts meanwhile
+    // truncates that path, and through a hard link it would truncate the
+    // cache's own file.
+    let part = store
+        .dir(entry)
+        .join(format!(".{}.discover", entry.file_name));
     let _ = std::fs::remove_file(&part);
     let linked = link_or_copy(source, &part)?;
     if sha256_of(&part)? != entry.sha256 {
@@ -264,6 +269,31 @@ default = true
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    /// A download that started after the readiness check owns `.part`:
+    /// placing a cache file neither removes it nor shares an inode with
+    /// it, so the downloader's truncation never reaches the cache.
+    #[test]
+    fn placing_leaves_a_download_part_alone_and_the_cache_file_intact() {
+        let weights = b"lmgg weights of the tiny model".to_vec();
+        let models = tempfile::tempdir().unwrap();
+        let hub = tempfile::tempdir().unwrap();
+        let store = ModelStore::new(models.path(), catalogue(&weights));
+        let entry = store.catalogue().models[0].clone();
+        let blob = hub.path().join("blob");
+        std::fs::write(&blob, &weights).unwrap();
+        std::fs::create_dir_all(store.dir(&entry)).unwrap();
+        std::fs::write(store.part_path(&entry), b"downloaded so far").unwrap();
+        assert_eq!(place(&store, &entry, &blob).unwrap(), Some(Placed::Linked));
+        assert_eq!(
+            std::fs::read(store.part_path(&entry)).unwrap(),
+            b"downloaded so far"
+        );
+        // What a download (re)starting does to its part file.
+        std::fs::File::create(store.part_path(&entry)).unwrap();
+        assert_eq!(std::fs::read(&blob).unwrap(), weights);
+        assert_eq!(store.readiness(&entry), Readiness::Ready);
     }
 
     #[test]

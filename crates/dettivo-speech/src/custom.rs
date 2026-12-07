@@ -317,7 +317,11 @@ pub fn add(
         source: source.to_string_lossy().into_owned(),
     };
     let dir = store.dir(&record.entry());
-    let result = place(store, &mut record, source, &dir);
+    // A hard link to a symlink would link the symlink itself (dangling
+    // when relative); link or copy the file it names instead.
+    let real = std::fs::canonicalize(source)
+        .map_err(|e| invalid(format!("{} cannot be resolved ({e})", source.display())))?;
+    let result = place(store, &mut record, &real, &dir);
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&dir);
     }

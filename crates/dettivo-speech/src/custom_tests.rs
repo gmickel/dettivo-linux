@@ -189,3 +189,19 @@ fn a_record_the_catalogue_shadows_or_that_is_misplaced_is_skipped() {
         "the misplaced one is not read"
     );
 }
+
+/// A relative symlink to the model is followed: the placed file is the
+/// target's bytes, not a link that dangles once it moves under custom/.
+#[test]
+fn a_symlinked_source_places_the_file_it_names() {
+    let models = tempfile::tempdir().unwrap();
+    let src = tempfile::tempdir_in(models.path()).unwrap();
+    write(src.path(), "real.bin", GGML);
+    let link = src.path().join("link.bin");
+    std::os::unix::fs::symlink("real.bin", &link).unwrap();
+    let added = add(&store(models.path()), "whisper", &link, None, None).unwrap();
+    assert_eq!(added.entry.id, "link", "the id comes from the name given");
+    let placed = store(models.path()).path(&added.entry);
+    assert!(!placed.is_symlink(), "a real link or copy, not a symlink");
+    assert_eq!(std::fs::read(&placed).unwrap(), GGML);
+}
