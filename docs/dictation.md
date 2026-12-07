@@ -92,7 +92,7 @@ With `[dictation] stop_phrase = "stop dictation"`, a hands-free take ends when y
 - **When it is heard.** At each pause after speech, 400 ms quieter than `silence_dbfs` or 25 dB under the loudest moment of the take so far, the daemon transcribes the last 4 s through the take's engine and checks the last words. That costs one short transcription per pause, only during hands-free takes, and the take then ends as if you had pressed the key at that moment.
 - **Finishing with the key.** A hands-free take you finish with the key also drops the phrase when it ends with it.
 
-`stop_phrase = ""`, the default, turns it off ([ADR 0107](adr/0107-spoken-phrases-teach-and-submit-ease-daily-dictation.md)).
+`stop_phrase = ""`, the default, turns it off ([ADR 0108](adr/0108-spoken-phrases-teach-and-submit-ease-daily-dictation.md)).
 
 ## Paste the clipboard by name
 

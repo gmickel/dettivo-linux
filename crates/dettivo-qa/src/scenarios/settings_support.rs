@@ -123,6 +123,7 @@ pub fn typed_value(key: &str, kind: &str, profile_root: &Path, bin_dir: &Path) -
         "llm.ollama_url" => "http://127.0.0.1:11435".into(),
         "llm.ollama_model" => "qwen3:1.7b".into(),
         "llm.endpoint_url" => "http://localhost:8080".into(),
+        "models.mirror_url" => "https://hf-mirror.example".into(),
         "llm.endpoint_model" => "gpt-4o-mini".into(),
         "llm.trusted_endpoints" => "http://localhost:9999".into(),
         "polish.transforms" => "fixGrammar".into(),

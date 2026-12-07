@@ -47,7 +47,7 @@ pub(crate) struct Worker {
     pub(crate) released: Arc<OnceLock<Instant>>,
     /// A cancel ends the take as a tap.
     pub(crate) tap: Arc<AtomicBool>,
-    /// The take listens for its stop phrase (ADR 0107).
+    /// The take listens for its stop phrase (ADR 0108).
     pub(crate) hands_free: Arc<AtomicBool>,
     /// When the press arrived; the take qualifies `min_hold` after it.
     pub(crate) pressed: Instant,
@@ -221,7 +221,7 @@ impl Worker {
             }
         };
         // A hands-free take leaves its stop phrase out, before the text step
-        // can rewrite it (ADR 0107).
+        // can rewrite it (ADR 0108).
         let raw_text = match self.hands_free.load(Ordering::Relaxed) {
             true => dettivo_language::phrase::strip_trailing(&raw_text, &self.policy.stop_phrase)
                 .unwrap_or(raw_text),

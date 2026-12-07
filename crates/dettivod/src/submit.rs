@@ -1,4 +1,4 @@
-//! What a dictation does around its insertion (ADR 0107): the clipboard
+//! What a dictation does around its insertion (ADR 0108): the clipboard
 //! phrase replaced by the clipboard's text before the text is typed, and
 //! the Return `[insert] submit_apps` sends after the text, waiting
 //! `submit_delay_ms` on a thread of its own so the session finishes at
@@ -355,11 +355,18 @@ mod tests {
             Duration::from_millis(10),
         );
         std::thread::sleep(Duration::from_millis(60));
-        assert!(!file.exists(), "cancel during insertion must suppress Return");
+        assert!(
+            !file.exists(),
+            "cancel during insertion must suppress Return"
+        );
 
         // Dropped without scheduling (e.g. insertion refused / clipboard fallback).
         let ticket = submits.arm("job_dict_11");
         drop(ticket);
-        assert_eq!(submits.cancel(None), None, "dropping disarms pending submit");
+        assert_eq!(
+            submits.cancel(None),
+            None,
+            "dropping disarms pending submit"
+        );
     }
 }

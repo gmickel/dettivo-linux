@@ -1,0 +1,26 @@
+{
+  "capabilities": {},
+  "error": {
+    "error": {
+      "code": -32010,
+      "data": {
+        "app_code": "INVALID_PARAMS",
+        "details": {},
+        "retryable": false
+      },
+      "message": "provider qwen3 takes no custom models; use whisper or parakeet"
+    },
+    "id": "1",
+    "jsonrpc": "2.0"
+  },
+  "method": "speech.models.add",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "speech.models.add",
+    "params": {
+      "path": "/home/user/models/qwen3-asr-0.6b-q8_0.gguf",
+      "provider": "qwen3"
+    }
+  }
+}

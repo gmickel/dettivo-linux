@@ -307,7 +307,7 @@ void AppHistoryTest::actionsRerunDeleteAndExportThroughTheLink()
     QVERIFY(!actions.busy());
 }
 
-// Correct & teach (ADR 0107): one `config.vocabulary.add` with `extend`
+// Correct & teach (ADR 0108): one `config.vocabulary.add` with `extend`
 // carrying the term and the heard words; the answer says what changed, a
 // limit the daemon names is the refusal, and an empty field or the term
 // itself never reaches the daemon.

@@ -1,4 +1,4 @@
-//! The stop phrase (ADR 0107): a hands-free take whose last words are
+//! The stop phrase (ADR 0108): a hands-free take whose last words are
 //! `[dictation] stop_phrase` ends at the pause after them and inserts its
 //! text without the phrase; a hold-to-talk take never listens for it, and
 //! an empty phrase is off.

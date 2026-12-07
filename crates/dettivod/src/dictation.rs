@@ -166,7 +166,7 @@ pub struct Dictation {
     /// Told when a take starts, so a join knows whether the user typed
     /// since the last delivery (ADR 0091).
     joins: Option<Arc<Continuation>>,
-    /// The Return a dictation still waits to send (ADR 0107).
+    /// The Return a dictation still waits to send (ADR 0108).
     submits: Arc<Submits>,
 }
 

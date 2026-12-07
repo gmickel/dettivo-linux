@@ -1,4 +1,4 @@
-//! `[insert] submit_apps` against the live daemon (ADR 0107): a take typed
+//! `[insert] submit_apps` against the live daemon (ADR 0108): a take typed
 //! into a listed app is followed by a Return once `submit_delay_ms` passed,
 //! and `dictation.cancel` meanwhile keeps the text, drops the Return and
 //! answers with the take's job. With nothing waiting, a cancel is

@@ -79,7 +79,7 @@ impl Takes for Daemon {
         self.dictation().release_settled(at);
     }
     fn lock(&self, job: &str) -> bool {
-        // A locked take is hands-free: its stop phrase ends it (ADR 0107).
+        // A locked take is hands-free: its stop phrase ends it (ADR 0108).
         self.dictation().set_hands_free(job);
         self.dictation()
             .while_recording(job, || publish_locked(self, job))

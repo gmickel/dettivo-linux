@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Dettivo
 
-// Correct & teach (ADR 0107): what the engine wrote and what was said, one
+// Correct & teach (ADR 0108): what the engine wrote and what was said, one
 // primary action. The daemon adds the heard words to the term's
 // sounds_like in [dictation] vocabulary under its edit lock, keeping the
 // file's comments, and the next take hears it. A refusal from the daemon

@@ -1,5 +1,5 @@
 //! What may run only while a take records: the hold key's lock notice
-//! (ADR 0083) and the mark that makes a take hands-free (ADR 0107). It runs under the session's lock, so the take cannot begin
+//! (ADR 0083) and the mark that makes a take hands-free (ADR 0108). It runs under the session's lock, so the take cannot begin
 //! to end meanwhile, and not at all once the take's end began, so a
 //! notice never follows the take's terminal state.
 

@@ -188,7 +188,7 @@ fn toggle_decision(daemon: &Daemon, at: Instant) -> Result<ToggleDecision, JsonR
     let _reservation = daemon.capture_start_lock();
     match daemon.dictation().snapshot() {
         Some(snapshot) => Ok(ToggleDecision::Stop(snapshot.job_id)),
-        // A toggled take is hands-free: its stop phrase ends it (ADR 0107).
+        // A toggled take is hands-free: its stop phrase ends it (ADR 0108).
         None => start_reserved(daemon, None, None, None, at).map(|s| {
             daemon.dictation().set_hands_free(&s.job_id);
             ToggleDecision::Started(Box::new(s))

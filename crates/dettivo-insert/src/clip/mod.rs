@@ -124,7 +124,7 @@ pub fn text_of(snap: &ClipboardSnapshot) -> Option<String> {
     })
 }
 
-/// The clipboard's text in `session` (the clipboard phrase, ADR 0107);
+/// The clipboard's text in `session` (the clipboard phrase, ADR 0108);
 /// `None` when it holds none or cannot be read.
 pub fn text(session: &Session) -> Option<String> {
     let snap = clip_for(session)

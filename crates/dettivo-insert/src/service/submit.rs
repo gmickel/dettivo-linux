@@ -1,4 +1,4 @@
-//! `[insert] submit_apps` (ADR 0107): the Return a dictation sends after
+//! `[insert] submit_apps` (ADR 0108): the Return a dictation sends after
 //! its text lands in a chat or agent prompt. The daemon decides when; this
 //! module says which app ids match and presses the key, only into the
 //! window the text went to and through a keystroke backend that reaches

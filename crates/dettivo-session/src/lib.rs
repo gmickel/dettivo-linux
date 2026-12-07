@@ -111,7 +111,7 @@ pub struct Policy {
     /// The `[llm]` section the session froze at its start (FR-M6).
     pub llm: Llm,
     /// Said at the end of a hands-free take, ends it and is left out of its
-    /// text (ADR 0107); empty is off.
+    /// text (ADR 0108); empty is off.
     #[serde(default)]
     pub stop_phrase: String,
 }

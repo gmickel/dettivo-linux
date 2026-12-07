@@ -183,7 +183,7 @@ pub fn cancel(daemon: &Daemon, params_value: Value) -> Result<Value, JsonRpcErro
     let p: CancelParams = params(params_value)?;
     let expected = p.expected_job_id.as_deref();
     // A Return the take waits to send is dropped first, so it never goes
-    // while the cancel waits for the take to finish storing (ADR 0107).
+    // while the cancel waits for the take to finish storing (ADR 0108).
     let dropped = daemon.dictation().cancel_submit(expected);
     let snapshot = match (daemon.dictation().cancel_expected(expected), dropped) {
         (Ok(snapshot), _) => snapshot,

@@ -104,6 +104,7 @@ QJsonArray settingsEntries()
         entry("models.max_concurrent_downloads", 1, "default"),
         entry("models.verify_on_start", true, "default"),
         entry("models.catalogue_file", QStringLiteral(""), "default"),
+        entry("models.mirror_url", QStringLiteral(""), "default"),
         entry("polish.transforms", list({"fixGrammar", "removeFillers", "smartPunctuation"}), "default"),
         entry("polish.default_preset", QStringLiteral("generic"), "default"),
         entry("polish.default_style", QStringLiteral("asDictated"), "default"),

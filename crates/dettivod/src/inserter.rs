@@ -6,7 +6,7 @@
 //! continues the previous one in the same window is joined to it first
 //! (ADR 0091). The clipboard phrase takes the clipboard's text before
 //! anything is typed, and a take typed into one of `[insert] submit_apps`
-//! schedules its Return (ADR 0107).
+//! schedules its Return (ADR 0108).
 
 use std::borrow::Cow;
 use std::sync::{Arc, RwLock};
@@ -213,9 +213,7 @@ impl ChainInserter {
         let typed = result.outcome == InsertionOutcome::Inserted;
         self.joins
             .delivered(place.filter(|_| typed), &text, landed(&result, &settings));
-        if typed
-            && let (Some(window), Some(ticket)) = (submit_target, submit_ticket.take())
-        {
+        if typed && let (Some(window), Some(ticket)) = (submit_target, submit_ticket.take()) {
             let delay = std::time::Duration::from_millis(submit.1);
             ticket.schedule(self.service.clone(), settings, window, delay);
         }

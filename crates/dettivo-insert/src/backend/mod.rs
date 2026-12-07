@@ -186,7 +186,7 @@ pub trait Backend: Send + Sync {
         Err(format!("{} cannot send keystrokes", self.name()))
     }
     /// Presses Return as a key, never as text (keystroke backends only;
-    /// `[insert] submit_apps`, ADR 0107).
+    /// `[insert] submit_apps`, ADR 0108).
     fn press_return(&self, ctx: &Ctx<'_>) -> Result<(), String> {
         let _ = ctx;
         Err(format!("{} cannot press Return", self.name()))

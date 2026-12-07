@@ -3,7 +3,7 @@
 // through a download transfer written to a file the portal file chooser
 // names (or the QA export directory), and a delete through
 // `transcripts.delete`, and Correct & teach through
-// `config.vocabulary.add` with `extend` (ADR 0107). Every outcome is a
+// `config.vocabulary.add` with `extend` (ADR 0108). Every outcome is a
 // signal the screens and the list follow; every refusal carries the
 // daemon's reason.
 #pragma once

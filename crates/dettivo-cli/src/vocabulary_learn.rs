@@ -1,5 +1,5 @@
 //! `dettivo vocabulary learn --heard <what the engine wrote> --term <what
-//! you said>` (ADR 0107): teaches a correction in one call. The heard words
+//! you said>` (ADR 0108): teaches a correction in one call. The heard words
 //! join the term's `sounds_like` in `[dictation] vocabulary`, and a term the
 //! vocabulary lacks is added with them, through `config.vocabulary.add`
 //! with `extend` (ADR 0101): the daemon writes under its edit lock, keeps

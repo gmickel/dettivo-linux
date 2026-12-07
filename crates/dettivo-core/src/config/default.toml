@@ -145,6 +145,10 @@ verify_on_start = true
 # A catalogue file instead of the built-in one (mirrors, tests). Empty
 # means the built-in catalogue.
 catalogue_file = ""
+# A Hugging Face mirror (https://hf-mirror.example) downloads use for the
+# catalogue's Hugging Face sources; empty follows HF_ENDPOINT, else the
+# origin. Every file is still checked against the catalogue's SHA-256.
+mirror_url = ""
 
 [audio]
 # PipeWire node name to capture from (see `dettivo doctor` or audio.devices).

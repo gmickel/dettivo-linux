@@ -1,5 +1,5 @@
 //! `dettivo vocabulary learn` end to end against a daemon in a temporary
-//! tree (ADR 0107): a correction adds the term with the heard spelling, or
+//! tree (ADR 0108): a correction adds the term with the heard spelling, or
 //! gives a term the file holds the spelling in place beside its comment;
 //! teaching it again writes nothing; a spelling past the limit and a
 //! correction that names the term itself write nothing; and the daemon

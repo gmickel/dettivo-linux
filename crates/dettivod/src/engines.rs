@@ -390,16 +390,15 @@ pub fn backend_of(loaded: &Loaded, provider: &str) -> BackendPreference {
     }
 }
 
-/// `<models>/<provider>/<model>/<file>` with the file name the catalogue
-/// records for the model (`ggml-<model>.bin` for a Whisper model the
-/// catalogue does not list, so a local file still resolves); the
-/// directory itself for a model set the engine loads whole.
+/// The file (or, for a model set, the directory) the store holds for the
+/// model, custom models under `<models>/custom/` included; a Whisper
+/// model the catalogue does not list resolves to `ggml-<model>.bin`.
 pub fn model_path(paths: &Paths, loaded: &Loaded, provider: &str, model: &str) -> Option<PathBuf> {
-    let dir = loaded.models_dir(paths).join(provider).join(model);
-    let catalogue = crate::models::catalogue_for(loaded);
-    match catalogue.find(provider, model) {
-        Some(entry) if entry.loads_directory() => Some(dir),
-        Some(entry) => Some(dir.join(&entry.file_name)),
+    let catalogue = crate::models::catalogue_for(paths, loaded);
+    let store = dettivo_speech::models::ModelStore::new(loaded.models_dir(paths), catalogue);
+    let dir = store.root().join(provider).join(model);
+    match store.catalogue().find(provider, model) {
+        Some(entry) => Some(store.load_path(entry)),
         None if provider == "whisper" => Some(dir.join(format!("ggml-{model}.bin"))),
         None => None,
     }

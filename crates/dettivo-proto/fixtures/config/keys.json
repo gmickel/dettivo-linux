@@ -778,6 +778,13 @@
           "section": "models"
         },
         {
+          "default": "",
+          "doc": "A Hugging Face mirror (https://hf-mirror.example) downloads use for the catalogue's Hugging Face sources; empty follows HF_ENDPOINT, else the origin. Every file is still checked against the catalogue's SHA-256.",
+          "key": "models.mirror_url",
+          "kind": "text",
+          "section": "models"
+        },
+        {
           "default": true,
           "doc": "Re-hash models on disk that have no verified manifest when the daemon starts; a mismatch quarantines the file.",
           "key": "models.verify_on_start",

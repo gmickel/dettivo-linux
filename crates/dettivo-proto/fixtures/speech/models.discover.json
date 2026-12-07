@@ -1,0 +1,27 @@
+{
+  "capabilities": {},
+  "method": "speech.models.discover",
+  "request": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "speech.models.discover",
+    "params": {
+      "apply": true
+    }
+  },
+  "response": {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "result": {
+      "hub_dir": "/home/user/.cache/huggingface/hub",
+      "models": [
+        {
+          "model": "large-v3-turbo",
+          "provider": "whisper",
+          "source": "/home/user/.cache/huggingface/hub/models--ggerganov--whisper.cpp/blobs/317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
+          "state": "linked"
+        }
+      ]
+    }
+  }
+}

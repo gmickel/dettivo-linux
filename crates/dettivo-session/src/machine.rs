@@ -65,7 +65,7 @@ pub(crate) struct Active {
     pub(crate) tap: Arc<AtomicBool>,
     /// The take began to end: its terminal state is being published.
     pub(crate) ending: bool,
-    /// The take listens for its stop phrase (ADR 0107).
+    /// The take listens for its stop phrase (ADR 0108).
     pub(crate) hands_free: Arc<AtomicBool>,
 }
 

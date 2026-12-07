@@ -1,4 +1,4 @@
-//! The stop phrase during a hands-free take (ADR 0107): a thread keeps a
+//! The stop phrase during a hands-free take (ADR 0108): a thread keeps a
 //! copy of the take as it is captured and, at each pause after speech,
 //! decodes the last [`SPAN`] through the take's engine. When the decoded
 //! text ends with `[dictation] stop_phrase`, the take ends as if released
@@ -312,47 +312,62 @@ mod tests {
 
     #[test]
     fn a_failed_stop_phrase_decode_retries_the_same_pause() {
+        use dettivo_speech::{Capabilities, EngineError, PreloadSource, RecognizeRequest};
         use std::sync::atomic::AtomicUsize;
-        use dettivo_speech::{EngineError, RecognizeRequest, RecognizeResult};
 
         struct FlakyEngine(AtomicUsize);
         impl SttEngine for FlakyEngine {
-            fn provider(&self) -> &'static str {
+            fn provider(&self) -> &str {
                 "whisper"
+            }
+            fn capabilities(&self) -> Capabilities {
+                Capabilities {
+                    supports_timestamps: false,
+                    supports_streaming: false,
+                    supported_languages: vec!["en".into()],
+                    max_duration_seconds: 300,
+                    supports_custom_vocabulary: false,
+                    supports_model_deletion: true,
+                }
+            }
+            fn preload(&self, _: PreloadSource) -> Result<(), EngineError> {
+                Ok(())
             }
             fn recognize(
                 &self,
-                _req: RecognizeRequest,
+                request: RecognizeRequest,
                 _timeout: Duration,
-            ) -> Result<RecognizeResult, EngineError> {
+            ) -> Result<dettivo_engine_proto::RecognizeResult, EngineError> {
                 let n = self.0.fetch_add(1, Ordering::Relaxed);
                 if n == 0 {
-                    Err(EngineError::Protocol("transient decode error".into()))
+                    Err(EngineError::Engine {
+                        code: "transient".into(),
+                        message: "busy".into(),
+                    })
                 } else {
-                    Ok(RecognizeResult {
+                    Ok(dettivo_engine_proto::RecognizeResult {
                         text: "hello stop recording".into(),
-                        language: Some("en".into()),
+                        language: request.language,
                         segments: Vec::new(),
+                        duration_ms: request.pcm.len() as u64 * 1000 / 16_000,
+                        backend: dettivo_engine_proto::Backend::Cpu,
                     })
                 }
             }
             fn cancel(&self) {}
-            fn stop(&self) {}
+            fn backend(&self) -> Option<dettivo_engine_proto::Backend> {
+                Some(dettivo_engine_proto::Backend::Cpu)
+            }
         }
 
         let engine = Arc::new(FlakyEngine(AtomicUsize::new(0)));
         let hands_free = Arc::new(AtomicBool::new(true));
-        let req: Request = Arc::new(|pcm| RecognizeRequest {
-            audio_pcm_i16: pcm,
-            sample_rate_hz: SAMPLE_RATE,
-            language: None,
+        let req: Request = Box::new(|pcm| RecognizeRequest {
+            pcm,
+            language: "en".into(),
             prompt: None,
-            beam_size: None,
-            translate: false,
-            hotwords: Vec::new(),
-            diarize: false,
-            speakers: None,
-            word_timestamps: false,
+            vocabulary: None,
+            timestamps: false,
         });
         let watch = StopWatch::start(
             engine.clone(),
@@ -368,7 +383,10 @@ mod tests {
         while !watch.heard() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert!(watch.heard(), "retry on the same pause must catch the phrase");
+        assert!(
+            watch.heard(),
+            "retry on the same pause must catch the phrase"
+        );
         assert_eq!(engine.0.load(Ordering::Relaxed), 2);
     }
 }

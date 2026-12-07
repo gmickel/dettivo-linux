@@ -68,6 +68,7 @@ constexpr RouteKey kRouteKeys[] = {
     {"models", "models.max_concurrent_downloads"},
     {"models", "models.verify_on_start"},
     {"models", "models.catalogue_file"},
+    {"models", "models.mirror_url"},
     {"polish", "dictation.mode"},
     {"polish", "dictation.spoken_punctuation"},
     {"polish", "dictation.replacements"},

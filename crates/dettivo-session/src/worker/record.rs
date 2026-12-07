@@ -105,7 +105,7 @@ impl Worker {
         // The rounds start with the check, for the same reason (ADR 0102).
         let mut rounds: Option<HeldRounds> = None;
         let (mut rounds_fed, mut rounds_decided) = (0, false);
-        // The stop phrase's watch starts with them too (ADR 0107).
+        // The stop phrase's watch starts with them too (ADR 0108).
         let mut watch: Option<StopWatch> = None;
         let mut watch_fed = 0;
         loop {
