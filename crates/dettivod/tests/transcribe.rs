@@ -5,10 +5,16 @@
 
 mod common;
 
+use std::time::Duration;
+
 use base64::Engine as _;
 use common::{Daemon, Tree, local_model, tree_with_tiny};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+
+/// Cold Whisper load under `DETTIVO_FORCE_CPU` on a busy runner can outrun the
+/// 30-second default socket read window.
+const ENGINE: Duration = Duration::from_secs(120);
 
 fn upload(daemon: &Daemon, content_type: &str, bytes: &[u8]) -> String {
     let begun = daemon.result(
@@ -121,7 +127,7 @@ fn transcribe_rejects_missing_model_and_transcribes_committed_upload() {
         .len();
 
     let xfer_unsaved = upload(&daemon, "audio/wav", &bytes);
-    let unsaved = daemon.result(
+    let unsaved = daemon.result_within(
         "transcripts.transcribe",
         json!({
             "transfer_id": xfer_unsaved,
@@ -131,6 +137,7 @@ fn transcribe_rejects_missing_model_and_transcribes_committed_upload() {
             "mode": "raw",
             "save": false,
         }),
+        ENGINE,
     );
     let text = unsaved["text"].as_str().unwrap().to_lowercase();
     assert!(
@@ -145,7 +152,7 @@ fn transcribe_rejects_missing_model_and_transcribes_committed_upload() {
     assert_eq!(after_unsaved, before);
 
     let xfer_saved = upload(&daemon, "audio/wav", &bytes);
-    let saved = daemon.result(
+    let saved = daemon.result_within(
         "transcripts.transcribe",
         json!({
             "transfer_id": xfer_saved,
@@ -155,6 +162,7 @@ fn transcribe_rejects_missing_model_and_transcribes_committed_upload() {
             "mode": "raw",
             "save": true,
         }),
+        ENGINE,
     );
     assert_eq!(saved["ref"]["kind"], "dictation", "{saved}");
     assert!(!saved["segments"].as_array().unwrap().is_empty(), "{saved}");

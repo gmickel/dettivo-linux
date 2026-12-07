@@ -7,6 +7,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -19,17 +20,23 @@ pub const TOKEN: &str = "rest-test-token-0123456789";
 /// The daemon binary: built beside this crate's test binary by `cargo
 /// test --workspace`; built on demand when a single-crate run skipped it.
 pub fn daemon_binary() -> PathBuf {
-    let exe = std::env::current_exe().unwrap();
-    let deps = exe.parent().unwrap();
-    let candidate = deps.parent().unwrap().join("dettivod");
-    if !candidate.is_file() {
-        let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-            .args(["build", "-p", "dettivod"])
-            .status()
-            .expect("cargo build -p dettivod");
-        assert!(status.success());
-    }
-    candidate
+    static DAEMON: OnceLock<PathBuf> = OnceLock::new();
+    DAEMON
+        .get_or_init(|| {
+            let exe = std::env::current_exe().unwrap();
+            let deps = exe.parent().unwrap();
+            let candidate = deps.parent().unwrap().join("dettivod");
+            if !candidate.is_file() {
+                let status =
+                    Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+                        .args(["build", "-p", "dettivod"])
+                        .status()
+                        .expect("cargo build -p dettivod");
+                assert!(status.success());
+            }
+            candidate
+        })
+        .clone()
 }
 
 /// A private tree for one daemon.
@@ -113,13 +120,17 @@ pub fn rest_tree(models: Option<&Path>) -> Tree {
         std::fs::create_dir_all(&data).unwrap();
         link_test_models(models, &data);
         let bin_dir = daemon_binary().parent().unwrap().to_path_buf();
-        if !bin_dir.join("dettivo-engine-whisper").is_file() {
-            let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-                .args(["build", "-q", "-p", "dettivo-engine-whisper"])
-                .status()
-                .expect("cargo build");
-            assert!(status.success());
-        }
+        static WHISPER: OnceLock<()> = OnceLock::new();
+        WHISPER.get_or_init(|| {
+            if !bin_dir.join("dettivo-engine-whisper").is_file() {
+                let status =
+                    Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+                        .args(["build", "-q", "-p", "dettivo-engine-whisper"])
+                        .status()
+                        .expect("cargo build");
+                assert!(status.success());
+            }
+        });
         config.push_str(&format!(
             "[engines]\ndirectory = \"{}\"\n[speech]\nmodel = \"tiny.en\"\n",
             bin_dir.display()
