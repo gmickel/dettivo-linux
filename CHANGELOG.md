@@ -8,7 +8,7 @@ Every release of Dettivo for Linux is listed here in the [Keep a Changelog](http
 
 Polish runs a local neural cleanup tagger by default, signed repositories bring native updates across Arch, Debian, Ubuntu, Fedora and openSUSE alongside a Nix flake for NixOS, and dictation and meetings gain call auto-detection, file transcription, spoken controls, per-site presets, custom speech models and an enumerated microphone picker.
 
-> **Upgrading from 0.5.x:** Fresh installs fetch the 67 MB `dettivo-cleanup-v1` tagger automatically with your speech model. Existing installs already have their speech model on disk, so Polish runs rule-based cleanup until you click **Download · 67 MB** in **Settings › Polish** or run `dettivo speech download --provider cleanup --model dettivo-cleanup-v1` (and switch `[dictation] mode` to `deterministic_polish` if your `config.toml` pinned `"raw"`).
+> **Upgrading from 0.5.x:** Fresh installs fetch the 67 MB `dettivo-cleanup-v1` tagger automatically with your speech model. Existing installs already have their speech model on disk, so Polish falls back to deterministic rules while the tagger is missing: click **Download · 67 MB** in **Settings › Polish** or run `dettivo speech download --provider cleanup --model dettivo-cleanup-v1`. If your `config.toml` explicitly sets `mode = "raw"` (the 0.5.x default), it stays Raw until you switch to **Polish** (or run `dettivo config set dictation.mode deterministic_polish`).
 
 ### Added
 
