@@ -55,6 +55,27 @@ Column {
         }
     }
 
+    SettingsGroup {
+        title: qsTr("Call detection")
+
+        SettingRow {
+            choices: ["off", "offer", "auto"]
+            choiceLabels: [qsTr("Off"), qsTr("Ask"), qsTr("Auto")]
+            hint: qsTr("detect active calls and offer or start meeting recording")
+            key: "meetings.auto.mode"
+            kind: "choice"
+            label: qsTr("Auto-detect calls")
+            settings: root.settings
+        }
+
+        SettingRow {
+            hint: qsTr("seconds to wait after a call ends before stopping automatically")
+            key: "meetings.auto.end_grace_seconds"
+            label: qsTr("End grace period")
+            settings: root.settings
+        }
+    }
+
     Accessible.role: Accessible.Grouping
     Accessible.name: qsTr("Analysis keys")
 }

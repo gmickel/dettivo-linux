@@ -64,8 +64,6 @@ Item {
                 box.currentIndex = root.currentIndex;
                 root.chosen(choice);
             }
-            ToolTip.visible: box.hovered && box.displayText.length > 0
-            ToolTip.text: box.displayText
             Accessible.name: root.name
 
             // A new model resets the box's index, so the key's value is

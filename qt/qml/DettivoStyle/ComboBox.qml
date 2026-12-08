@@ -23,6 +23,7 @@ T.ComboBox {
 
     readonly property string borderState: StyleHelpers.pickBorderState(false, control.visualFocus, control.hovered)
     readonly property real windowWidth: control.Window.width // qmllint disable missing-property
+    readonly property bool displayTruncated: control.availableWidth > 0 && metrics.advanceWidth(control.displayText) > control.availableWidth
 
     FontMetrics {
         id: metrics
@@ -40,6 +41,8 @@ T.ComboBox {
 
     Accessible.role: Accessible.ComboBox
     Accessible.name: control.displayText
+    T.ToolTip.visible: control.hovered && control.displayTruncated
+    T.ToolTip.text: control.displayText
 
     delegate: ItemDelegate {
         id: option
@@ -51,7 +54,7 @@ T.ComboBox {
         elideMode: Text.ElideMiddle
         highlighted: control.highlightedIndex === index
         hoverEnabled: control.hoverEnabled
-        T.ToolTip.visible: option.hovered && option.text.length > 0
+        T.ToolTip.visible: option.hovered && option.textTruncated
         T.ToolTip.text: option.text
     }
 

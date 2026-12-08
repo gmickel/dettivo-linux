@@ -16,6 +16,7 @@ T.ItemDelegate {
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBaseSize
     property int elideMode: Text.ElideRight
+    readonly property bool textTruncated: label.truncated
 
     Accessible.role: Accessible.ListItem
     Accessible.name: control.text
@@ -23,6 +24,7 @@ T.ItemDelegate {
     Accessible.selected: control.highlighted
 
     contentItem: Text {
+        id: label
         text: control.text
         font: control.font
         color: Theme.roleText

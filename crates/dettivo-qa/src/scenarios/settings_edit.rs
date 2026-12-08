@@ -77,8 +77,11 @@ impl Run<'_, '_> {
             self.driver
                 .click(self.app, &element)
                 .map_err(|e| e.to_string())?;
-            let was = before.as_bool().unwrap_or(false);
-            self.wait_get(key, settle, |v, s| s == "file" && v.as_bool() == Some(!was))
+            if let Some(was) = before.as_bool() {
+                self.wait_get(key, settle, |v, s| s == "file" && v.as_bool() == Some(!was))
+            } else {
+                self.wait_get(key, settle, |v, s| s == "file" && v != &before)
+            }
         } else if control.contains("tab list") {
             let tree = self.snapshot()?;
             let tabs: Vec<Element> = tabs_after(&tree, &element).into_iter().cloned().collect();
@@ -88,7 +91,8 @@ impl Run<'_, '_> {
             self.pick(section, key, &before, &tabs[tabs.len() - 1], &tabs[0])
         } else if control == "combo box" {
             let items = self.popup_items(key, &element)?;
-            self.pick(section, key, &before, &items[items.len() - 1], &items[0])
+            let mid = items.len() / 2;
+            self.pick(section, key, &before, &items[mid], &items[mid - 1])
         } else {
             return Err(format!("{key}: no control kind for role {control:?}"));
         };
@@ -129,11 +133,29 @@ impl Run<'_, '_> {
             while Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(200));
                 let open = self.snapshot()?;
-                let items: Vec<Element> = new_elements(&closed, &open)
+                let added = new_elements(&closed, &open);
+                let container = added
+                    .iter()
+                    .find(|e| {
+                        (e.role == "list" || e.role == "menu" || e.role == "panel")
+                            && e.bounds.is_some_and(|(_, _, w, h)| w > 0 && h > 0)
+                    })
+                    .and_then(|e| e.bounds);
+                let mut items: Vec<Element> = added
                     .into_iter()
                     .filter(|e| e.role == "list item" || e.role == "menu item")
+                    .filter(|e| match (e.bounds, container) {
+                        (Some((x, y, w, h)), Some((cx, cy, cw, ch))) if w > 0 && h > 0 => {
+                            let mx = x + w / 2;
+                            let my = y + h / 2;
+                            mx >= cx && mx < cx + cw && my >= cy && my < cy + ch
+                        }
+                        (Some((_, _, w, h)), None) => w > 0 && h > 0,
+                        _ => false,
+                    })
                     .cloned()
                     .collect();
+                items.sort_by_key(|e| e.bounds.map_or(i32::MAX, |(_, y, _, _)| y));
                 if items.len() >= 2 {
                     return Ok(items);
                 }
