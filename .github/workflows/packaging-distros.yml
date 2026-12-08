@@ -106,9 +106,14 @@ jobs:
                 vulkan-headers vulkan-loader glslc spirv-headers-devel tomlplusplus-devel layer-shell-qt-devel \
                 qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland-devel qt6-qtmultimedia-devel \
                 rpm-build
+              # Keep zstd CLI and libzstd in lockstep: the base image ships an
+              # older zstd that rejects a newer libzstd installed as a dependency.
+              dnf -y upgrade libzstd zstd
               ;;
             opensuse)
-              zypper --non-interactive install --no-recommends \
+              # --force-resolution allows zypper to swap busybox-gawk for gawk
+              # required by rpm-build in the minimal Tumbleweed base image.
+              zypper --non-interactive install --no-recommends --force-resolution \
                 rust cargo gcc-c++ clang clang-devel cmake ninja pkgconf patch zstd jq python3 \
                 libarchive-devel bsdtar dbus-1-devel libxkbcommon-devel wayland-devel pipewire-devel \
                 vulkan-headers libvulkan1 shaderc spirv-headers tomlplusplus-devel layer-shell-qt6-devel \
@@ -206,10 +211,11 @@ jobs:
               ;;
             fedora)
               dnf -y install git curl jq gnupg2 ca-certificates createrepo_c rpm-sign
+              dnf -y upgrade libzstd zstd
               ;;
             opensuse)
               zypper --non-interactive refresh
-              zypper --non-interactive install --no-recommends git curl jq gpg2 ca-certificates createrepo_c
+              zypper --non-interactive install --no-recommends --force-resolution git curl jq gpg2 ca-certificates createrepo_c
               ;;
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
