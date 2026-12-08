@@ -73,18 +73,18 @@ install_from_repo() {
   case "$family" in
     deb)
       (
-        install -d -m 755 /usr/share/keyrings /etc/apt/sources.list.d
-        gpg --dearmor -o /usr/share/keyrings/dettivo-archive-keyring.gpg "$key_file"
-        chmod 644 /usr/share/keyrings/dettivo-archive-keyring.gpg
+        install -d -m 755 /usr/share/keyrings /etc/apt/sources.list.d || exit $?
+        gpg --dearmor -o /usr/share/keyrings/dettivo-archive-keyring.gpg "$key_file" || exit $?
+        chmod 644 /usr/share/keyrings/dettivo-archive-keyring.gpg || exit $?
         # APT's sandbox drops privileges to _apt when reading local file://
         # repositories; stage a world-readable copy so a 0700 parent directory
         # (such as mktemp -d) cannot block access.
-        apt_repo="$(mktemp -d /tmp/dettivo-apt-repo.XXXXXX)"
-        trap 'rm -rf "$apt_repo"' EXIT
-        chmod 755 "$apt_repo"
-        cp -R "$repo_dir/deb/$distro" "$apt_repo/$distro"
-        chmod -R a+rX "$apt_repo"
-        cat >/etc/apt/sources.list.d/dettivo.sources <<EOF
+        apt_repo="$(mktemp -d /tmp/dettivo-apt-repo.XXXXXX)" || exit $?
+        trap 'rm -rf "$apt_repo" /etc/apt/sources.list.d/dettivo.sources' EXIT
+        chmod 755 "$apt_repo" || exit $?
+        cp -R "$repo_dir/deb/$distro" "$apt_repo/$distro" || exit $?
+        chmod -R a+rX "$apt_repo" || exit $?
+        cat >/etc/apt/sources.list.d/dettivo.sources <<EOF || exit $?
 Types: deb
 URIs: file://$apt_repo/$distro
 Suites: $suite
@@ -92,13 +92,13 @@ Components: main
 Architectures: amd64
 Signed-By: /usr/share/keyrings/dettivo-archive-keyring.gpg
 EOF
-        DEBIAN_FRONTEND=noninteractive apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get update || exit $?
         # Minimal Ubuntu container images ship /etc/dpkg/dpkg.cfg.d/excludes
         # (path-exclude=/usr/share/doc/*); re-include Dettivo's own doc files
         # so the manifest check verifies the full package payload on disk.
         DEBIAN_FRONTEND=noninteractive apt-get install -y \
           -o 'Dpkg::Options::=--path-include=/usr/share/doc/dettivo/*' \
-          dettivo
+          dettivo || exit $?
       )
       ;;
     dnf)
