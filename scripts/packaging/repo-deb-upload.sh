@@ -99,7 +99,7 @@ verify_apt_meta() {
     fail "$label $dist_rel/InRelease is not a good signature by the release key"
   gpg --quiet --output "$body" --decrypt "$dir/$dist_rel/InRelease" 2>/dev/null ||
     fail "$label $dist_rel/InRelease could not be decrypted"
-  cmp -s "$body" "$dir/$dist_rel/Release" ||
+  r2_same_file "$body" "$dir/$dist_rel/Release" ||
     fail "$label $dist_rel/InRelease body does not match Release"
   for idx in "main/binary-amd64/Packages" "main/binary-amd64/Packages.gz"; do
     idx_sha="$(sha256sum "$dir/$dist_rel/$idx" | awk '{ print $1 }')"
@@ -184,18 +184,19 @@ fi
 for attempt in 1 2 3 4 5; do
   rm -rf "$work/readback"
   mkdir -p "$work/readback/$bin_rel" "$work/readback/$(dirname "$pkg_rel")"
-  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/InRelease" "$base/$prefix/$dist_rel/InRelease" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release" "$base/$prefix/$dist_rel/Release" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release.gpg" "$base/$prefix/$dist_rel/Release.gpg" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages" "$base/$prefix/$bin_rel/Packages" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages.gz" "$base/$prefix/$bin_rel/Packages.gz" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$pkg_rel" "$base/$prefix/$pkg_rel" &&
-    cmp -s "$work/readback/$dist_rel/InRelease" "$root_dir/$dist_rel/InRelease" &&
-    cmp -s "$work/readback/$dist_rel/Release" "$root_dir/$dist_rel/Release" &&
-    cmp -s "$work/readback/$dist_rel/Release.gpg" "$root_dir/$dist_rel/Release.gpg" &&
-    cmp -s "$work/readback/$bin_rel/Packages" "$root_dir/$bin_rel/Packages" &&
-    cmp -s "$work/readback/$bin_rel/Packages.gz" "$root_dir/$bin_rel/Packages.gz" &&
-    cmp -s "$work/readback/$pkg_rel" "$root_dir/$pkg_rel" &&
+  bust="rb-$(date +%s)-$$-$attempt"
+  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/InRelease" "$(r2_public_url "$base" "$prefix/$dist_rel/InRelease" "$bust")" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release" "$(r2_public_url "$base" "$prefix/$dist_rel/Release" "$bust")" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release.gpg" "$(r2_public_url "$base" "$prefix/$dist_rel/Release.gpg" "$bust")" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages" "$(r2_public_url "$base" "$prefix/$bin_rel/Packages" "$bust")" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages.gz" "$(r2_public_url "$base" "$prefix/$bin_rel/Packages.gz" "$bust")" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$pkg_rel" "$(r2_public_url "$base" "$prefix/$pkg_rel" "$bust")" &&
+    r2_same_file "$work/readback/$dist_rel/InRelease" "$root_dir/$dist_rel/InRelease" &&
+    r2_same_file "$work/readback/$dist_rel/Release" "$root_dir/$dist_rel/Release" &&
+    r2_same_file "$work/readback/$dist_rel/Release.gpg" "$root_dir/$dist_rel/Release.gpg" &&
+    r2_same_file "$work/readback/$bin_rel/Packages" "$root_dir/$bin_rel/Packages" &&
+    r2_same_file "$work/readback/$bin_rel/Packages.gz" "$root_dir/$bin_rel/Packages.gz" &&
+    r2_same_file "$work/readback/$pkg_rel" "$root_dir/$pkg_rel" &&
     verify_apt_meta "$work/readback" "readback"; then
     meta_done=1
     echo "repo-deb-upload: $base/$prefix/$dist_rel/InRelease lists dettivo $new and verifies"
