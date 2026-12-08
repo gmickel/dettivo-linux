@@ -165,7 +165,7 @@ cargo run --quiet --release -p dettivo-core --example print_config \
 # The Omarchy plugin folder, as `dettivo setup omarchy` copies it into the
 # shell's plugin directory (docs/omarchy.md).
 mkdir -p "$stage/usr/share/dettivo/omarchy"
-cp -r omarchy/. "$stage/usr/share/dettivo/omarchy/"
+cp -R omarchy/. "$stage/usr/share/dettivo/omarchy/"
 
 install -Dm644 -t "$stage/usr/lib/systemd/user" \
   systemd/user/dettivod.socket systemd/user/dettivod.service systemd/user/dettivo-osd.service

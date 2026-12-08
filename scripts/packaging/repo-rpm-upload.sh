@@ -95,8 +95,9 @@ wanted=("$package_rel" "${hashed_files[@]}" "repodata/repomd.xml" "repodata/repo
 for rel in "${wanted[@]}"; do
   [ -f "$root_dir/$rel" ] && [ ! -L "$root_dir/$rel" ] || fail "$prefix/$rel is missing or not a regular file"
 done
+wanted_list="$(printf '%s\n' "${wanted[@]}")"
 while IFS= read -r found; do
-  printf '%s\n' "${wanted[@]}" | grep -qxF "$found" || fail "unexpected file in the tree: $found"
+  grep -qxF -- "$found" <<<"$wanted_list" || fail "unexpected file in the tree: $found"
 done < <(cd "$tree" && find . -mindepth 1 ! -type d -printf '%P\n' | sed -e "s|^$prefix/\(.*\)$|\1|;t" -e 's|^|/|')
 
 work="$(mktemp -d)"
