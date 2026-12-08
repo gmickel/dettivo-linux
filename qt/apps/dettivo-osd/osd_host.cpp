@@ -19,9 +19,9 @@ namespace dettivo {
 #ifdef DETTIVO_HAVE_LAYER_SHELL
 namespace {
 
-// LayerShellQt 6.3 (Debian 13) omits setActivateOnShow, setDesiredSize and
-// setScreen (added in 6.4+). Guard each call with a C++20 requires expression
-// so newer LayerShellQt keeps all three while 6.3 compiles cleanly.
+// LayerShellQt 6.3 (Debian 13) omits setDesiredSize (6.4), setActivateOnShow
+// (6.5) and setScreen (6.6). Guard each call independently with a C++20
+// requires expression so newer releases keep all three while 6.3 compiles cleanly.
 template <typename LayerWindow>
 void applyOptionalLayerShellProperties(LayerWindow *layer, [[maybe_unused]] const QSize &size,
                                        [[maybe_unused]] QScreen *screen)
