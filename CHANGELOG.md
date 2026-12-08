@@ -6,7 +6,7 @@ Every release of Dettivo for Linux is listed here in the [Keep a Changelog](http
 
 ## [0.6.0] - 2026-12-08
 
-Polish runs a local neural cleanup tagger by default, signed repositories bring native updates across Arch, Debian, Ubuntu, Fedora, openSUSE and NixOS, and dictation and meetings gain call auto-detection, file transcription, spoken controls, per-site presets, custom speech models and an enumerated microphone picker.
+Polish runs a local neural cleanup tagger by default, signed repositories bring native updates across Arch, Debian, Ubuntu, Fedora and openSUSE alongside a Nix flake for NixOS, and dictation and meetings gain call auto-detection, file transcription, spoken controls, per-site presets, custom speech models and an enumerated microphone picker.
 
 ### Added
 
@@ -20,7 +20,7 @@ Polish runs a local neural cleanup tagger by default, signed repositories bring 
 - Spoken controls and faster vocabulary teaching during dictation: say a stop phrase to end a locked take, a clipboard phrase to copy instead of typing, press Return automatically after insertion when configured, and teach new terms in one step ([docs/dictation.md](docs/dictation.md), [ADR 0108](docs/adr/0108-spoken-phrases-teach-and-submit-ease-daily-dictation.md)).
 - Per-website Polish presets match the focused browser's URL through bounded AT-SPI inspection so tone and formatting rules adapt per site ([docs/polish.md](docs/polish.md)).
 - Custom GGUF/ggml speech models, Hugging Face cache discovery, and download mirrors let you add local speech models under verified checksums or reuse already-cached downloads ([docs/models.md](docs/models.md), [ADR 0107](docs/adr/0107-custom-speech-models-join-the-catalogue-under-the-checksum-taken-when-added.md)).
-- Enumerated microphone picker in Settings / General (with a live **Refresh** button and system-default label) and `dettivo audio` CLI commands (`devices`, `set-device`, `clear-device`) separate microphones from sink monitors ([docs/config.md](docs/config.md)).
+- Enumerated microphone picker in Settings / General (with a live **Refresh** button and system-default label) and `dettivo audio` CLI commands (`devices`, `set <name>`, `set default`) separate microphones from sink monitors ([docs/config.md](docs/config.md)).
 - `dettivo doctor` reports diarization model and engine readiness alongside speech and cleanup providers.
 
 ### Changed
