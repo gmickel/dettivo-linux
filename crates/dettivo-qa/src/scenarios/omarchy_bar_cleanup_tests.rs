@@ -62,7 +62,12 @@ fn recording_cleanup_is_scoped_and_reports_failure() {
         let repo = dir.path();
         script(
             &repo.join("hyprctl"),
-            r#"echo '[{"focused":true,"name":"test","width":900}]'"#,
+            r#"
+case "$1" in
+layers) echo '{"test":{"levels":{"2":[{"namespace":"omarchy-bar","x":0,"y":0,"w":900,"h":30}]}}}' ;;
+*) echo '[{"focused":true,"name":"test","x":0,"y":0,"width":900,"scale":1.0}]' ;;
+esac
+"#,
         );
         script(
             &repo.join("grim"),

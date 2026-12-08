@@ -124,8 +124,8 @@ impl OmarchyBar {
             })
     }
 
-    /// The focused monitor's name, origin `(x, y)` and logical width from Hyprland.
-    fn focused_monitor() -> Result<(String, i64, i64, u64), String> {
+    /// The focused monitor's name and origin `(x, y)` from Hyprland.
+    fn focused_monitor() -> Result<(String, i64, i64), String> {
         let output = Command::new("hyprctl")
             .args(["monitors", "-j"])
             .output()
@@ -140,26 +140,23 @@ impl OmarchyBar {
                     .or_else(|| rows.first())
             })
             .ok_or("hyprctl reported no monitor")?;
-        let width = focused["width"].as_u64().unwrap_or(0);
-        let scale = focused["scale"].as_f64().unwrap_or(1.0).max(0.1);
         Ok((
             focused["name"].as_str().unwrap_or("").to_string(),
             focused["x"].as_i64().unwrap_or(0),
             focused["y"].as_i64().unwrap_or(0),
-            (width as f64 / scale) as u64,
         ))
     }
 
-    /// Global `grim -g` geometry for the right third of the Omarchy bar on
-    /// `monitor`, reading its live layer rect (top or bottom) from `layers`.
-    fn bar_right_geometry(
+    /// Global `grim -g` geometry for the widget section of the Omarchy bar on
+    /// `monitor`: right third for a horizontal bar (top or bottom), bottom
+    /// third at full width for a vertical bar (left or right).
+    fn bar_widget_geometry(
         layers: &Value,
         monitor: &str,
         mon_x: i64,
         mon_y: i64,
-        mon_w: u64,
-    ) -> String {
-        let found = layers
+    ) -> Result<String, String> {
+        let (bx, by, bw, bh) = layers
             .get(monitor)
             .and_then(|m| m.get("levels"))
             .and_then(Value::as_object)
@@ -176,24 +173,36 @@ impl OmarchyBar {
                 let w = l["w"].as_u64().filter(|&v| v > 0)?;
                 let h = l["h"].as_u64().filter(|&v| v > 0)?;
                 Some((mon_x + x, mon_y + y, w, h))
-            });
-        let (bx, by, bw, bh) = found.unwrap_or((mon_x, mon_y, mon_w, 30));
-        let offset = bw * 2 / 3;
-        let rx = bx + offset as i64;
-        let rw = bw.saturating_sub(offset).max(1);
-        format!("{rx},{by} {rw}x{bh}")
+            })
+            .ok_or_else(|| {
+                format!("hyprctl layers reported no visible omarchy-bar layer on {monitor}")
+            })?;
+        if bh > bw {
+            let offset = bh * 2 / 3;
+            let ry = by + offset as i64;
+            let rh = bh.saturating_sub(offset).max(1);
+            Ok(format!("{bx},{ry} {bw}x{rh}"))
+        } else {
+            let offset = bw * 2 / 3;
+            let rx = bx + offset as i64;
+            let rw = bw.saturating_sub(offset).max(1);
+            Ok(format!("{rx},{by} {rw}x{bh}"))
+        }
     }
 
-    /// The right third of the bar on the focused monitor, as `grim` cuts it.
+    /// The widget third of the bar on the focused monitor, as `grim` cuts it.
     fn capture(ctx: &mut Context<'_>, name: &str) -> Result<std::path::PathBuf, String> {
-        let (monitor, mon_x, mon_y, width) = Self::focused_monitor()?;
-        let layers = Command::new("hyprctl")
+        let (monitor, mon_x, mon_y) = Self::focused_monitor()?;
+        let output = Command::new("hyprctl")
             .args(["layers", "-j"])
             .output()
-            .ok()
-            .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
-            .unwrap_or(Value::Null);
-        let geometry = Self::bar_right_geometry(&layers, &monitor, mon_x, mon_y, width);
+            .map_err(|e| format!("hyprctl layers: {e}"))?;
+        if !output.status.success() {
+            return Err(format!("hyprctl layers exited {}", output.status));
+        }
+        let layers: Value =
+            serde_json::from_slice(&output.stdout).map_err(|e| format!("hyprctl layers: {e}"))?;
+        let geometry = Self::bar_widget_geometry(&layers, &monitor, mon_x, mon_y)?;
         let file = ctx.evidence_dir.join(format!("bar-{name}.png"));
         let status = Command::new("grim")
             .args(["-g", &geometry])
@@ -348,8 +357,8 @@ mod tests {
     use super::{OmarchyBar, judge};
 
     #[test]
-    fn bar_right_geometry_uses_live_layer_rect_and_monitor_offset() {
-        let layers = json!({
+    fn bar_widget_geometry_handles_horizontal_vertical_and_missing_bar() {
+        let horizontal = json!({
             "DP-3": {
                 "levels": {
                     "2": [
@@ -359,13 +368,24 @@ mod tests {
             }
         });
         assert_eq!(
-            OmarchyBar::bar_right_geometry(&layers, "DP-3", 1920, 0, 4096),
+            OmarchyBar::bar_widget_geometry(&horizontal, "DP-3", 1920, 0).unwrap(),
             "4650,1126 1366x26"
         );
+        let vertical = json!({
+            "DP-3": {
+                "levels": {
+                    "2": [
+                        {"namespace": "omarchy-bar", "x": 0, "y": 0, "w": 32, "h": 1200}
+                    ]
+                }
+            }
+        });
         assert_eq!(
-            OmarchyBar::bar_right_geometry(&json!({}), "DP-3", 0, 0, 3000),
-            "2000,0 1000x30"
+            OmarchyBar::bar_widget_geometry(&vertical, "DP-3", 100, 50).unwrap(),
+            "100,850 32x400"
         );
+        let err = OmarchyBar::bar_widget_geometry(&json!({}), "DP-3", 0, 0).unwrap_err();
+        assert!(err.contains("omarchy-bar"), "{err}");
     }
 
     #[test]
