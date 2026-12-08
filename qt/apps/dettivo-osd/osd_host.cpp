@@ -16,6 +16,31 @@
 
 namespace dettivo {
 
+#ifdef DETTIVO_HAVE_LAYER_SHELL
+namespace {
+
+// LayerShellQt 6.3 (Debian 13) omits setDesiredSize (6.4), setActivateOnShow
+// (6.5) and setScreen (6.6). Guard each call independently with a C++20
+// requires expression so newer releases keep all three while 6.3 compiles cleanly.
+template <typename LayerWindow>
+void applyOptionalLayerShellProperties(LayerWindow *layer, [[maybe_unused]] const QSize &size,
+                                       [[maybe_unused]] QScreen *screen)
+{
+    if constexpr (requires(LayerWindow *w) { w->setActivateOnShow(false); }) {
+        layer->setActivateOnShow(false);
+    }
+    if constexpr (requires(LayerWindow *w, const QSize &s) { w->setDesiredSize(s); }) {
+        layer->setDesiredSize(size);
+    }
+    if constexpr (requires(LayerWindow *w, QScreen *sc) { w->setScreen(sc); }) {
+        if (screen != nullptr)
+            layer->setScreen(screen);
+    }
+}
+
+}  // namespace
+#endif
+
 Q_LOGGING_CATEGORY(lcOsdHost, "dettivo.osd.host")
 
 OsdHost::OsdHost(OsdSettings settings, QObject *parent)
@@ -152,7 +177,6 @@ void OsdHost::applyLayerShell()
     layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
     layer->setExclusiveZone(0);
     layer->setScope(QStringLiteral("dettivo-osd"));
-    layer->setActivateOnShow(false);
     const QString p = m_effectivePosition;
     LayerShellQt::Window::Anchors anchors = p.startsWith(QStringLiteral("top")) ? LayerShellQt::Window::AnchorTop
                                                                                  : LayerShellQt::Window::AnchorBottom;
@@ -166,9 +190,7 @@ void OsdHost::applyLayerShell()
                                anchors & LayerShellQt::Window::AnchorTop ? m : 0,
                                anchors & LayerShellQt::Window::AnchorRight ? m : 0,
                                anchors & LayerShellQt::Window::AnchorBottom ? m : 0));
-    layer->setDesiredSize(m_window->size());
-    if (m_window->screen() != nullptr)
-        layer->setScreen(m_window->screen());
+    applyOptionalLayerShellProperties(layer, m_window->size(), m_window->screen());
 #endif
 }
 
