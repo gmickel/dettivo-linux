@@ -101,8 +101,14 @@ fn main() {
     }
 
     println!("cargo:rerun-if-changed=wrapper.h");
-    // Dettivo: rebuild when the patched source changes (README.md).
-    println!("cargo:rerun-if-changed=whisper.cpp/src/whisper.cpp");
+    // Dettivo: rebuild when patched sources change (README.md).
+    const PATCHED_FILES: &[&str] = &[
+        "src/whisper.cpp",
+        "ggml/src/ggml-vulkan/vulkan-shaders/rte.glsl",
+    ];
+    for rel in PATCHED_FILES {
+        println!("cargo:rerun-if-changed=whisper.cpp/{rel}");
+    }
 
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let whisper_root = out.join("whisper.cpp");
@@ -117,12 +123,17 @@ fn main() {
             )
         });
     }
-    // Dettivo: the sources above are copied once, so the patched file is
-    // refreshed whenever it differs and an edit to it is built.
-    let patched = std::fs::read("whisper.cpp/src/whisper.cpp").unwrap();
-    let built = whisper_root.join("src/whisper.cpp");
-    if std::fs::read(&built).ok().as_ref() != Some(&patched) {
-        std::fs::write(&built, &patched).unwrap();
+    // Dettivo: the sources above are copied once, so patched files are
+    // refreshed whenever they differ and an edit to them is built.
+    for rel in PATCHED_FILES {
+        let patched = std::fs::read(std::path::Path::new("whisper.cpp").join(rel)).unwrap();
+        let built = whisper_root.join(rel);
+        if std::fs::read(&built).ok().as_ref() != Some(&patched) {
+            if let Some(parent) = built.parent() {
+                std::fs::create_dir_all(parent).unwrap();
+            }
+            std::fs::write(&built, &patched).unwrap();
+        }
     }
 
     if env::var("WHISPER_DONT_GENERATE_BINDINGS").is_ok() {
