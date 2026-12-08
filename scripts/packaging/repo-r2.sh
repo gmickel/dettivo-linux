@@ -64,16 +64,38 @@ r2_signed_by_release() {
   [ "$(awk '$2 == "VALIDSIG" { print $12; exit }' <<<"$status")" = "$expected" ]
 }
 
+# r2_public_url <base> <key> <bust>: append a cache-busting query string for
+# http(s) URLs so Cloudflare does not serve or store a negative 404 edge-cache
+# entry (e.g. for .gz files) between pre-publish checks and read-back. Local
+# file:// URLs used by unit tests stay untouched.
+r2_public_url() {
+  local base="$1" key="$2" bust="$3"
+  case "$base" in
+    http://* | https://*) printf '%s/%s?_cb=%s\n' "$base" "$key" "$bust" ;;
+    *) printf '%s/%s\n' "$base" "$key" ;;
+  esac
+}
+
+# r2_same_file <a> <b>: compare two files by SHA-256 without requiring diffutils (cmp).
+r2_same_file() {
+  local a="$1" b="$2" sa sb
+  [ -f "$a" ] && [ -f "$b" ] || return 1
+  sa="$(sha256sum <"$a" | awk '{ print $1 }')" || return 1
+  sb="$(sha256sum <"$b" | awk '{ print $1 }')" || return 1
+  [ -n "$sa" ] && [ "$sa" = "$sb" ]
+}
+
 # r2_fetch_live <base> <key> <dest>: 0 saved, 1 absent (404 / file:// missing),
 # exits with error on any other failure so nothing is modified blindly.
 r2_fetch_live() {
-  local base="$1" key="$2" dest="$3" code
+  local base="$1" key="$2" dest="$3" code url
+  url="$(r2_public_url "$base" "$key" "live-$(date +%s)-$$")"
   mkdir -p "$(dirname "$dest")"
-  if curl -fsSL -H 'Cache-Control: no-cache' -o "$dest" "$base/$key" 2>/dev/null; then
+  if curl -fsSL -H 'Cache-Control: no-cache' -o "$dest" "$url" 2>/dev/null; then
     return 0
   fi
   rm -f "$dest"
-  code="$(curl -sS -o /dev/null -w '%{http_code}' "$base/$key" 2>/dev/null || true)"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' "$url" 2>/dev/null || true)"
   case "$base:$code" in
     *:404 | file://*) return 1 ;;
     *) fail "$base/$key could not be read (HTTP ${code:-none}); nothing was changed" ;;
