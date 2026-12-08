@@ -250,7 +250,10 @@ pub enum DictationCmd {
         #[arg(long)]
         print: bool,
     },
-    /// dictation.cancel: drop the session, and a Return [insert] submit_apps still waits to send.
+    /// `dictation.cancel`: drop the session, and a Return `[insert] submit_apps` still waits to send.
+    #[command(
+        about = "dictation.cancel: drop the session, and a Return [insert] submit_apps still waits to send"
+    )]
     Cancel,
     /// dictation.status
     Status,
