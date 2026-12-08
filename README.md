@@ -8,45 +8,51 @@ It is built for Omarchy and Hyprland first. It lives in the Omarchy bar, follows
 
 ## What you get
 
-- **Dictation into any app.** Hold to talk or toggle a longer take. Text goes in through the Wayland virtual keyboard, or a paste where the window refuses it, and always to the window that had focus when you pressed the key.
-- **Three modes.** Raw keeps the engine's words, with file names, paths and URLs kept byte for byte. Polish, the default, removes fillers, false starts and self-corrections and restores punctuation, capitals and written numbers with a small cleanup tagger on your CPU, or with its rules until you download it, with a preset per app. Enhanced adds a rewrite by a local language model and falls back to the polished text if the model does not answer in time.
-- **Meetings without a bot.** Your microphone and the call's audio are recorded as two tracks on one clock and transcribed live. At stop Dettivo builds the full transcript, names the speakers, and writes a summary, decisions and action items beside your notes. Exports go to md, txt, srt, vtt or json. A headset that drops, a daemon crash or a reboot leaves a meeting you can recover.
-- **History you can search.** Every dictation and meeting is kept with its audio, full-text searchable, re-runnable with another model and exportable.
-- **Agents can use it.** One command registers Dettivo as an MCP server in Claude Code, Codex, Cursor or Claude Desktop, with nineteen tools to search transcripts, insert text or start a dictation. The `dettivo` CLI speaks `--json`, and an optional REST shim listens on loopback.
-- **Configuration is a file.** `~/.config/dettivo/config.toml` holds every setting. The app's Settings screen edits the same file and keeps your comments.
+- **Clean prose on CPU, without an LLM (`dettivo-cleanup-v1`).** Polish is the default dictation mode: instead of rewriting with a language model, Dettivo runs a 67 MB open-source (MIT) INT8 ONNX token-level tagger on your CPU in tens of milliseconds. It operates strictly on the recognizer's transcript and cannot generate new words: it removes fillers, openers, stutters and self-corrections (`"um let's ship Tuesday actually no Wednesday at three thirty pm"` → `"Let's ship Wednesday at 3:30 PM."`), restores punctuation and capitals across seven languages (EN, DE, FR, ES, IT, PT, NL), and formats numbers, times, units and addresses in English and German. Its safety kernel keeps negations (`not`, `never`, `nicht`, `kein`; dropping `no`/`nein` only as self-correction cues) and technical tokens (paths, URLs, flags, versions, code identifiers) intact, falling back to deterministic rules until the model is downloaded. Presets adapt automatically per app and per browser website (`[polish] sites`). Raw applies replacements and spoken punctuation while keeping protected tokens intact; Enhanced adds an optional local or trusted-endpoint LLM rewrite ([docs/polish.md](docs/polish.md)).
+- **Dictation into your focused window.** Hold `F9` or double-tap to talk hands-free (or toggle with `Super+Ctrl+X` on compositors without release bindings such as Niri). Finish hands-free takes by voice (`stop_phrase`), paste your clipboard verbatim into a dictation (`clipboard_phrase`), auto-send Return in chat apps and terminals (`submit_apps`), and pick your microphone in Settings or with `dettivo audio`. Text lands through the Wayland virtual keyboard (or a paste fallback) into the window that had focus when you pressed the key, refusing insertion if focus moves to another window or copying to the clipboard if the starting window could not be verified ([docs/dictation.md](docs/dictation.md)).
+- **Meetings without a bot.** Auto-detect active calls from PipeWire and browser context (`[meetings.auto]`) or start by hand. Your microphone and the call record as two tracks on one clock while you take notes, or dictate into other windows when dictation and meetings use separate providers (for example Parakeet for dictation and Whisper for meetings). At stop Dettivo builds the full transcript, runs speaker diarization when enabled and configured to run automatically with its model ready, and writes a summary, decisions and action items when automatic analysis is enabled and a language model is available; export any meeting to md, txt, srt, vtt or json. A headset drop, daemon crash or reboot leaves a recoverable meeting ([docs/meetings.md](docs/meetings.md)).
+- **History and file transcription.** Every dictation and meeting is full-text searchable and exportable; retained dictation audio (30 days by default) lets you re-run takes with another model, and meeting audio stays until deleted by default (`[meetings] keep_audio = false` removes tracks after the automatic speaker pass). `dettivo transcribe <file>` transcribes local audio and video files (Opus and video containers via `ffmpeg`) through the daemon ([docs/history.md](docs/history.md)).
+- **Your vocabulary and models.** Teach corrections in one step (`dettivo vocabulary learn`, or **Correct & teach** in History), import lists, or let Dettivo suggest `sounds_like` spellings. Register custom local GGUF/ggml speech models (`dettivo speech add`), reuse already-downloaded Hugging Face cache models (`dettivo speech discover --apply`), or point downloads at a mirror ([docs/models.md](docs/models.md)).
+- **Agents can use it.** One command registers Dettivo as an MCP server in Claude Code, Codex, Cursor or Claude Desktop, with twenty tools to search transcripts, insert text, follow live meetings (`get_meeting_segments`) or start a dictation. The `dettivo` CLI speaks `--json`, `dettivo dictation stop --print` pipes straight to scripts, and an optional loopback REST shim is built in ([docs/guides/agents.md](docs/guides/agents.md)).
+- **Configuration is a file.** `~/.config/dettivo/config.toml` holds every setting. The app's Settings screen edits the same file and keeps your comments ([docs/config.md](docs/config.md)).
 
 ![A meeting after stop: the diarized transcript, the speakers and the analysis](docs/design/studio/baselines/meeting-detail.png)
 
 ## Requirements
 
-- An x86_64 Linux machine with Qt 6.8 or newer, running PipeWire. The ready-made package is for Arch Linux, Omarchy and other Arch-based distributions; elsewhere you build from source (see [Other distributions](#other-distributions)).
+- An x86_64 Linux machine with Qt 6.8 or newer, running PipeWire. Signed package repositories serve native packages for **Arch Linux** (and Omarchy), **Debian 13** (trixie), **Ubuntu 26.04 LTS** (resolute), **Fedora** and **openSUSE Tumbleweed**, and **NixOS** has a Nix flake; on other distributions you can [build from source](#building-from-source).
 - A Wayland session. Hotkeys work out of the box on Hyprland, Sway and Niri, and through the GlobalShortcuts portal on GNOME and KDE.
 - A GPU is optional. The engines use Vulkan when a driver is installed and fall back to the CPU with smaller default models. `dettivo doctor` tells you which tier your machine is on.
 - Disk for the models you pick. The catalogue downloads them on first run, checks every file against a pinned checksum, and resumes interrupted downloads ([docs/models.md](docs/models.md)).
 
 ## Install
 
-On Arch Linux, Omarchy and other Arch-based distributions (x86_64):
+On **Arch Linux, Omarchy, Debian 13, Ubuntu 26.04 LTS, Fedora (44/45)** and **openSUSE Tumbleweed** (x86_64):
 
 ```bash
-# adds the signed [dettivo] repository and installs Dettivo, after one yes
+# adds the signed repository at pkg.dettivo.dev and installs Dettivo, after one yes
 curl -fsSL https://raw.githubusercontent.com/gmickel/dettivo-linux/main/install.sh | sh
 systemctl --user enable --now dettivod.socket   # the daemon starts on the first request
-dettivo setup omarchy                           # keys, bar plugin and recording pill on Omarchy
 dettivo doctor                                  # what is installed, what is missing, which tier this machine is
 ```
 
-From then on `pacman -Syu` updates Dettivo with the rest of your system. The installer checks that the repository's key is Dettivo's release key, fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`, lists every command it will run with `sudo` and asks once before running them. `--dry-run` fetches and checks the key and prints the plan without changing anything. [docs/install.md](docs/install.md) has the same steps by hand. Every release on the [Releases page](https://github.com/gmickel/dettivo-linux/releases) also carries the package, `dettivo-bin-<version>-1-x86_64.pkg.tar.zst`, with its checksum, for a one-off `pacman -U`. It is the package CI installs and tests in a clean Arch container before the release goes out.
+Then configure compositor bindings once: `dettivo setup omarchy` on Omarchy (keys, bar plugin and recording pill), or `dettivo setup hyprland` (or `sway`, `niri`) on plain Wayland compositors and add the include line it prints (Niri uses the toggle chord without release bindings). On GNOME and KDE, hotkeys register through the GlobalShortcuts portal with no setup command needed.
 
-**Why not the AUR yet:** Dettivo belongs on the AUR as `dettivo-bin` and `dettivo`, and the recipes and the publishing job are ready. In September 2026 the AUR paused new account registration while its team deals with a wave of automated sign-ups, so the account that publishes Dettivo can't be created yet. The signed repository above brings updates in the meantime. Packages for Debian, Ubuntu, Fedora and openSUSE are planned; the installer says so on those systems. On NixOS, install from the Nix flake: `nix profile add github:gmickel/dettivo-linux` with flakes enabled ([docs/install.md](docs/install.md#on-nixos-from-the-nix-flake)).
+From then on your system package manager (`pacman -Syu`, `apt upgrade`, `dnf upgrade` or `zypper dup`) updates Dettivo with the rest of your system. The installer verifies that the repository's key is Dettivo's release key, fingerprint `1CFE 6C25 3575 3A58 A33E  B4EF 082E CD68 BFF5 4DDB`, prints the repository entry and every `sudo` command, and asks once before running them. `--dry-run` fetches and checks the key and prints the plan without changing anything. [docs/install.md](docs/install.md) has the manual steps for every distribution and lists every installed file and the optional CUDA engine for speaker detection on NVIDIA. From `0.6.0` onward, every release on the [Releases page](https://github.com/gmickel/dettivo-linux/releases) carries standalone `.pkg.tar.zst`, `.deb`, `.rpm` packages (each with a `.sha256` file) and the release tarball (`SHA256SUMS`), built natively and tested in clean containers before publication.
 
-On plain Hyprland, Sway or Niri, run `dettivo setup hyprland` (or `sway`, `niri`) in place of the Omarchy line. It writes the binding snippet and prints the one include line to add. [docs/install.md](docs/install.md) lists every installed file and the optional CUDA engine for speaker detection on NVIDIA.
+On **NixOS** (with flakes enabled):
+
+```bash
+nix profile add github:gmickel/dettivo-linux
+```
+
+See [docs/install.md](docs/install.md#on-nixos-from-the-nix-flake) for linking the user systemd units after a profile install or adding Dettivo as a NixOS flake input.
+
+**Why not the AUR yet:** Dettivo belongs on the AUR as `dettivo-bin` and `dettivo`, and the recipes and publishing job are ready. In September 2026 the AUR paused new account registration while its team deals with automated sign-ups, so the maintainer account cannot be created yet. The signed pacman repository above brings native `pacman -Syu` updates in the meantime.
 
 ### Other distributions
 
-Dettivo isn't tied to Arch. It needs Qt 6.8 or newer, PipeWire and a Wayland session. The ready-made package is only built for Arch so far, though, because it links against Arch's own Qt and system libraries. On Fedora, openSUSE Tumbleweed, Ubuntu, Debian and other distributions, [build from source](#building-from-source). Check first that your distribution ships Qt 6.8 or newer. Hotkeys work the same way there: `dettivo setup sway` or `dettivo setup niri` for those compositors, and the GlobalShortcuts portal on GNOME and KDE.
-
-Two honest caveats. Builds outside Arch haven't been tested yet, and there's no documented system-wide install from a source build yet, so you run it from the build tree. Packages for other distributions may follow. If you try it, an [issue](https://github.com/gmickel/dettivo-linux/issues) saying what worked and what didn't helps.
+On distributions without a signed repository (any x86_64 Linux with Qt 6.8 or newer, PipeWire and a Wayland session), [build from source](#building-from-source) or use the Nix flake. If you try another distribution, an [issue](https://github.com/gmickel/dettivo-linux/issues) saying what worked helps.
 
 ## First run
 
@@ -108,7 +114,7 @@ just package   # the release tree under dist/ as a tarball
 
 You need Rust 1.85 or newer with rustfmt and clippy, CMake, Ninja, a C++20 compiler, Qt 6.8 or newer and `just`. On Arch that is `pacman -S rust cmake ninja qt6-base qt6-declarative qt6-svg qt6-wayland qt6-multimedia jq xorg-server-xvfb just`; `just test` renders each window once on a private Xvfb. The Vulkan engine builds also need `vulkan-headers` and `shaderc`. `just build` names any missing piece and stops before compiling.
 
-The code is a Rust daemon (`crates/dettivod`) that owns one JSON-RPC contract, with every interface as a client of it: the Qt 6 Quick app, pill and bar under `qt/`, the Omarchy plugin under `omarchy/`, the CLI, MCP and REST. Speech recognition (whisper.cpp and parakeet.cpp), the language model (llama.cpp) and speaker detection (sherpa-onnx) run in supervised engine processes, so a crash in native code never takes the daemon down. [STRATEGY.md](STRATEGY.md) sets out the problem and the approach, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a bug. The project doesn't take code contributions.
+The code is a Rust daemon (`crates/dettivod`) that owns one JSON-RPC contract, with every interface as a client of it: the Qt 6 Quick app, pill and bar under `qt/`, the Omarchy plugin under `omarchy/`, the CLI, MCP and REST. Speech recognition (`whisper.cpp` and `parakeet.cpp`), neural cleanup (`dettivo-engine-cleanup` on ONNX Runtime), the language model (`llama.cpp`) and speaker detection (`sherpa-onnx` and `NeMo-Speech.cpp`) run in supervised engine processes, so a crash in native code never takes the daemon down. [STRATEGY.md](STRATEGY.md) sets out the problem and the approach, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a bug. The project doesn't take code contributions.
 
 ## Privacy
 

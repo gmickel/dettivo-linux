@@ -201,7 +201,7 @@ Clef now also sounds like clay
 | Key | Default | Meaning |
 |---|---|---|
 | `[dictation] language` | `"auto"` | The language the engine is told; `dictation.start` may override it. |
-| `[dictation] mode` | `"raw"` | The mode; `polish` is gated on the polish spec. |
+| `[dictation] mode` | `"deterministic_polish"` | The mode: `raw`, `deterministic_polish` (alias `polish`) or `enhanced` ([docs/polish.md](polish.md)). |
 | `[dictation] vocabulary` | `[]` | Terms the engine is primed with. An entry is a term, or a `{ term, sounds_like }` table naming how the term tends to be misheard ([Vocabulary](#vocabulary)). |
 | `[dictation] replacements` | `{}` | Whole-word replacements applied after recognition. |
 | `[dictation] spoken_punctuation` | `true` | Spoken punctuation becomes marks. |
