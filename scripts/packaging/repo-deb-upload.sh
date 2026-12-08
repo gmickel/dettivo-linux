@@ -180,17 +180,17 @@ if [ "$dry_run" = 1 ]; then
   exit 0
 fi
 
-# Verify public read-back (metadata, signatures and .deb) before disabling rollback.
+# Verify public read-back on the exact URLs apt fetches (metadata, signatures and .deb)
+# before disabling rollback.
 for attempt in 1 2 3 4 5; do
   rm -rf "$work/readback"
   mkdir -p "$work/readback/$bin_rel" "$work/readback/$(dirname "$pkg_rel")"
-  bust="rb-$(date +%s)-$$-$attempt"
-  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/InRelease" "$(r2_public_url "$base" "$prefix/$dist_rel/InRelease" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release" "$(r2_public_url "$base" "$prefix/$dist_rel/Release" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release.gpg" "$(r2_public_url "$base" "$prefix/$dist_rel/Release.gpg" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages" "$(r2_public_url "$base" "$prefix/$bin_rel/Packages" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages.gz" "$(r2_public_url "$base" "$prefix/$bin_rel/Packages.gz" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$pkg_rel" "$(r2_public_url "$base" "$prefix/$pkg_rel" "$bust")" &&
+  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/InRelease" "$base/$prefix/$dist_rel/InRelease" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release" "$base/$prefix/$dist_rel/Release" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$dist_rel/Release.gpg" "$base/$prefix/$dist_rel/Release.gpg" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages" "$base/$prefix/$bin_rel/Packages" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$bin_rel/Packages.gz" "$base/$prefix/$bin_rel/Packages.gz" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/readback/$pkg_rel" "$base/$prefix/$pkg_rel" &&
     r2_same_file "$work/readback/$dist_rel/InRelease" "$root_dir/$dist_rel/InRelease" &&
     r2_same_file "$work/readback/$dist_rel/Release" "$root_dir/$dist_rel/Release" &&
     r2_same_file "$work/readback/$dist_rel/Release.gpg" "$root_dir/$dist_rel/Release.gpg" &&

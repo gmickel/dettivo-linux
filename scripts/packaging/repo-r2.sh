@@ -80,8 +80,8 @@ r2_public_url() {
 r2_same_file() {
   local a="$1" b="$2" sa sb
   [ -f "$a" ] && [ -f "$b" ] || return 1
-  sa="$(sha256sum "$a" | awk '{ print $1 }')"
-  sb="$(sha256sum "$b" | awk '{ print $1 }')"
+  sa="$(sha256sum <"$a" | awk '{ print $1 }')" || return 1
+  sb="$(sha256sum <"$b" | awk '{ print $1 }')" || return 1
   [ -n "$sa" ] && [ "$sa" = "$sb" ]
 }
 

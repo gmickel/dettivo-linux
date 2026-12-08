@@ -280,17 +280,17 @@ if [ "$dry_run" = 1 ]; then
   exit 0
 fi
 
-# Verify public read-back (repomd.xml, repomd.xml.asc, primary metadata and
-# content-addressed RPM checksum) before disabling rollback.
+# Verify public read-back on the exact URLs dnf/zypper fetch (repomd.xml,
+# repomd.xml.asc, primary metadata and content-addressed RPM checksum) before
+# disabling rollback.
 for attempt in 1 2 3 4 5; do
-  bust="rb-$(date +%s)-$$-$attempt"
-  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.xml" "$(r2_public_url "$base" "$prefix/repodata/repomd.xml" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.xml.asc" "$(r2_public_url "$base" "$prefix/repodata/repomd.xml.asc" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.primary" "$(r2_public_url "$base" "$prefix/$new_primary_href" "$bust")" &&
-    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.rpm" "$(r2_public_url "$base" "$prefix/$package_rel" "$bust")" &&
+  if curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.xml" "$base/$prefix/repodata/repomd.xml" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.xml.asc" "$base/$prefix/repodata/repomd.xml.asc" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.primary" "$base/$prefix/$new_primary_href" &&
+    curl -fsSL -H 'Cache-Control: no-cache' -o "$work/check.rpm" "$base/$prefix/$package_rel" &&
     r2_same_file "$work/check.xml" "$repomd" &&
     r2_same_file "$work/check.xml.asc" "$repomd.asc" &&
-    [ "$(sha256sum "$work/check.primary" | awk '{ print $1 }')" = "$new_primary_sha" ] &&
+    [ "$(sha256sum <"$work/check.primary" | awk '{ print $1 }')" = "$new_primary_sha" ] &&
     r2_same_file "$work/check.rpm" "$root_dir/$package_rel" &&
     r2_signed_by_release "$expected" "$work/check.xml.asc" "$work/check.xml"; then
     meta_done=1
