@@ -228,8 +228,8 @@ pub fn call(cli: &Cli, client: &Client, method: &str, params: Option<&str>) -> R
 pub enum DictationCmd {
     /// dictation.start
     Start {
-        /// Language code or auto (default: [dictation] language).
-        #[arg(long)]
+        /// Language code or `auto` (default: `[dictation] language`).
+        #[arg(long, help = "Language code or auto (default: [dictation] language)")]
         language: Option<String>,
         /// raw, deterministic_polish (alias polish) or enhanced.
         #[arg(long)]
@@ -250,7 +250,10 @@ pub enum DictationCmd {
         #[arg(long)]
         print: bool,
     },
-    /// dictation.cancel: drop the session, and a Return [insert] submit_apps still waits to send.
+    /// `dictation.cancel`: drop the session, and a Return `[insert] submit_apps` still waits to send.
+    #[command(
+        about = "dictation.cancel: drop the session, and a Return [insert] submit_apps still waits to send"
+    )]
     Cancel,
     /// dictation.status
     Status,

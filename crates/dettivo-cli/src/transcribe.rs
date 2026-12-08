@@ -28,14 +28,18 @@ pub struct TranscribeArgs {
     /// Output format: txt, srt, vtt, or json (default: txt).
     #[arg(long, default_value = "txt")]
     pub format: String,
-    /// Language code or auto (default: [dictation] language).
-    #[arg(long, default_value = "")]
+    /// Language code or `auto` (default: `[dictation] language`).
+    #[arg(
+        long,
+        default_value = "",
+        help = "Language code or auto (default: [dictation] language)"
+    )]
     pub language: String,
-    /// Speech provider override (default: [speech] provider).
-    #[arg(long)]
+    /// Speech provider override (default: `[speech] provider`).
+    #[arg(long, help = "Speech provider override (default: [speech] provider)")]
     pub provider: Option<String>,
-    /// Speech model override (default: [speech] model).
-    #[arg(long)]
+    /// Speech model override (default: `[speech] model`).
+    #[arg(long, help = "Speech model override (default: [speech] model)")]
     pub model: Option<String>,
     /// Text processing mode: raw, polish (deterministic_polish), or enhanced.
     #[arg(long, default_value = "raw")]
