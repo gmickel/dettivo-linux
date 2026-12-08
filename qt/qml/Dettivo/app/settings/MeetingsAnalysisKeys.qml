@@ -55,6 +55,26 @@ Column {
         }
     }
 
+    SettingsGroup {
+        title: qsTr("Call detection")
+
+        SettingRow {
+            choices: ["off", "offer", "auto"]
+            hint: qsTr("default for detected calls: off, offer (events), or auto (after disclosure); per-app rules override")
+            key: "meetings.auto.mode"
+            kind: "choice"
+            label: qsTr("Auto-detect calls")
+            settings: root.settings
+        }
+
+        SettingRow {
+            hint: qsTr("seconds to wait after a call ends before stopping automatically")
+            key: "meetings.auto.end_grace_seconds"
+            label: qsTr("End grace period")
+            settings: root.settings
+        }
+    }
+
     Accessible.role: Accessible.Grouping
     Accessible.name: qsTr("Analysis keys")
 }

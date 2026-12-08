@@ -116,6 +116,7 @@ pub fn typed_value(key: &str, kind: &str, profile_root: &Path, bin_dir: &Path) -
         "audio.input_device" => "qa-microphone".into(),
         "osd.monitor" => "DP-3".into(),
         "dictation.language" => "de".into(),
+        "dictation.silence_dbfs" => "-45.0".into(),
         "dictation.replacements" => "teh=the".into(),
         "speech.meeting_model" => "tiny.en".into(),
         "speech.parakeet_model_id" => "parakeet-v2".into(),
@@ -136,8 +137,9 @@ pub fn typed_value(key: &str, kind: &str, profile_root: &Path, bin_dir: &Path) -
         // The default is the generic float below; a value equal to the
         // default never moves the source to `file`.
         "meetings.diarization.clustering_threshold" => "0.35".into(),
-        // Chunk length must exceed overlap plus the safety margin.
-        "transcribe.chunk_seconds" => "30".into(),
+        // Chunk length must exceed overlap plus the safety margin and differ
+        // from the default (30).
+        "transcribe.chunk_seconds" => "45".into(),
         "meetings.live_window_ms" => "4000".into(),
         _ => match kind {
             "integer" if key.ends_with("_bytes") => "9000000".into(),

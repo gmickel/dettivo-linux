@@ -77,8 +77,11 @@ impl Run<'_, '_> {
             self.driver
                 .click(self.app, &element)
                 .map_err(|e| e.to_string())?;
-            let was = before.as_bool().unwrap_or(false);
-            self.wait_get(key, settle, |v, s| s == "file" && v.as_bool() == Some(!was))
+            if let Some(was) = before.as_bool() {
+                self.wait_get(key, settle, |v, s| s == "file" && v.as_bool() == Some(!was))
+            } else {
+                self.wait_get(key, settle, |v, s| s == "file" && v != &before)
+            }
         } else if control.contains("tab list") {
             let tree = self.snapshot()?;
             let tabs: Vec<Element> = tabs_after(&tree, &element).into_iter().cloned().collect();
@@ -129,11 +132,27 @@ impl Run<'_, '_> {
             while Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(200));
                 let open = self.snapshot()?;
-                let items: Vec<Element> = new_elements(&closed, &open)
+                let added = new_elements(&closed, &open);
+                let container = added
+                    .iter()
+                    .find(|e| {
+                        (e.role == "list" || e.role == "menu" || e.role == "panel")
+                            && e.bounds.is_some_and(|(_, _, w, h)| w > 0 && h > 0)
+                    })
+                    .and_then(|e| e.bounds);
+                let mut items: Vec<Element> = added
                     .into_iter()
                     .filter(|e| e.role == "list item" || e.role == "menu item")
+                    .filter(|e| match (e.bounds, container) {
+                        (Some((x, y, w, h)), Some((cx, cy, cw, ch))) if w > 0 && h > 0 => {
+                            x >= cx && x + w <= cx + cw && y >= cy && y + h <= cy + ch
+                        }
+                        (Some((_, _, w, h)), None) => w > 0 && h > 0,
+                        _ => false,
+                    })
                     .cloned()
                     .collect();
+                items.sort_by_key(|e| e.bounds.map_or(i32::MAX, |(_, y, _, _)| y));
                 if items.len() >= 2 {
                     return Ok(items);
                 }

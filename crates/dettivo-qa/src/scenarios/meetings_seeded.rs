@@ -24,6 +24,11 @@ const RICH_TITLE: &str = "Roadmap review";
 /// The seed's notes-only meeting, the one the drive deletes.
 const NOTES_ONLY_ID: &str = "5eed0000-0000-4000-8000-00000000a003";
 const NOTES_ONLY_TITLE: &str = "Vendor intro";
+/// First transcript line of the notes-only seed (`DetailHeader` names the
+/// title button "Rename meeting" per ADR 0061 and puts the title in its
+/// description, so the drive confirms the meeting loaded through its own
+/// transcript text).
+const NOTES_ONLY_LINE: &str = "Thanks for taking the call.";
 /// The store's Markdown golden for the roadmap review.
 const GOLDEN: &str = "crates/dettivo-storage/tests/goldens/meeting.md";
 
@@ -280,7 +285,7 @@ impl MeetingsSeeded {
             &json!({"cmd": "open", "route": "meetings.detail", "arg": NOTES_ONLY_ID}),
         )?;
         driver
-            .wait_for_label(app, NOTES_ONLY_TITLE, ctx.timeout)
+            .wait_for_label(app, NOTES_ONLY_LINE, ctx.timeout)
             .map_err(|e| format!("the notes-only meeting: {e}"))?;
         click_named(driver, app, "Delete meeting", ctx.timeout)?;
         driver
