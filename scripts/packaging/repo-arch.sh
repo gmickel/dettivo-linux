@@ -50,6 +50,6 @@ for file in "$name" dettivo.db dettivo.db.tar.zst dettivo.files dettivo.files.ta
   [ -f "$dir/$file" ] && [ -f "$dir/$file.sig" ] || fail "$file or its signature is missing"
   gpg --quiet --verify "$dir/$file.sig" "$dir/$file" 2>/dev/null || fail "$file.sig does not verify"
 done
-desc="$(tar -xOf "$dir/dettivo.db" --wildcards '*/desc')"
+desc="$(tar -xOf "$dir/dettivo.db" --wildcards '*/desc')" || fail "could not read desc from $dir/dettivo.db"
 grep -qx '%PGPSIG%' <<<"$desc" || fail "the database does not carry the package signature"
 echo "$dir"

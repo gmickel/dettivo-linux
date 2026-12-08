@@ -99,7 +99,7 @@ for file in dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst dettivo.db dettivo.db.tar.zst
   signer="$(gpg --status-fd 1 --verify "$dir/$file.sig" "$dir/$file" 2>/dev/null | awk '$2 == "VALIDSIG" { print $3; exit }')"
   [ "$signer" = "$(subkeys good)" ] || fail "$file.sig must be made by the chosen subkey"
 done
-desc="$(tar -xOf "$dir/dettivo.db" --wildcards '*/desc')"
+desc="$(tar -xOf "$dir/dettivo.db" --wildcards '*/desc')" || fail "could not read desc from $dir/dettivo.db"
 grep -qx '%PGPSIG%' <<<"$desc" || fail "the database must carry the package signature"
 "$scripts/repo-arch.sh" "$work/dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst" "$work/tree" >/dev/null 2>&1 &&
   fail "a non-empty repository directory must be refused"

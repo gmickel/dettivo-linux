@@ -91,7 +91,7 @@ while IFS= read -r module; do
     continue
   fi
   for name in dettivo-bin dettivo; do
-    deps="$(sed -n '/^depends=(/,/^)/p' "packaging/aur/$name/PKGBUILD")"
+    deps="$(sed -n '/^depends=(/,/^)/p' "packaging/aur/$name/PKGBUILD" || true)"
     if ! grep -q "'$pkg'" <<<"$deps"; then
       report "packaging/aur/$name/PKGBUILD depends lacks '$pkg', which qt/ links as Qt6::$module"
     fi
