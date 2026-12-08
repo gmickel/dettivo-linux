@@ -300,7 +300,7 @@ jobs:
               ;;
             opensuse)
               zypper --non-interactive refresh
-              zypper --non-interactive install --no-recommends --force-resolution git curl ca-certificates gpg2 createrepo_c python3 gh aws-cli
+              zypper --non-interactive install --no-recommends --force-resolution git curl ca-certificates gpg2 createrepo_c python3 gh aws-cli findutils
               ;;
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

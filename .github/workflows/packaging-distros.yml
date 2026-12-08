@@ -215,7 +215,7 @@ jobs:
               ;;
             opensuse)
               zypper --non-interactive refresh
-              zypper --non-interactive install --no-recommends --force-resolution git curl jq gpg2 ca-certificates createrepo_c
+              zypper --non-interactive install --no-recommends --force-resolution git curl jq gpg2 ca-certificates createrepo_c findutils
               ;;
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
