@@ -13,7 +13,7 @@
 %global __requires_exclude ^(libsherpa-onnx-c-api\\.so|libonnxruntime\\.so|libnemo_speech_asr.*\\.so|libDettivo.*\\.so|qt6qmlimport\\((Dettivo|DettivoStyle)(\\.[^)]+)?\\)).*$
 
 Name:           dettivo
-Version:        0.5.1
+Version:        0.6.0
 Release:        %{?_dettivo_release}%{!?_dettivo_release:1%{?dist}}
 Summary:        Speech workstation for Linux: dictation, meetings and history on local engines
 License:        GPL-3.0-or-later
@@ -109,5 +109,8 @@ MSG
 fi
 
 %changelog
+* Tue Dec 08 2026 Gordon Mickel <gordon@mickel.tech> - 0.6.0-1
+- Release 0.6.0.
+
 * Mon Dec 07 2026 Gordon Mickel <gordon@mickel.tech> - 0.5.1-1
 - Initial RPM package for Fedora and openSUSE Tumbleweed.
