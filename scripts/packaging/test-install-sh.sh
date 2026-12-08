@@ -145,7 +145,7 @@ expect() { # expect <status> <text> <os-release> [args...]
   out="$(run "$@")" || status=$?
   [ "$status" = "$want" ] || fail "$(basename "$1") $*: exit $status, wanted $want:
 $out"
-  printf '%s\n' "$out" | grep -qF -- "$text" || fail "$(basename "$1") $*: no \"$text\" in:
+  grep -qF -- "$text" <<<"$out" || fail "$(basename "$1") $*: no \"$text\" in:
 $out"
 }
 
@@ -160,8 +160,8 @@ expect 0 "tee -a $fresh" "$arch" --dry-run
 
 # Existing Arch entry, as pacman resolves it, includes and all.
 out="$(PACMAN_CONF="$included" run "$arch" --dry-run)" || fail "Dettivo's own entry in an include must be accepted: $out"
-printf '%s\n' "$out" | grep -q "already lists the signed \[dettivo\] repository" || fail "an included entry must be found"
-printf '%s\n' "$out" | grep -q "tee -a" && fail "a configured repository must not be added again"
+grep -q "already lists the signed \[dettivo\] repository" <<<"$out" || fail "an included entry must be found"
+grep -q "tee -a" <<<"$out" && fail "a configured repository must not be added again"
 PACMAN_CONF="$elsewhere" expect 1 "not file://$work/base/arch/\$arch" "$arch" --dry-run
 PACMAN_CONF="$unsigned" expect 1 "without PackageRequired" "$arch" --dry-run
 PACMAN_CONF="$trustall" expect 1 "without PackageTrustedOnly" "$arch" --dry-run

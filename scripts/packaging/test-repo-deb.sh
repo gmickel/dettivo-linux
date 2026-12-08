@@ -107,8 +107,8 @@ first_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | h
 last_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | tail -n 1)"
 [ "$first_upload" = "deb/debian-13/$d1_rel" ] || fail "deb must upload first: $first_upload"
 [ "$last_upload" = "deb/debian-13/dists/trixie/InRelease" ] || fail "InRelease must upload last: $last_upload"
-printf '%s\n' "$plan" | grep -q "$d1_rel (public, max-age=31536000, immutable)" || fail ".deb must be immutable"
-printf '%s\n' "$plan" | grep -q 'dists/trixie/InRelease (no-cache)' || fail "InRelease must be no-cache"
+grep -q "$d1_rel (public, max-age=31536000, immutable)" <<<"$plan" || fail ".deb must be immutable"
+grep -q 'dists/trixie/InRelease (no-cache)' <<<"$plan" || fail "InRelease must be no-cache"
 
 upload "$(publish base-other other)" "$work/tree-1" --dry-run >/dev/null 2>&1 &&
   fail "wrong KEY.gpg must fail"

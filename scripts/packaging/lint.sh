@@ -56,7 +56,7 @@ for name in dettivo-bin dettivo dettivo-engines-cuda; do
     err="$(mktemp)"
     if [ "$(id -u)" = 0 ]; then
       copy="$(mktemp -d)"
-      cp -r "$dir/." "$copy/"
+      cp -R "$dir/." "$copy/"
       chown -R nobody "$copy"
       want="$(cd "$copy" && runuser -u nobody -- env HOME=/tmp makepkg --printsrcinfo 2>"$err")" || { report "$dir: makepkg --printsrcinfo failed: $(tail -n 3 "$err")"; rm -r "$copy" "$err"; continue; }
       rm -r "$copy"
@@ -91,7 +91,8 @@ while IFS= read -r module; do
     continue
   fi
   for name in dettivo-bin dettivo; do
-    if ! sed -n '/^depends=(/,/^)/p' "packaging/aur/$name/PKGBUILD" | grep -q "'$pkg'"; then
+    deps="$(sed -n '/^depends=(/,/^)/p' "packaging/aur/$name/PKGBUILD")"
+    if ! grep -q "'$pkg'" <<<"$deps"; then
       report "packaging/aur/$name/PKGBUILD depends lacks '$pkg', which qt/ links as Qt6::$module"
     fi
   done

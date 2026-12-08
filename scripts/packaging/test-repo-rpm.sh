@@ -113,8 +113,8 @@ first_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | h
 last_upload="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | tail -n 1)"
 [ "$first_upload" = "rpm/fedora/x86_64/$rpm_rel" ] || fail "RPM must upload first: $first_upload"
 [ "$last_upload" = "rpm/fedora/x86_64/repodata/repomd.xml" ] || fail "repomd.xml must upload last: $last_upload"
-printf '%s\n' "$plan" | grep -q "$rpm_rel (public, max-age=31536000, immutable)" || fail "RPM must be immutable"
-printf '%s\n' "$plan" | grep -q 'repodata/repomd.xml (no-cache)' || fail "repomd.xml must be no-cache"
+grep -q "$rpm_rel (public, max-age=31536000, immutable)" <<<"$plan" || fail "RPM must be immutable"
+grep -q 'repodata/repomd.xml (no-cache)' <<<"$plan" || fail "repomd.xml must be no-cache"
 
 upload "$(publish base-other other)" "$work/tree-1" --dry-run >/dev/null 2>&1 &&
   fail "wrong KEY.gpg must fail"

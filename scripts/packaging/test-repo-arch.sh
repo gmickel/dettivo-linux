@@ -99,7 +99,8 @@ for file in dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst dettivo.db dettivo.db.tar.zst
   signer="$(gpg --status-fd 1 --verify "$dir/$file.sig" "$dir/$file" 2>/dev/null | awk '$2 == "VALIDSIG" { print $3; exit }')"
   [ "$signer" = "$(subkeys good)" ] || fail "$file.sig must be made by the chosen subkey"
 done
-tar -xOf "$dir/dettivo.db" --wildcards '*/desc' | grep -qx '%PGPSIG%' || fail "the database must carry the package signature"
+desc="$(tar -xOf "$dir/dettivo.db" --wildcards '*/desc')"
+grep -qx '%PGPSIG%' <<<"$desc" || fail "the database must carry the package signature"
 "$scripts/repo-arch.sh" "$work/dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst" "$work/tree" >/dev/null 2>&1 &&
   fail "a non-empty repository directory must be refused"
 cp "$work/dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst" "$work/dettivo-bin-debug-0.0.1-1-x86_64.pkg.tar.zst"
@@ -152,8 +153,8 @@ plan="$(upload "$good_base" "$work/tree" --dry-run)" || fail "a dry run over a t
 order="$(printf '%s\n' "$plan" | sed -n 's/^upload \([^ ]*\) .*/\1/p' | tr '\n' ' ')"
 [ "$order" = "arch/x86_64/dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst arch/x86_64/dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst.sig arch/x86_64/dettivo.files.sig arch/x86_64/dettivo.files arch/x86_64/dettivo.files.tar.zst.sig arch/x86_64/dettivo.files.tar.zst arch/x86_64/dettivo.db.tar.zst.sig arch/x86_64/dettivo.db.tar.zst arch/x86_64/dettivo.db.sig arch/x86_64/dettivo.db " ] ||
   fail "the package must go first and the databases last: $order"
-printf '%s\n' "$plan" | grep -q 'dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst (public, max-age=31536000, immutable)' || fail "packages must be immutable"
-printf '%s\n' "$plan" | grep -q 'arch/x86_64/dettivo.db (no-cache)' || fail "the database must be no-cache"
+grep -q 'dettivo-bin-0.0.1-1-x86_64.pkg.tar.zst (public, max-age=31536000, immutable)' <<<"$plan" || fail "packages must be immutable"
+grep -q 'arch/x86_64/dettivo.db (no-cache)' <<<"$plan" || fail "the database must be no-cache"
 upload "$(publish base-other other)" "$work/tree" --dry-run >/dev/null 2>&1 &&
   fail "a published key that is not the release key must stop the upload"
 upload "$(publish base-two good other)" "$work/tree" --dry-run >/dev/null 2>&1 &&

@@ -53,8 +53,9 @@ for db in "${databases[@]}"; do wanted+=("$db" "$db.sig"); done
 for file in "${wanted[@]}"; do
   [ -f "$arch/$file" ] && [ ! -L "$arch/$file" ] || fail "arch/x86_64/$file is missing or not a regular file"
 done
+wanted_list="$(printf '%s\n' "${wanted[@]}")"
 while IFS= read -r found; do
-  printf '%s\n' "${wanted[@]}" | grep -qxF "$found" || fail "unexpected file in the tree: ${found#./}"
+  grep -qxF -- "$found" <<<"$wanted_list" || fail "unexpected file in the tree: ${found#./}"
 done < <(cd "$tree" && find . -mindepth 1 ! -type d -printf '%P\n' | sed -e 's|^arch/x86_64/\([^/]*\)$|\1|;t' -e 's|^|/|')
 
 work="$(mktemp -d)"
