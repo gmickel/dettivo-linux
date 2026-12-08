@@ -228,8 +228,8 @@ pub fn call(cli: &Cli, client: &Client, method: &str, params: Option<&str>) -> R
 pub enum DictationCmd {
     /// dictation.start
     Start {
-        /// Language code or auto (default: [dictation] language).
-        #[arg(long)]
+        /// Language code or `auto` (default: `[dictation] language`).
+        #[arg(long, help = "Language code or auto (default: [dictation] language)")]
         language: Option<String>,
         /// raw, deterministic_polish (alias polish) or enhanced.
         #[arg(long)]
