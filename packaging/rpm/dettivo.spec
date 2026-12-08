@@ -6,9 +6,11 @@
 %define __brp_strip_static_archive %{nil}
 # Engine binaries load bundled libsherpa-onnx-c-api.so, libonnxruntime.so and
 # libnemo_speech_asr*.so beside themselves via $ORIGIN; do not expose them as
-# global system library provides.
+# global system library provides. Exclude Dettivo's own private QML modules and
+# optional Omarchy/Quickshell plugin files from automatic qt6qmlimport requires.
 %global __provides_exclude_from ^/usr/lib/dettivo/(engines|qml)/.*\\.so.*$
-%global __requires_exclude ^(libsherpa-onnx-c-api\\.so|libonnxruntime\\.so|libnemo_speech_asr.*\\.so|libDettivo.*\\.so).*$
+%global __requires_exclude_from ^/usr/share/dettivo/omarchy/.*$
+%global __requires_exclude ^(libsherpa-onnx-c-api\\.so|libonnxruntime\\.so|libnemo_speech_asr.*\\.so|libDettivo.*\\.so|qt6qmlimport\\((Dettivo|DettivoStyle)(\\.[^)]+)?\\)).*$
 
 Name:           dettivo
 Version:        0.5.1
