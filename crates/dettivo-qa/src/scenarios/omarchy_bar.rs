@@ -124,12 +124,15 @@ impl OmarchyBar {
             })
     }
 
-    /// The focused monitor's name and origin `(x, y)` from Hyprland.
-    fn focused_monitor() -> Result<(String, i64, i64), String> {
+    /// The focused monitor's name from Hyprland.
+    fn focused_monitor() -> Result<String, String> {
         let output = Command::new("hyprctl")
             .args(["monitors", "-j"])
             .output()
             .map_err(|e| format!("hyprctl monitors: {e}"))?;
+        if !output.status.success() {
+            return Err(format!("hyprctl monitors exited {}", output.status));
+        }
         let monitors: Value =
             serde_json::from_slice(&output.stdout).map_err(|e| format!("hyprctl monitors: {e}"))?;
         let focused = monitors
@@ -140,22 +143,18 @@ impl OmarchyBar {
                     .or_else(|| rows.first())
             })
             .ok_or("hyprctl reported no monitor")?;
-        Ok((
-            focused["name"].as_str().unwrap_or("").to_string(),
-            focused["x"].as_i64().unwrap_or(0),
-            focused["y"].as_i64().unwrap_or(0),
-        ))
+        focused["name"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .ok_or_else(|| "hyprctl reported a monitor without a name".into())
     }
 
     /// Global `grim -g` geometry for the widget section of the Omarchy bar on
     /// `monitor`: right third for a horizontal bar (top or bottom), bottom
-    /// third at full width for a vertical bar (left or right).
-    fn bar_widget_geometry(
-        layers: &Value,
-        monitor: &str,
-        mon_x: i64,
-        mon_y: i64,
-    ) -> Result<String, String> {
+    /// third at full width for a vertical bar (left or right). `hyprctl layers -j`
+    /// already reports global compositor coordinates.
+    fn bar_widget_geometry(layers: &Value, monitor: &str) -> Result<String, String> {
         let (bx, by, bw, bh) = layers
             .get(monitor)
             .and_then(|m| m.get("levels"))
@@ -172,7 +171,7 @@ impl OmarchyBar {
                 let y = l["y"].as_i64()?;
                 let w = l["w"].as_u64().filter(|&v| v > 0)?;
                 let h = l["h"].as_u64().filter(|&v| v > 0)?;
-                Some((mon_x + x, mon_y + y, w, h))
+                Some((x, y, w, h))
             })
             .ok_or_else(|| {
                 format!("hyprctl layers reported no visible omarchy-bar layer on {monitor}")
@@ -192,7 +191,7 @@ impl OmarchyBar {
 
     /// The widget third of the bar on the focused monitor, as `grim` cuts it.
     fn capture(ctx: &mut Context<'_>, name: &str) -> Result<std::path::PathBuf, String> {
-        let (monitor, mon_x, mon_y) = Self::focused_monitor()?;
+        let monitor = Self::focused_monitor()?;
         let output = Command::new("hyprctl")
             .args(["layers", "-j"])
             .output()
@@ -202,7 +201,7 @@ impl OmarchyBar {
         }
         let layers: Value =
             serde_json::from_slice(&output.stdout).map_err(|e| format!("hyprctl layers: {e}"))?;
-        let geometry = Self::bar_widget_geometry(&layers, &monitor, mon_x, mon_y)?;
+        let geometry = Self::bar_widget_geometry(&layers, &monitor)?;
         let file = ctx.evidence_dir.join(format!("bar-{name}.png"));
         let status = Command::new("grim")
             .args(["-g", &geometry])
@@ -362,29 +361,29 @@ mod tests {
             "DP-3": {
                 "levels": {
                     "2": [
-                        {"namespace": "omarchy-bar", "x": 0, "y": 1126, "w": 4096, "h": 26}
+                        {"namespace": "omarchy-bar", "x": 1920, "y": 1126, "w": 4096, "h": 26}
                     ]
                 }
             }
         });
         assert_eq!(
-            OmarchyBar::bar_widget_geometry(&horizontal, "DP-3", 1920, 0).unwrap(),
+            OmarchyBar::bar_widget_geometry(&horizontal, "DP-3").unwrap(),
             "4650,1126 1366x26"
         );
         let vertical = json!({
             "DP-3": {
                 "levels": {
                     "2": [
-                        {"namespace": "omarchy-bar", "x": 0, "y": 0, "w": 32, "h": 1200}
+                        {"namespace": "omarchy-bar", "x": 100, "y": 50, "w": 32, "h": 1200}
                     ]
                 }
             }
         });
         assert_eq!(
-            OmarchyBar::bar_widget_geometry(&vertical, "DP-3", 100, 50).unwrap(),
+            OmarchyBar::bar_widget_geometry(&vertical, "DP-3").unwrap(),
             "100,850 32x400"
         );
-        let err = OmarchyBar::bar_widget_geometry(&json!({}), "DP-3", 0, 0).unwrap_err();
+        let err = OmarchyBar::bar_widget_geometry(&json!({}), "DP-3").unwrap_err();
         assert!(err.contains("omarchy-bar"), "{err}");
     }
 
