@@ -91,8 +91,7 @@ impl Run<'_, '_> {
             self.pick(section, key, &before, &tabs[tabs.len() - 1], &tabs[0])
         } else if control == "combo box" {
             let items = self.popup_items(key, &element)?;
-            let mid = items.len() / 2;
-            self.pick(section, key, &before, &items[mid], &items[mid - 1])
+            self.pick(section, key, &before, &items[items.len() - 1], &items[0])
         } else {
             return Err(format!("{key}: no control kind for role {control:?}"));
         };
@@ -146,9 +145,7 @@ impl Run<'_, '_> {
                     .filter(|e| e.role == "list item" || e.role == "menu item")
                     .filter(|e| match (e.bounds, container) {
                         (Some((x, y, w, h)), Some((cx, cy, cw, ch))) if w > 0 && h > 0 => {
-                            let mx = x + w / 2;
-                            let my = y + h / 2;
-                            mx >= cx && mx < cx + cw && my >= cy && my < cy + ch
+                            x >= cx && x + w <= cx + cw && y >= cy && y + h <= cy + ch
                         }
                         (Some((_, _, w, h)), None) => w > 0 && h > 0,
                         _ => false,
