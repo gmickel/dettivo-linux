@@ -124,8 +124,8 @@ impl OmarchyBar {
             })
     }
 
-    /// The focused monitor's name and width from Hyprland.
-    fn focused_monitor() -> Result<(String, u64), String> {
+    /// The focused monitor's name, origin `(x, y)` and logical width from Hyprland.
+    fn focused_monitor() -> Result<(String, i64, i64, u64), String> {
         let output = Command::new("hyprctl")
             .args(["monitors", "-j"])
             .output()
@@ -144,23 +144,66 @@ impl OmarchyBar {
         let scale = focused["scale"].as_f64().unwrap_or(1.0).max(0.1);
         Ok((
             focused["name"].as_str().unwrap_or("").to_string(),
+            focused["x"].as_i64().unwrap_or(0),
+            focused["y"].as_i64().unwrap_or(0),
             (width as f64 / scale) as u64,
         ))
     }
 
+    /// Global `grim -g` geometry for the right third of the Omarchy bar on
+    /// `monitor`, reading its live layer rect (top or bottom) from `layers`.
+    fn bar_right_geometry(
+        layers: &Value,
+        monitor: &str,
+        mon_x: i64,
+        mon_y: i64,
+        mon_w: u64,
+    ) -> String {
+        let found = layers
+            .get(monitor)
+            .and_then(|m| m.get("levels"))
+            .and_then(Value::as_object)
+            .and_then(|levels| {
+                levels
+                    .values()
+                    .filter_map(Value::as_array)
+                    .flatten()
+                    .find(|l| l["namespace"].as_str() == Some("omarchy-bar"))
+            })
+            .and_then(|l| {
+                let x = l["x"].as_i64()?;
+                let y = l["y"].as_i64()?;
+                let w = l["w"].as_u64().filter(|&v| v > 0)?;
+                let h = l["h"].as_u64().filter(|&v| v > 0)?;
+                Some((mon_x + x, mon_y + y, w, h))
+            });
+        let (bx, by, bw, bh) = found.unwrap_or((mon_x, mon_y, mon_w, 30));
+        let offset = bw * 2 / 3;
+        let rx = bx + offset as i64;
+        let rw = bw.saturating_sub(offset).max(1);
+        format!("{rx},{by} {rw}x{bh}")
+    }
+
     /// The right third of the bar on the focused monitor, as `grim` cuts it.
     fn capture(ctx: &mut Context<'_>, name: &str) -> Result<std::path::PathBuf, String> {
-        let (monitor, width) = Self::focused_monitor()?;
-        let x = width * 2 / 3;
+        let (monitor, mon_x, mon_y, width) = Self::focused_monitor()?;
+        let layers = Command::new("hyprctl")
+            .args(["layers", "-j"])
+            .output()
+            .ok()
+            .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
+            .unwrap_or(Value::Null);
+        let geometry = Self::bar_right_geometry(&layers, &monitor, mon_x, mon_y, width);
         let file = ctx.evidence_dir.join(format!("bar-{name}.png"));
         let status = Command::new("grim")
-            .args(["-o", &monitor, "-g"])
-            .arg(format!("{x},0 {} 30", width - x))
+            .args(["-g", &geometry])
             .arg(&file)
             .status()
             .map_err(|e| format!("grim: {e}"))?;
         if !status.success() {
-            return Err(format!("grim exited {status} capturing the bar"));
+            return Err(format!(
+                "grim exited {status} capturing the bar ({geometry})"
+            ));
         }
         ctx.evidence.push(format!("bar-{name}.png"));
         Ok(file)
@@ -300,7 +343,30 @@ mod cleanup_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::judge;
+    use serde_json::json;
+
+    use super::{OmarchyBar, judge};
+
+    #[test]
+    fn bar_right_geometry_uses_live_layer_rect_and_monitor_offset() {
+        let layers = json!({
+            "DP-3": {
+                "levels": {
+                    "2": [
+                        {"namespace": "omarchy-bar", "x": 0, "y": 1126, "w": 4096, "h": 26}
+                    ]
+                }
+            }
+        });
+        assert_eq!(
+            OmarchyBar::bar_right_geometry(&layers, "DP-3", 1920, 0, 4096),
+            "4650,1126 1366x26"
+        );
+        assert_eq!(
+            OmarchyBar::bar_right_geometry(&json!({}), "DP-3", 0, 0, 3000),
+            "2000,0 1000x30"
+        );
+    }
 
     #[test]
     fn the_bar_must_change_while_listening_and_be_idle_again_after() {
