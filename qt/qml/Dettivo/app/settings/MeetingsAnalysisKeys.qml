@@ -60,7 +60,7 @@ Column {
 
         SettingRow {
             choices: ["off", "offer", "auto"]
-            hint: qsTr("off disables detection; offer publishes call events; auto records after disclosure")
+            hint: qsTr("default for detected calls: off, offer (events), or auto (after disclosure); per-app rules override")
             key: "meetings.auto.mode"
             kind: "choice"
             label: qsTr("Auto-detect calls")
