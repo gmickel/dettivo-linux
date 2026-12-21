@@ -75,8 +75,8 @@ pub fn write_wav(path: &Path, samples: &[i16]) -> std::io::Result<()> {
 }
 
 enum Mode {
-    /// `pw-play` on the cue files under the directory.
-    PwPlay(PathBuf),
+    /// `pw-play` (or a test stub) on the cue files under the directory.
+    PwPlay { dir: PathBuf, program: PathBuf },
     /// Append the cue name to the file.
     Mock(PathBuf),
     /// Nothing can play; the reason.
@@ -100,10 +100,20 @@ impl Player {
     pub fn new(dir: PathBuf, mock: Option<PathBuf>) -> Self {
         let mode = match mock {
             Some(file) => Mode::Mock(file),
-            None if on_path("pw-play") => Mode::PwPlay(dir),
+            None if on_path("pw-play") => Mode::PwPlay {
+                dir,
+                program: PathBuf::from("pw-play"),
+            },
             None => Mode::Unavailable("pw-play is not on PATH (pacman -S pipewire)".into()),
         };
         Self { mode }
+    }
+
+    #[cfg(test)]
+    fn with_program(dir: PathBuf, program: PathBuf) -> Self {
+        Self {
+            mode: Mode::PwPlay { dir, program },
+        }
     }
 
     /// Why nothing can play, when so.
@@ -128,13 +138,13 @@ impl Player {
                     .map_err(|e| e.to_string())?;
                 writeln!(f, "{}", cue.name()).map_err(|e| e.to_string())
             }
-            Mode::PwPlay(dir) => {
+            Mode::PwPlay { dir, program } => {
                 let path = dir.join(format!("{}.wav", cue.name()));
                 if !path.is_file() {
                     write_wav(&path, &synthesize(cue))
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                 }
-                Command::new("pw-play")
+                Command::new(program)
                     .arg(&path)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
@@ -150,7 +160,24 @@ impl Player {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+
     use super::*;
+
+    fn own_child_state(pid: u32, own_pid: u32) -> Option<char> {
+        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+        let mut ppid = None;
+        let mut state = None;
+        for line in status.lines() {
+            if let Some(rest) = line.strip_prefix("PPid:") {
+                ppid = rest.trim().parse::<u32>().ok();
+            } else if let Some(rest) = line.strip_prefix("State:") {
+                state = rest.trim().chars().next();
+            }
+        }
+        (ppid == Some(own_pid)).then_some(state).flatten()
+    }
 
     #[test]
     fn cues_are_short_and_written_as_wav() {
@@ -177,5 +204,73 @@ mod tests {
         player.play(Cue::Error).unwrap();
         assert_eq!(std::fs::read_to_string(&log).unwrap(), "start\nerror\n");
         assert!(player.unavailable_reason().is_none());
+    }
+
+    #[test]
+    fn pw_play_children_are_reaped_without_blocking_play() {
+        let dir = tempfile::tempdir().unwrap();
+        let pids_dir = dir.path().join("pids");
+        std::fs::create_dir(&pids_dir).unwrap();
+        let stub = dir.path().join("fake-pw-play");
+        std::fs::write(
+            &stub,
+            format!("#!/bin/sh\n: > \"{}/$$\"\nsleep 0.2\n", pids_dir.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let player = Player::with_program(dir.path().join("sounds"), stub);
+        let cues = [
+            Cue::Start,
+            Cue::Stop,
+            Cue::Error,
+            Cue::Start,
+            Cue::Stop,
+            Cue::Error,
+        ];
+        let started = Instant::now();
+        for cue in cues {
+            player.play(cue).unwrap();
+        }
+        assert!(
+            started.elapsed() < Duration::from_millis(600),
+            "play() blocked waiting for pw-play: {:?}",
+            started.elapsed()
+        );
+
+        let wait_started = Instant::now();
+        let pids: Vec<u32> = loop {
+            let found: Vec<u32> = std::fs::read_dir(&pids_dir)
+                .unwrap()
+                .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
+                .collect();
+            if found.len() == cues.len() {
+                break found;
+            }
+            assert!(
+                wait_started.elapsed() < Duration::from_secs(5),
+                "only {} of {} cue children started",
+                found.len(),
+                cues.len()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        };
+
+        let own_pid = std::process::id();
+        let reap_deadline = Instant::now() + Duration::from_secs(2);
+        let remaining: Vec<(u32, char)> = loop {
+            let alive: Vec<(u32, char)> = pids
+                .iter()
+                .filter_map(|&pid| own_child_state(pid, own_pid).map(|s| (pid, s)))
+                .collect();
+            if alive.is_empty() || Instant::now() >= reap_deadline {
+                break alive;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(
+            remaining.is_empty(),
+            "unreaped pw-play children remained after finishing: {remaining:?}"
+        );
     }
 }
