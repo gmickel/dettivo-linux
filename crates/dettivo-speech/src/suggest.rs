@@ -180,8 +180,13 @@ impl Piper {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("{}: {e}", self.binary.display()))?;
-        if let Some(mut stdin) = child.stdin.take() {
-            writeln!(stdin, "{text}").map_err(|e| format!("piper: {e}"))?;
+        if let Some(mut stdin) = child.stdin.take()
+            && let Err(e) = writeln!(stdin, "{text}")
+        {
+            drop(stdin);
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("piper: {e}"));
         }
         let out = child
             .wait_with_output()
