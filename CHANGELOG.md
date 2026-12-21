@@ -4,6 +4,15 @@ Every release of Dettivo for Linux is listed here in the [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-21
+
+Fixes a zombie process leak in `dettivod` when feedback sounds are enabled.
+
+### Fixed
+
+- Reap `pw-play` cue child processes on a background thread started before spawning `pw-play`, preventing `<defunct>` zombie processes from accumulating over long daemon uptimes without blocking the dictation state-transition path.
+- Terminate and reap `piper` child processes when writing to Piper's stdin fails during vocabulary sound-alike suggestions, avoiding leaked zombies or hangs on early-exiting or closed-stdin children.
+
 ## [0.6.0] - 2026-12-08
 
 Polish runs a local neural cleanup tagger by default, signed repositories bring native updates across Arch, Debian, Ubuntu, Fedora and openSUSE alongside a Nix flake for NixOS, and dictation and meetings gain call auto-detection, file transcription, spoken controls, per-site presets, custom speech models and an enumerated microphone picker.
