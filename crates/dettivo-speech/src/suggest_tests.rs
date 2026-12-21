@@ -223,20 +223,28 @@ fn early_exiting_piper_is_reaped_even_on_broken_stdin_pipe() {
     let bin = dir.path().join("bin");
     std::fs::create_dir(&bin).unwrap();
     let pid_file = dir.path().join("piper.pid");
+    // Close stdin and keep running with stdout/stderr open so a broken stdin
+    // write must terminate and reap the child instead of hanging or leaking.
     fake_piper(
         &bin,
         &format!(
-            "printf '%s\\n' \"$$\" > \"{}\"; echo 'voice failed to load' >&2; exit 3",
+            "printf '%s\\n' \"$$\" > \"{}\"; exec <&-; exec sleep 30",
             pid_file.display()
         ),
     );
     let path = std::env::join_paths([&bin]).unwrap();
     let piper = Piper::find(dir.path(), Some(&path), None).unwrap();
     let model = &piper.voices[0].1;
-    // Larger than the 64 KiB Linux pipe buffer so writeln! hits BrokenPipe
-    // once piper exits without reading stdin.
+    // Larger than the 64 KiB Linux pipe buffer so writeln! hits BrokenPipe.
     let big = "a".repeat(128 * 1024);
+    let started = std::time::Instant::now();
     let err = piper.speak(model, &big).unwrap_err();
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "speak hung after broken stdin pipe: {:?}",
+        started.elapsed()
+    );
+    assert!(err.starts_with("piper: "), "{err}");
 
     let pid: u32 = std::fs::read_to_string(&pid_file)
         .unwrap()
@@ -252,8 +260,4 @@ fn early_exiting_piper_is_reaped_even_on_broken_stdin_pipe() {
                 == Some(own_pid)
         });
     assert!(!still_child, "piper child {pid} remained unreaped");
-    assert!(
-        err.contains("voice failed to load"),
-        "expected piper stderr after reaping, got: {err}"
-    );
 }

@@ -95,28 +95,19 @@ fn on_path(tool: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Reaps a cue child off the caller's thread so finished `pw-play` processes
-/// do not accumulate as zombies; falls back to waiting inline if a reaper
-/// thread cannot start.
-fn reap(mut child: Child) {
+/// Starts a background reaper before spawning `pw-play` so a thread-creation
+/// failure never forces `play` to wait inline on the cue path.
+fn start_reaper() -> Result<mpsc::Sender<Child>, String> {
     let (tx, rx) = mpsc::channel::<Child>();
-    let spawned = std::thread::Builder::new()
+    std::thread::Builder::new()
         .name("pw-play-reap".into())
         .spawn(move || {
             if let Ok(mut child) = rx.recv() {
                 let _ = child.wait();
             }
-        });
-    match spawned {
-        Ok(_) => {
-            if let Err(mpsc::SendError(mut child)) = tx.send(child) {
-                let _ = child.wait();
-            }
-        }
-        Err(_) => {
-            let _ = child.wait();
-        }
-    }
+        })
+        .map_err(|e| format!("pw-play reaper: {e}"))?;
+    Ok(tx)
 }
 
 impl Player {
@@ -169,14 +160,16 @@ impl Player {
                     write_wav(&path, &synthesize(cue))
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                 }
-                Command::new(program)
+                let reaper = start_reaper()?;
+                let child = Command::new(program)
                     .arg(&path)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .spawn()
-                    .map(reap)
-                    .map_err(|e| format!("pw-play: {e}"))
+                    .map_err(|e| format!("pw-play: {e}"))?;
+                let _ = reaper.send(child);
+                Ok(())
             }
             Mode::Unavailable(r) => Err(r.clone()),
         }
