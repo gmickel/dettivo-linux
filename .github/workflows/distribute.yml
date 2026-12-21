@@ -286,7 +286,7 @@ jobs:
           - distro: fedora
             image: docker.io/library/fedora:44@sha256:b189269dfee735c54ebcd3b4e43ff2dc0d4a4b07855468970217c9df57968eb0
           - distro: opensuse
-            image: registry.opensuse.org/opensuse/tumbleweed:latest@sha256:1b8fb91f298b7a91decd814074ec33b81da4317767c87b964c07d8cde3c7ae78
+            image: registry.opensuse.org/opensuse/tumbleweed:latest@sha256:4c0a825daac4ad1aff43f78e19ded3562b6af36f31548a97b91794dcc150ada7
     container:
       image: ${{ matrix.image }}
     steps:
