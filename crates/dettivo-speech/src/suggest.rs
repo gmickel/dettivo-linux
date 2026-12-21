@@ -180,9 +180,10 @@ impl Piper {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("{}: {e}", self.binary.display()))?;
-        if let Some(mut stdin) = child.stdin.take() {
-            writeln!(stdin, "{text}").map_err(|e| format!("piper: {e}"))?;
-        }
+        let write_result = child
+            .stdin
+            .take()
+            .map(|mut stdin| writeln!(stdin, "{text}"));
         let out = child
             .wait_with_output()
             .map_err(|e| format!("piper: {e}"))?;
@@ -190,6 +191,9 @@ impl Piper {
             let stderr = String::from_utf8_lossy(&out.stderr);
             let tail = stderr.lines().last().unwrap_or("no audio");
             return Err(format!("piper could not speak {text:?}: {tail}"));
+        }
+        if let Some(Err(e)) = write_result {
+            return Err(format!("piper: {e}"));
         }
         Ok(out
             .stdout

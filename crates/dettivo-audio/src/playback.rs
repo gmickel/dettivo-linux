@@ -5,7 +5,8 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc;
 
 use crate::SAMPLE_RATE;
 
@@ -94,6 +95,30 @@ fn on_path(tool: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Reaps a cue child off the caller's thread so finished `pw-play` processes
+/// do not accumulate as zombies; falls back to waiting inline if a reaper
+/// thread cannot start.
+fn reap(mut child: Child) {
+    let (tx, rx) = mpsc::channel::<Child>();
+    let spawned = std::thread::Builder::new()
+        .name("pw-play-reap".into())
+        .spawn(move || {
+            if let Ok(mut child) = rx.recv() {
+                let _ = child.wait();
+            }
+        });
+    match spawned {
+        Ok(_) => {
+            if let Err(mpsc::SendError(mut child)) = tx.send(child) {
+                let _ = child.wait();
+            }
+        }
+        Err(_) => {
+            let _ = child.wait();
+        }
+    }
+}
+
 impl Player {
     /// A player writing the cue files under `dir` and playing them with
     /// `pw-play`; `mock` names the QA log file instead.
@@ -150,7 +175,7 @@ impl Player {
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .spawn()
-                    .map(|_| ())
+                    .map(reap)
                     .map_err(|e| format!("pw-play: {e}"))
             }
             Mode::Unavailable(r) => Err(r.clone()),
