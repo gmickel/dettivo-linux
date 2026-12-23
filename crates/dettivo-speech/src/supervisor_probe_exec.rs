@@ -297,12 +297,25 @@ impl Supervisor {
     }
 }
 
-pub(super) fn query_devices(process: &mut EngineProcess) -> Vec<DeviceInfo> {
-    match process.call("devices", json!({}), &[], DEVICES_TIMEOUT, |_| {}) {
+/// Queries the child process's ranked GPU inventory without loading weights.
+/// Returns `Some(devices)` when the child answered or explicitly rejected the
+/// unknown `devices` request (`bad_request` on an older engine binary), and
+/// `None` on a transient timeout or transport error so the caller does not
+/// cache an empty inventory and disable iGPU parking.
+pub(super) fn query_devices(process: &mut EngineProcess) -> Option<Vec<DeviceInfo>> {
+    decode_devices_result(process.call("devices", json!({}), &[], DEVICES_TIMEOUT, |_| {}))
+}
+
+fn decode_devices_result(res: Result<Value, EngineError>) -> Option<Vec<DeviceInfo>> {
+    match res {
         Ok(v) => serde_json::from_value::<DevicesResult>(v)
-            .map(|r| r.devices)
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
+            .ok()
+            .map(|r| r.devices),
+        Err(EngineError::Engine { code, .. }) if code == "bad_request" => Some(Vec::new()),
+        Err(e) => {
+            tracing::warn!(error = %e, "devices query failed; skipping inventory cache");
+            None
+        }
     }
 }
 
@@ -400,4 +413,38 @@ fn verify_pass_backend(value: &Value, expected: Backend) -> Result<(), EngineErr
         )));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decode_devices_distinguishes_legacy_bad_request_from_transient_errors() {
+        let valid = decode_devices_result(Ok(json!({
+            "devices": [{"kind": "integrated", "name": "AMD Radeon 610M", "memory_total": 512}]
+        })));
+        assert_eq!(
+            valid.as_deref().and_then(integrated_only_device).as_deref(),
+            Some("AMD Radeon 610M")
+        );
+
+        let legacy = decode_devices_result(Err(EngineError::Engine {
+            code: "bad_request".into(),
+            message: "unknown request \"devices\"".into(),
+        }));
+        assert_eq!(legacy, Some(Vec::new()));
+
+        let transport = decode_devices_result(Err(EngineError::Transport("timed out".into())));
+        assert!(transport.is_none());
+
+        let internal = decode_devices_result(Err(EngineError::Engine {
+            code: "internal".into(),
+            message: "transient".into(),
+        }));
+        assert!(internal.is_none());
+
+        let malformed = decode_devices_result(Ok(json!({"unexpected": true})));
+        assert!(malformed.is_none());
+    }
 }

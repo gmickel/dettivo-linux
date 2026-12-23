@@ -54,11 +54,13 @@ impl Supervisor {
         };
         let devices = match s.devices_inventory.as_ref() {
             Some(inv) => inv.clone(),
-            None => {
-                let inv = query_devices(s.process.as_mut().expect("spawned"));
-                s.devices_inventory = Some(inv.clone());
-                inv
-            }
+            None => match query_devices(s.process.as_mut().expect("spawned")) {
+                Some(inv) => {
+                    s.devices_inventory = Some(inv.clone());
+                    inv
+                }
+                None => return AutoPlan::Default,
+            },
         };
         let Some(device_name) = integrated_only_device(&devices) else {
             return AutoPlan::Default;

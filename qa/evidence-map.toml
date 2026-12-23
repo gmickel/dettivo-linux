@@ -6038,3 +6038,114 @@ rids = ["R8"]
 kind = "docs"
 ref = "NOTICE.md"
 note = "NOTICE.md lists the added crate attributions."
+
+[[spec]]
+id = "auto-backend-probes-integrated-gpus"
+
+[[spec.route]]
+rids = ["R1"]
+kind = "unit"
+ref = "dettivo-engine-proto::rank_gpus_orders_discrete_before_integrated_then_most_memory"
+note = "The shared ggml device ranker orders discrete GPUs ahead of integrated GPUs and breaks ties by total memory."
+
+[[spec.route]]
+rids = ["R2"]
+kind = "unit"
+ref = "dettivo-engine-proto::default_wire_loaded_result_decodes_on_old_strict_daemon"
+note = "LoadedResult carries optional device_kind and device_name gated by DETTIVO_ENGINE_DEVICE_METADATA=1 so older strict daemons keep decoding."
+
+[[spec.route]]
+rids = ["R2"]
+kind = "unit"
+ref = "dettivo-engine-proto::every_request_and_event_name_has_a_fixture"
+note = "The engine protocol fixtures cover devices and round-trip byte-stable."
+
+[[spec.route]]
+rids = ["R3"]
+kind = "unit"
+ref = "dettivo-engine-proto::a_vulkan_preference_is_vulkan_or_a_refusal_never_the_cpu"
+note = "Explicit vulkan refuses rather than falling back to CPU, and explicit cpu / DETTIVO_FORCE_CPU=1 stay on CPU."
+
+[[spec.route]]
+rids = ["R3", "R4"]
+kind = "unit"
+ref = "dettivo-speech::discrete_hybrid_and_explicit_vulkan_never_probe_or_pin_cpu"
+note = "Discrete GPUs, hybrid discrete+integrated hosts, and explicit vulkan never run a probe or write the probe cache."
+
+[[spec.route]]
+rids = ["R5"]
+kind = "unit"
+ref = "dettivo-speech::vulkan_needs_the_clear_margin_to_beat_cpu"
+note = "Vulkan wins only when <= 0.85x CPU wall time; ties and slower iGPUs choose CPU."
+
+[[spec.route]]
+rids = ["R5"]
+kind = "unit"
+ref = "dettivo-speech::probe_clip_decodes_four_seconds_of_real_speech"
+note = "The bundled mu-law probe asset decodes to 4 seconds of non-silent 16 kHz speech."
+
+[[spec.route]]
+rids = ["R5"]
+kind = "unit"
+ref = "dettivo-speech::custom_manifest_with_relative_driver_invalidates_on_driver_update_and_order"
+note = "ProbeCache fingerprints Vulkan ICD manifests, relative driver libraries, loader order, and loader filter env vars."
+
+[[spec.route]]
+rids = ["R5", "R6"]
+kind = "unit"
+ref = "dettivo-speech::slow_igpu_loads_cpu_first_caches_skips_vulkan_and_refreshes_policy_on_reuse"
+note = "Uncached integrated-only hosts load CPU directly on the serving slot, probe off-slot, cache CPU, and skip Vulkan on subsequent starts."
+
+[[spec.route]]
+rids = ["R6"]
+kind = "unit"
+ref = "dettivo-speech::fast_igpu_stages_warms_and_promotes_vulkan_off_slot"
+note = "Fast integrated GPUs stage and warm Vulkan off-slot before atomic promotion."
+
+[[spec.route]]
+rids = ["R6"]
+kind = "unit"
+ref = "dettivo-speech::llm_serves_uncached_on_cpu_probes_at_1024_context_and_preserves_concurrent_cache"
+note = "Uncached LLM serves on CPU, probes at context_length 1024, and serializes concurrent cache updates with speech."
+
+[[spec.route]]
+rids = ["R6"]
+kind = "unit"
+ref = "dettivo-speech::failed_probe_pins_cpu_without_retrying_on_next_request"
+note = "Failed probes or Vulkan CPU-fallback passes pin CPU in memory without retrying on every request."
+
+[[spec.route]]
+rids = ["R6"]
+kind = "unit"
+ref = "dettivo-speech::returning_from_explicit_cpu_to_auto_runs_probe_instead_of_stranding"
+note = "Switching back from explicit cpu to auto enqueues and completes the probe instead of stranding."
+
+[[spec.route]]
+rids = ["R7"]
+kind = "unit"
+ref = "dettivo-cli::engine_rows_show_device_kind_probe_verdict_and_integrated_hint"
+note = "dettivo doctor reports device_kind, device_name, model-tagged cached probe verdicts, daemon cache path, and unprobed integrated-GPU hints."
+
+[[spec.route]]
+rids = ["R7"]
+kind = "contract"
+ref = "crates/dettivo-proto/fixtures/speech/engines.json"
+note = "speech.engines carries optional device metadata, backend_preference, backend_hint, and probe_cache_path without adding a new IPC method."
+
+[[spec.route]]
+rids = ["R8"]
+kind = "unit"
+ref = "dettivo-speech::the_tier_follows_the_override_the_device_and_the_engines"
+note = "tier::detect reports the chosen execution backend and trusts live loaded backend evidence."
+
+[[spec.route]]
+rids = ["R9"]
+kind = "docs"
+ref = "docs/adr/0115-auto-backend-ranks-discrete-gpus-and-probes-integrated-gpus.md"
+note = "ADR 0115 documents discrete-first ranking, the integrated-GPU micro-probe, cache invalidation, and doctor reporting."
+
+[[spec.route]]
+rids = ["R9"]
+kind = "docs"
+ref = "docs/engines.md"
+note = "docs/engines.md documents discrete-first selection, integrated-GPU probing, and cache invalidation."
