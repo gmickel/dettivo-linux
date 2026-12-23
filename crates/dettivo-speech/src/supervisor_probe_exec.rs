@@ -308,9 +308,15 @@ pub(super) fn query_devices(process: &mut EngineProcess) -> Option<Vec<DeviceInf
 
 fn decode_devices_result(res: Result<Value, EngineError>) -> Option<Vec<DeviceInfo>> {
     match res {
-        Ok(v) => serde_json::from_value::<DevicesResult>(v)
-            .ok()
-            .map(|r| r.devices),
+        Ok(v) if v.get("devices").is_some_and(Value::is_array) => {
+            serde_json::from_value::<DevicesResult>(v)
+                .ok()
+                .map(|r| r.devices)
+        }
+        Ok(_) => {
+            tracing::warn!("devices query returned malformed payload; skipping inventory cache");
+            None
+        }
         Err(EngineError::Engine { code, .. }) if code == "bad_request" => Some(Vec::new()),
         Err(e) => {
             tracing::warn!(error = %e, "devices query failed; skipping inventory cache");
@@ -443,6 +449,12 @@ mod tests {
             message: "transient".into(),
         }));
         assert!(internal.is_none());
+
+        let empty_ok = decode_devices_result(Ok(json!({"devices": []})));
+        assert_eq!(empty_ok, Some(Vec::new()));
+
+        let missing_field = decode_devices_result(Ok(json!({})));
+        assert!(missing_field.is_none());
 
         let malformed = decode_devices_result(Ok(json!({"unexpected": true})));
         assert!(malformed.is_none());

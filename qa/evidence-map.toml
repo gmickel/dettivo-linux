@@ -6058,13 +6058,25 @@ note = "LoadedResult carries optional device_kind and device_name gated by DETTI
 rids = ["R2"]
 kind = "unit"
 ref = "dettivo-engine-proto::every_request_and_event_name_has_a_fixture"
-note = "The engine protocol fixtures cover devices and round-trip byte-stable."
+note = "The engine protocol fixture set includes the devices request and response."
+
+[[spec.route]]
+rids = ["R2"]
+kind = "unit"
+ref = "dettivo-engine-proto::every_fixture_round_trips_byte_stable"
+note = "Every engine protocol fixture including devices round-trips byte-stable."
 
 [[spec.route]]
 rids = ["R3"]
 kind = "unit"
 ref = "dettivo-engine-proto::a_vulkan_preference_is_vulkan_or_a_refusal_never_the_cpu"
-note = "Explicit vulkan refuses rather than falling back to CPU, and explicit cpu / DETTIVO_FORCE_CPU=1 stay on CPU."
+note = "Explicit vulkan chooses Vulkan or refuses rather than falling back to CPU."
+
+[[spec.route]]
+rids = ["R3"]
+kind = "unit"
+ref = "dettivo-engine-proto::forced_cpu_and_cpu_preference_win"
+note = "Explicit cpu and DETTIVO_FORCE_CPU=1 always choose CPU."
 
 [[spec.route]]
 rids = ["R3", "R4"]
