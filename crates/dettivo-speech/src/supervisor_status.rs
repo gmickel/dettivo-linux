@@ -115,6 +115,7 @@ impl Supervisor {
 
     /// Stops every engine (daemon shutdown).
     pub fn shutdown(&self) {
+        self.shutdown_probes();
         for (_, slot) in self.slots.lock().unwrap_or_else(|p| p.into_inner()).drain() {
             let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
             if let Some(mut p) = s.process.take() {
@@ -189,7 +190,11 @@ impl Supervisor {
                 }
                 s.loaded = None;
                 s.params = None;
+                s.requested_preference = None;
+                s.devices_inventory = None;
+                s.generation += 1;
                 s.fallback.clear();
+                self.cancel_slot_probe(&binary);
                 stopped += 1;
                 self.transition(
                     &mut s,
@@ -204,5 +209,29 @@ impl Supervisor {
             }
         }
         stopped
+    }
+
+    /// Runs `f` against `binary`'s process when one is alive and not
+    /// serving a request right now; `None` when it is not running, `Busy`
+    /// when a request holds it.
+    pub fn with_running<T>(
+        &self,
+        binary: &str,
+        f: impl FnOnce(&mut EngineProcess) -> T,
+    ) -> Option<Result<T, crate::EngineError>> {
+        let slot = self
+            .slots
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(binary)
+            .cloned()?;
+        let Ok(mut s) = slot.try_lock() else {
+            return Some(Err(crate::EngineError::Busy));
+        };
+        let process = s.process.as_mut()?;
+        if !process.alive() {
+            return None;
+        }
+        Some(Ok(f(process)))
     }
 }

@@ -74,6 +74,7 @@ fn main() {
         .unwrap_or_else(|| out.join("archives"));
     let source = fetch::sources(&out.join("source"), &archives, ARCHIVES);
     let nemo = source.join("nemo-speech");
+    patch_cpu_only_init(&nemo);
     let prefix = sentencepiece(&source.join("sentencepiece"), &out);
     let lib = compile(&nemo, &prefix, &out);
     println!("cargo:lib_dir={}", lib.display());
@@ -129,6 +130,57 @@ fn sentencepiece(source: &Path, out: &Path) -> PathBuf {
     )
     .expect("sentencepiece header");
     out.join("deps")
+}
+
+/// Patches NeMo-Speech.cpp's `BackendManager::init_backends()` so a CPU-only
+/// load (`!params.use_gpu && borrowed_gpu_backend_ == nullptr`) initializes the
+/// CPU backend directly via `ggml_backend_cpu_init()` instead of calling
+/// `ggml_backend_dev_count()`, which would otherwise initialize ggml's Vulkan
+/// registry on CPU / `DETTIVO_FORCE_CPU=1` loads.
+fn patch_cpu_only_init(nemo: &Path) {
+    let path = nemo.join("src/runtime/ggml/backend.cpp");
+    let text = fs::read_to_string(&path).expect("read backend.cpp");
+    const MARKER: &str = "DETTIVO_CPU_ONLY_INIT_PATCH";
+    if text.contains(MARKER) {
+        return;
+    }
+    let anchor = "    auto dev_count = ggml_backend_dev_count();";
+    let replacement = concat!(
+        "    // DETTIVO_CPU_ONLY_INIT_PATCH: skip ggml device registry on CPU-only loads.\n",
+        "    if (borrowed_gpu_backend_ == nullptr && !params.use_gpu) {\n",
+        "        ggml_backend_t backend_cpu = ggml_backend_cpu_init();\n",
+        "        if (backend_cpu == nullptr) {\n",
+        "            throw std::runtime_error(\"failed to initialize CPU backend\");\n",
+        "        }\n",
+        "        GGMLF_LOG_INFO(\"Using CPU backend (direct)\\n\");\n",
+        "        backends.emplace_back(backend_cpu);\n",
+        "        auto* cpu_dev = ggml_backend_get_device(backend_cpu);\n",
+        "        auto* cpu_reg = cpu_dev ? ggml_backend_dev_backend_reg(cpu_dev) : nullptr;\n",
+        "        if (cpu_dev && cpu_reg) {\n",
+        "            auto get_extra_bufts_fn = (ggml_backend_dev_get_extra_bufts_t)\n",
+        "                ggml_backend_reg_get_proc_address(cpu_reg, \"ggml_backend_dev_get_extra_bufts\");\n",
+        "            if (get_extra_bufts_fn) {\n",
+        "                ggml_backend_buffer_type_t* extra_bufts = get_extra_bufts_fn(cpu_dev);\n",
+        "                while (extra_bufts && *extra_bufts) {\n",
+        "                    buft_list.emplace_back(cpu_dev, *extra_bufts);\n",
+        "                    ++extra_bufts;\n",
+        "                }\n",
+        "            }\n",
+        "        }\n",
+        "        buft_list.emplace_back(cpu_dev, ggml_backend_cpu_buffer_type());\n",
+        "        return;\n",
+        "    }\n",
+        "    auto dev_count = ggml_backend_dev_count();",
+    );
+    let patched = text
+        .replacen(
+            "#include \"runtime.h\"",
+            "#include \"ggml-cpu.h\"\n#include \"runtime.h\"",
+            1,
+        )
+        .replacen(anchor, replacement, 1);
+    assert!(patched.contains(MARKER), "failed to patch backend.cpp");
+    fs::write(&path, patched).expect("write patched backend.cpp");
 }
 
 fn on(enabled: bool) -> &'static str {

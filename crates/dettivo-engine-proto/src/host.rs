@@ -13,8 +13,9 @@ use serde_json::{Value, json};
 
 use crate::frame::{Frame, FrameError, bytes_to_pcm, read_frame, write_frame};
 use crate::messages::{
-    CancelParams, DetectSpeechParams, DetectSpeechResult, Empty, ErrorEvent, FeedSpeechParams,
-    FeedSpeechResult, LoadParams, LoadedResult, RecognizeParams, RecognizeResult, StatusResult,
+    CancelParams, DetectSpeechParams, DetectSpeechResult, DeviceInfo, DevicesResult, Empty,
+    ErrorEvent, FeedSpeechParams, FeedSpeechResult, LoadParams, LoadedResult, RecognizeParams,
+    RecognizeResult, StatusResult,
 };
 
 /// Why loading or recognizing failed; `code` is a protocol error code.
@@ -48,6 +49,11 @@ impl std::error::Error for EngineError {}
 pub trait SpeechEngine: Sized {
     /// Loads the model named by `params` on the backend it asks for.
     fn load(params: &LoadParams, force_cpu: bool) -> Result<Self, EngineError>;
+    /// Lists available GPU devices in ranked discrete-first order without
+    /// loading model weights; CPU-only engines return an empty list.
+    fn devices() -> Vec<DeviceInfo> {
+        Vec::new()
+    }
     /// The `loaded` payload (model, backend, reason).
     fn loaded(&self) -> LoadedResult;
     /// Recognizes 16 kHz mono samples, reporting progress in 0..1.
@@ -140,7 +146,7 @@ pub fn serve<E: SpeechEngine>(force_cpu: bool) -> ExitCode {
                     drop(engine.take());
                     match E::load(&p, force_cpu) {
                         Ok(e) => {
-                            let loaded = e.loaded();
+                            let loaded = e.loaded().for_wire();
                             engine = Some(e);
                             let _ = send(
                                 &mut out,
@@ -166,6 +172,14 @@ pub fn serve<E: SpeechEngine>(force_cpu: bool) -> ExitCode {
                 tracing::info!("model unloaded");
                 Frame::response(id, "unload", json!({}))
             }
+            "devices" => Frame::response(
+                id,
+                "devices",
+                serde_json::to_value(DevicesResult {
+                    devices: if force_cpu { Vec::new() } else { E::devices() },
+                })
+                .unwrap_or(Value::Null),
+            ),
             "status" => {
                 let loaded = engine.as_ref().map(E::loaded);
                 Frame::response(

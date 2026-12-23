@@ -194,6 +194,7 @@ fn engine_rows_show_device_kind_probe_verdict_and_integrated_hint() {
             "entries": [
                 {
                     "engine": "dettivo-engine-parakeet",
+                    "model": "parakeet.gguf",
                     "winner": "cpu",
                     "device_name": "AMD Radeon 610M",
                     "cpu_ms": 150.7,
@@ -209,20 +210,20 @@ fn engine_rows_show_device_kind_probe_verdict_and_integrated_hint() {
     );
     assert!(
         text.contains(
-            "dettivo-engine-whisper running on vulkan (NVIDIA GeForce RTX 4090, discrete), warm"
+            "dettivo-engine-whisper running on vulkan (NVIDIA GeForce RTX 4090, discrete), warm; Vulkan backend built in"
         ),
         "{text}"
     );
     assert!(
-        text.contains("dettivo-engine-nemotron running on vulkan (AMD Radeon 610M, integrated), warm; hint: integrated GPU under auto; set [engines.diarize] backend = \"cpu\" if CPU is faster"),
+        text.contains("dettivo-engine-nemotron running on vulkan (AMD Radeon 610M, integrated), warm; ggml Vulkan device 0 loaded the model (AMD Radeon 610M); hint: integrated GPU under auto; set [engines.diarize] backend = \"cpu\" if CPU is faster"),
         "{text}"
     );
     assert!(
-        text.contains("dettivo-engine-llm running on vulkan (AMD Radeon 610M, integrated), warm\n"),
+        text.contains("dettivo-engine-llm running on vulkan (AMD Radeon 610M, integrated), warm; Vulkan device Vulkan0 (AMD Radeon 610M)\n"),
         "explicit vulkan on integrated GPU must not print an auto hint:\n{text}"
     );
     assert!(
-        text.contains("probe     dettivo-engine-parakeet -> cpu (151 ms CPU vs 266 ms Vulkan on AMD Radeon 610M)"),
+        text.contains("probe     dettivo-engine-parakeet [parakeet.gguf] -> cpu (151 ms CPU vs 266 ms Vulkan on AMD Radeon 610M)"),
         "{text}"
     );
     assert!(
@@ -230,5 +231,26 @@ fn engine_rows_show_device_kind_probe_verdict_and_integrated_hint() {
             "probe     cache /home/u/.cache/dettivo/backend-probe.json (remove to re-probe)"
         ),
         "{text}"
+    );
+
+    // Parked CPU engine with no cache entry yet still shows the cache path.
+    let parked = json!({
+        "engines": [{
+            "binary": "dettivo-engine-parakeet",
+            "running": true,
+            "backend": "cpu",
+            "warm": true,
+            "device_kind": "cpu",
+            "reason": "CPU while probing integrated GPU (AMD Radeon 610M)"
+        }],
+        "backend_probe": {
+            "cache_path": "/home/u/.cache/dettivo/backend-probe.json",
+            "entries": []
+        }
+    });
+    assert!(
+        human(&parked).contains("probe     cache /home/u/.cache/dettivo/backend-probe.json"),
+        "{}",
+        human(&parked)
     );
 }

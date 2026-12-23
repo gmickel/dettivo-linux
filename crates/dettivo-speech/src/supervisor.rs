@@ -4,11 +4,11 @@
 //! load. One instance per engine binary, requests serialised per engine.
 //! The `SttEngine` implementations over it live in `engines`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use dettivo_engine_proto::{Backend, BackendPreference, LoadParams, LoadedResult};
+use dettivo_engine_proto::{Backend, BackendPreference, DeviceInfo, LoadParams, LoadedResult};
 use serde_json::Value;
 
 use crate::EngineError;
@@ -40,8 +40,13 @@ struct Slot {
     params: Option<LoadParams>,
     /// The caller's requested backend preference before cache/fallback routing.
     requested_preference: Option<BackendPreference>,
-    /// Queued off-slot integrated-GPU probe waiting to be spawned.
-    pending_probe: Option<probe::ProbeJob>,
+    /// Monotonic counter bumped on every load, unload, discard, crash, or
+    /// preference change so an off-slot probe promotion never overwrites a
+    /// newer configuration.
+    generation: u64,
+    /// Cached `devices` inventory of the current child process (cleared on
+    /// respawn/unload/discard).
+    devices_inventory: Option<Vec<DeviceInfo>>,
     /// An automatic load held on the CPU after the GPU failed it
     /// (Whisper's GPU load failed, an engine crashed on the GPU or ran out
     /// of its memory), until the hold passes, an unload or a new selection.
@@ -66,8 +71,9 @@ pub struct Supervisor {
     /// Real requests per engine that have asked and not finished; a
     /// warm-up yields to them.
     pending: Mutex<HashMap<String, usize>>,
-    /// Engines currently running an automatic integrated-GPU probe.
-    probing: Mutex<HashSet<String>>,
+    /// Coordinated background integrated-GPU probe state (queued jobs,
+    /// running workers, shutdown abort flags, and terminal-failure CPU pins).
+    probes: Mutex<probe::ProbeState>,
 }
 
 impl Supervisor {
@@ -79,7 +85,7 @@ impl Supervisor {
             snapshots: Mutex::new(HashMap::new()),
             hook: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
-            probing: Mutex::new(HashSet::new()),
+            probes: Mutex::new(probe::ProbeState::default()),
         })
     }
 
@@ -123,7 +129,8 @@ impl Supervisor {
                     loaded: None,
                     params: None,
                     requested_preference: None,
-                    pending_probe: None,
+                    generation: 0,
+                    devices_inventory: None,
                     fallback: Fallback::default(),
                     crashes: 0,
                     next_allowed: Instant::now(),
@@ -222,20 +229,16 @@ impl Supervisor {
         // Only here, before a request, does an engine change backend.
         let requested_preference = params.backend_preference;
         let orig_params = params.clone();
-        let mut probe_note = None;
         match s.fallback.route(&params) {
             Route::Cpu => params.backend_preference = BackendPreference::Cpu,
             Route::RetryGpu => self.retry_gpu(&mut s, name),
-            Route::Asked => {
-                probe_note = self.apply_cached_probe(binary, &settings, &s, &mut params);
-            }
+            Route::Asked => {}
         }
         let result = self.with_locked(
             (name, binary),
             params,
             &orig_params,
             requested_preference,
-            probe_note.as_deref(),
             &settings,
             &mut s,
             f,
@@ -254,7 +257,6 @@ impl Supervisor {
         mut params: LoadParams,
         orig_params: &LoadParams,
         requested_preference: BackendPreference,
-        probe_note: Option<&str>,
         settings: &Settings,
         s: &mut Slot,
         f: impl FnOnce(&mut EngineProcess, &LoadedResult) -> Result<T, EngineError>,
@@ -268,6 +270,9 @@ impl Supervisor {
                 s.process = None;
                 s.loaded = None;
                 s.params = None;
+                s.requested_preference = None;
+                s.devices_inventory = None;
+                s.generation += 1;
             }
         }
         if s.process.is_none() {
@@ -279,7 +284,10 @@ impl Supervisor {
             s.process = Some(EngineProcess::spawn(&path, settings.force_cpu)?);
             s.loaded = None;
             s.params = None;
+            s.requested_preference = None;
+            s.devices_inventory = None;
             s.last_recognized = None;
+            s.generation += 1;
             self.transition(
                 s,
                 EngineTransition {
@@ -291,7 +299,46 @@ impl Supervisor {
                 },
             );
         }
+        // Decide integrated-GPU probe / cache routing via a lightweight
+        // `devices` query BEFORE loading any model weights so uncached iGPU
+        // hosts load directly on CPU with zero Vulkan work on the serving path.
+        let auto_plan = self.plan_auto_igpu(
+            binary,
+            program,
+            &mut params,
+            orig_params,
+            requested_preference,
+            settings,
+            s,
+        );
         let needs_load = s.loaded.is_none() || s.params.as_ref() != Some(&params);
+        if !needs_load && s.requested_preference != Some(requested_preference) {
+            // Policy changed while effective load params stayed identical (e.g.
+            // switching from cached `auto -> cpu` to explicit `cpu`): refresh
+            // status, reason, and generation so diagnostics never show stale policy.
+            s.requested_preference = Some(requested_preference);
+            s.generation += 1;
+            if requested_preference != BackendPreference::Auto {
+                self.cancel_slot_probe(binary);
+            }
+            if let Some(loaded) = s.loaded.as_mut() {
+                if let Some(reason) = auto_plan.reason_override() {
+                    loaded.reason = reason.to_string();
+                } else if requested_preference == BackendPreference::Cpu
+                    && loaded.backend == Backend::Cpu
+                {
+                    loaded.reason = "backend_preference = cpu".into();
+                }
+                let transition = EngineTransition {
+                    binary: binary.to_string(),
+                    state: "loaded",
+                    model: Some(loaded.model.clone()),
+                    backend: Some(loaded.backend),
+                    reason: Some(loaded.reason.clone()),
+                };
+                self.transition(s, transition);
+            }
+        }
         if needs_load {
             let process = s.process.as_mut().expect("spawned above");
             let result = process.call(
@@ -320,7 +367,6 @@ impl Supervisor {
                         cpu,
                         orig_params,
                         requested_preference,
-                        None,
                         settings,
                         s,
                         f,
@@ -329,24 +375,27 @@ impl Supervisor {
                 Ok(v) => {
                     let mut loaded: LoadedResult = serde_json::from_value(v)
                         .map_err(|e| EngineError::Transport(format!("load response: {e}")))?;
+                    if auto_plan.requires_cpu() && loaded.backend != Backend::Cpu {
+                        let err = EngineError::Transport(format!(
+                            "expected CPU park while probing integrated GPU, got {:?}",
+                            loaded.backend
+                        ));
+                        self.discard_uncertain(s, binary, &err);
+                        return Err(err);
+                    }
                     s.crashes = 0;
-                    s.warm = false;
+                    s.warm = auto_plan.starts_warm() && loaded.backend == Backend::Cpu;
+                    s.generation += 1;
                     if s.fallback.active() && loaded.backend == dettivo_engine_proto::Backend::Cpu {
                         loaded.reason = format!(
                             "CPU fallback after the automatic backend failed; {}",
                             loaded.reason
                         );
-                    } else if let Some(note) = probe_note {
-                        loaded.reason = note.to_string();
-                    } else {
-                        self.park_uncached_integrated(
-                            program,
-                            orig_params,
-                            &mut loaded,
-                            &mut params,
-                            settings,
-                            s,
-                        );
+                    } else if let Some(reason) = auto_plan.reason_override() {
+                        loaded.reason = reason.to_string();
+                    }
+                    if requested_preference != BackendPreference::Auto {
+                        self.cancel_slot_probe(binary);
                     }
                     tracing::info!(engine = binary, backend = ?loaded.backend, "engine loaded");
                     let transition = EngineTransition {
@@ -356,10 +405,14 @@ impl Supervisor {
                         backend: Some(loaded.backend),
                         reason: Some(loaded.reason.clone()),
                     };
+                    let generation = s.generation;
                     s.loaded = Some(loaded);
                     s.params = Some(params);
                     s.requested_preference = Some(requested_preference);
                     self.transition(s, transition);
+                    if let Some(job) = auto_plan.into_probe_job(generation) {
+                        self.enqueue_probe(job);
+                    }
                 }
                 Err(EngineError::Crashed(tail)) => {
                     let transition = record_crash(s, binary, &tail);
@@ -423,30 +476,6 @@ impl Supervisor {
             }
             other => other,
         }
-    }
-
-    /// Runs `f` against `binary`'s process when one is alive and not
-    /// serving a request right now; `None` when it is not running, `Busy`
-    /// when a request holds it.
-    pub fn with_running<T>(
-        &self,
-        binary: &str,
-        f: impl FnOnce(&mut EngineProcess) -> T,
-    ) -> Option<Result<T, EngineError>> {
-        let slot = self
-            .slots
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .get(binary)
-            .cloned()?;
-        let Ok(mut s) = slot.try_lock() else {
-            return Some(Err(EngineError::Busy));
-        };
-        let process = s.process.as_mut()?;
-        if !process.alive() {
-            return None;
-        }
-        Some(Ok(f(process)))
     }
 
     /// Whether the engines are spawned with `DETTIVO_FORCE_CPU=1`.

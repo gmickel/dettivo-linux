@@ -83,6 +83,43 @@ pub struct LoadedResult {
     pub device_name: Option<String>,
 }
 
+impl LoadedResult {
+    /// Adapts this response for the spawning supervisor: strips the optional
+    /// `device_kind` and `device_name` fields when the parent did not opt in
+    /// via [`crate::backend::DEVICE_METADATA_ENV`], so an older daemon with a
+    /// strict decoder can still spawn a newly upgraded engine binary before
+    /// the daemon itself restarts.
+    pub fn for_wire(mut self) -> Self {
+        if !crate::backend::client_supports_device_metadata() {
+            self.device_kind = None;
+            self.device_name = None;
+        }
+        self
+    }
+}
+
+/// One GPU device reported by the lightweight `devices` query (before any
+/// model weights are loaded).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceInfo {
+    /// Discrete or integrated GPU.
+    pub kind: DeviceKind,
+    /// Backend description (e.g. `"NVIDIA GeForce RTX 4090"`).
+    pub name: String,
+    /// Total device memory reported by ggml, in bytes.
+    pub memory_total: u64,
+}
+
+/// Response to `devices`: available GPU devices in ranked discrete-first order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DevicesResult {
+    /// Available GPU devices in ranked order (empty when CPU-only).
+    #[serde(default)]
+    pub devices: Vec<DeviceInfo>,
+}
+
 /// `recognize` (with one `pcm16k` attachment).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -1,9 +1,10 @@
 //! Persistent cache for the integrated-GPU vs CPU auto-backend probe.
 //!
 //! Stored under `$XDG_CACHE_HOME/dettivo/backend-probe.json` and keyed on
-//! engine binary, engine binary identity, model identity, CPU model, GPU PCI
-//! topology (plus `GGML_VK_VISIBLE_DEVICES`), and Vulkan ICD/driver files so
-//! hardware, driver, model, or engine updates invalidate automatically.
+//! engine binary, engine binary identity, model identity, CPU model, GPU
+//! device name, GPU PCI topology (plus `GGML_VK_VISIBLE_DEVICES`), and active
+//! Vulkan ICD manifests plus referenced driver libraries so hardware, driver,
+//! model, or engine updates invalidate automatically.
 
 use std::fs;
 use std::io::Write;
@@ -42,7 +43,7 @@ pub fn is_probed_engine(binary: &str) -> bool {
 
 /// Cache key capturing every machine, driver, engine, and model input that can
 /// change the Vulkan-vs-CPU speed ratio.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ProbeKey {
     /// Engine binary name (`dettivo-engine-parakeet`, ...).
     pub engine: String,
@@ -52,9 +53,13 @@ pub struct ProbeKey {
     pub model_identity: String,
     /// CPU model string from `/proc/cpuinfo`.
     pub cpu_model: String,
+    /// Integrated GPU description reported by ggml (`device_name`).
+    #[serde(default)]
+    pub gpu_name: String,
     /// Sorted PCI display controller IDs plus `GGML_VK_VISIBLE_DEVICES`.
     pub gpu_topology: String,
-    /// Sorted ICD manifests and referenced driver `.so` sizes/mtimes.
+    /// Active Vulkan ICD manifests and referenced driver `.so` sizes/mtimes
+    /// in loader search order.
     pub driver_fingerprint: String,
 }
 
@@ -165,8 +170,12 @@ pub fn choose_winner(cpu_ms: f64, vulkan_ms: f64) -> Backend {
 /// `tier_reason`, and `dettivo doctor`.
 pub fn format_reason(entry: &ProbeEntry) -> String {
     match entry.winner {
-        Backend::Cpu => format!(
+        Backend::Cpu if entry.cpu_ms <= entry.vulkan_ms => format!(
             "CPU faster than integrated GPU {} ({:.0} ms CPU vs {:.0} ms Vulkan, auto probe)",
+            entry.device_name, entry.cpu_ms, entry.vulkan_ms
+        ),
+        Backend::Cpu => format!(
+            "CPU kept over integrated GPU {} ({:.0} ms CPU vs {:.0} ms Vulkan; Vulkan missed 15% margin, auto probe)",
             entry.device_name, entry.cpu_ms, entry.vulkan_ms
         ),
         Backend::Vulkan => format!(
@@ -178,7 +187,12 @@ pub fn format_reason(entry: &ProbeEntry) -> String {
 }
 
 /// Builds the current machine/model/engine [`ProbeKey`].
-pub fn current_key(binary: &str, binary_path: Option<&Path>, model: &str) -> ProbeKey {
+pub fn current_key(
+    binary: &str,
+    binary_path: Option<&Path>,
+    model: &str,
+    gpu_name: &str,
+) -> ProbeKey {
     let bin_sig = binary_path
         .map(file_identity)
         .unwrap_or_else(|| "unknown".into());
@@ -187,8 +201,9 @@ pub fn current_key(binary: &str, binary_path: Option<&Path>, model: &str) -> Pro
         engine_version: format!("{}|{bin_sig}", env!("CARGO_PKG_VERSION")),
         model_identity: file_identity(Path::new(model)),
         cpu_model: cpu_model(),
+        gpu_name: gpu_name.to_string(),
         gpu_topology: gpu_topology(),
-        driver_fingerprint: driver_fingerprint(&ICD_DIRS),
+        driver_fingerprint: driver_fingerprint_from_env(),
     }
 }
 
@@ -250,10 +265,7 @@ fn gpu_topology() -> String {
     format!("pci={};vk_visible={visible}", devs.join(","))
 }
 
-/// Fingerprints the active Vulkan ICD manifests and the driver shared libraries
-/// they reference, honouring `VK_DRIVER_FILES` and `VK_ICD_FILENAMES` when set.
-fn driver_fingerprint(icd_dirs: &[&str]) -> String {
-    let mut items = Vec::new();
+fn driver_fingerprint_from_env() -> String {
     let override_env = std::env::var("VK_DRIVER_FILES")
         .ok()
         .filter(|v| !v.is_empty())
@@ -264,52 +276,140 @@ fn driver_fingerprint(icd_dirs: &[&str]) -> String {
                 .filter(|v| !v.is_empty())
                 .map(|v| ("VK_ICD_FILENAMES", v))
         });
+    let ld_library_path = std::env::var("LD_LIBRARY_PATH").ok();
+    driver_fingerprint_with(
+        override_env.as_ref().map(|(k, v)| (*k, v.as_str())),
+        &default_icd_dirs(),
+        ld_library_path.as_deref(),
+    )
+}
+
+fn default_icd_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let mut push = |p: PathBuf| {
+        if !dirs.contains(&p) {
+            dirs.push(p);
+        }
+    };
+    if let Ok(xdg_cfg) = std::env::var("XDG_CONFIG_HOME")
+        && !xdg_cfg.is_empty()
+    {
+        push(PathBuf::from(xdg_cfg).join("vulkan/icd.d"));
+    } else if let Ok(home) = std::env::var("HOME")
+        && !home.is_empty()
+    {
+        push(PathBuf::from(home).join(".config/vulkan/icd.d"));
+    }
+    if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME")
+        && !xdg_data.is_empty()
+    {
+        push(PathBuf::from(xdg_data).join("vulkan/icd.d"));
+    } else if let Ok(home) = std::env::var("HOME")
+        && !home.is_empty()
+    {
+        push(PathBuf::from(home).join(".local/share/vulkan/icd.d"));
+    }
+    if let Ok(cfgs) = std::env::var("XDG_CONFIG_DIRS") {
+        for raw in cfgs.split(':').filter(|s| !s.is_empty()) {
+            push(PathBuf::from(raw).join("vulkan/icd.d"));
+        }
+    }
+    push(PathBuf::from("/usr/local/etc/vulkan/icd.d"));
+    push(PathBuf::from("/etc/vulkan/icd.d"));
+    push(PathBuf::from("/usr/local/share/vulkan/icd.d"));
+    if let Ok(datas) = std::env::var("XDG_DATA_DIRS") {
+        for raw in datas.split(':').filter(|s| !s.is_empty()) {
+            push(PathBuf::from(raw).join("vulkan/icd.d"));
+        }
+    }
+    for dir in ICD_DIRS {
+        push(PathBuf::from(dir));
+    }
+    dirs
+}
+
+/// Fingerprints the effective Vulkan ICD manifests and driver shared libraries
+/// in loader search order (never scrambling override precedence).
+fn driver_fingerprint_with(
+    override_env: Option<(&str, &str)>,
+    icd_dirs: &[PathBuf],
+    ld_library_path: Option<&str>,
+) -> String {
+    let mut items = Vec::new();
     if let Some((var, value)) = override_env {
         items.push(format!("env:{var}={value}"));
         for raw in value.split(':').filter(|s| !s.is_empty()) {
             let path = Path::new(raw);
             if path.is_dir() {
-                fingerprint_icd_dir(path, &mut items);
+                fingerprint_icd_dir(path, ld_library_path, &mut items);
             } else {
-                fingerprint_icd_manifest(path, &mut items);
+                fingerprint_icd_manifest(path, ld_library_path, &mut items);
             }
         }
     } else {
         for dir in icd_dirs {
-            fingerprint_icd_dir(Path::new(dir), &mut items);
+            fingerprint_icd_dir(dir, ld_library_path, &mut items);
         }
     }
-    items.sort();
-    items.dedup();
     items.join("|")
 }
 
-fn fingerprint_icd_dir(dir: &Path, items: &mut Vec<String>) {
+fn fingerprint_icd_dir(dir: &Path, ld_library_path: Option<&str>, items: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("json") {
-            fingerprint_icd_manifest(&path, items);
-        }
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+        .collect();
+    paths.sort();
+    for path in paths {
+        fingerprint_icd_manifest(&path, ld_library_path, items);
     }
 }
 
-fn fingerprint_icd_manifest(path: &Path, items: &mut Vec<String>) {
+fn fingerprint_icd_manifest(path: &Path, ld_library_path: Option<&str>, items: &mut Vec<String>) {
     items.push(file_identity(path));
-    if let Ok(text) = fs::read_to_string(path)
-        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&text)
-        && let Some(lib) = val["ICD"]["library_path"].as_str()
-    {
-        let lib_path = PathBuf::from(lib);
-        if lib_path.is_absolute() {
-            items.push(file_identity(&lib_path));
-        } else if let Some(resolved) = ["/usr/lib", "/usr/lib64"]
-            .iter()
-            .map(|base| Path::new(base).join(lib))
-            .find(|p| p.exists())
-        {
+    let Ok(text) = fs::read_to_string(path) else {
+        return;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return;
+    };
+    let Some(lib) = val["ICD"]["library_path"].as_str() else {
+        return;
+    };
+    let lib_path = PathBuf::from(lib);
+    if lib_path.is_absolute() {
+        items.push(file_identity(&lib_path));
+    } else if lib.contains('/') {
+        // Khronos Vulkan Loader spec: relative paths with a separator resolve
+        // relative to the manifest's own directory.
+        let resolved = path
+            .parent()
+            .map(|parent| parent.join(lib))
+            .unwrap_or(lib_path);
+        items.push(file_identity(&resolved));
+    } else {
+        // Bare soname (e.g. `libvulkan_radeon.so`): check manifest dir,
+        // `LD_LIBRARY_PATH`, then standard system library directories.
+        let mut search: Vec<PathBuf> = Vec::new();
+        if let Some(parent) = path.parent() {
+            search.push(parent.to_path_buf());
+        }
+        if let Some(ld) = ld_library_path {
+            search.extend(ld.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
+        }
+        for std_dir in [
+            "/usr/lib",
+            "/usr/lib64",
+            "/usr/lib/x86_64-linux-gnu",
+            "/usr/lib/aarch64-linux-gnu",
+        ] {
+            search.push(PathBuf::from(std_dir));
+        }
+        if let Some(resolved) = search.into_iter().map(|d| d.join(lib)).find(|p| p.exists()) {
             items.push(file_identity(&resolved));
         } else {
             items.push(format!("lib:{lib}"));
@@ -318,92 +418,5 @@ fn fingerprint_icd_manifest(path: &Path, items: &mut Vec<String>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sample_key(model: &str) -> ProbeKey {
-        ProbeKey {
-            engine: PARAKEET_BINARY.into(),
-            engine_version: "0.6.1|bin:1:2".into(),
-            model_identity: model.into(),
-            cpu_model: "AMD Ryzen 9 9950X3D".into(),
-            gpu_topology: "pci=0x1002:0x164e;vk_visible=".into(),
-            driver_fingerprint: "/usr/share/vulkan/icd.d/radeon_icd.json:100:1".into(),
-        }
-    }
-
-    #[test]
-    fn vulkan_needs_the_clear_margin_to_beat_cpu() {
-        // Real ymir / thor 610M ratios -> CPU
-        assert_eq!(choose_winner(150.7, 266.1), Backend::Cpu);
-        assert_eq!(choose_winner(6148.0, 6009.0), Backend::Cpu);
-        assert_eq!(choose_winner(1697.0, 2988.0), Backend::Cpu);
-        // Boundary: 85% exactly wins Vulkan, 86% keeps CPU
-        assert_eq!(choose_winner(100.0, 85.0), Backend::Vulkan);
-        assert_eq!(choose_winner(100.0, 86.0), Backend::Cpu);
-        // Real artemis 8060S ratios -> Vulkan
-        assert_eq!(choose_winner(116.7, 44.4), Backend::Vulkan);
-        assert_eq!(choose_winner(5559.0, 347.3), Backend::Vulkan);
-        assert_eq!(choose_winner(967.0, 443.8), Backend::Vulkan);
-        // Degenerate inputs stay safely on CPU
-        assert_eq!(choose_winner(0.0, 10.0), Backend::Cpu);
-        assert_eq!(choose_winner(100.0, f64::NAN), Backend::Cpu);
-    }
-
-    #[test]
-    fn cache_round_trips_and_replaces_matching_keys() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(CACHE_FILE);
-        assert!(ProbeCache::load(&path).entries.is_empty());
-
-        let mut cache = ProbeCache::default();
-        let key = sample_key("/models/parakeet.gguf:100:1");
-        cache.upsert(ProbeEntry {
-            key: key.clone(),
-            winner: Backend::Cpu,
-            device_name: "AMD Radeon 610M".into(),
-            cpu_ms: 150.0,
-            vulkan_ms: 266.0,
-            probed_unix: 10,
-        });
-        cache.save(&path).unwrap();
-
-        let mut loaded = ProbeCache::load(&path);
-        let hit = loaded.get(&key).expect("cached entry");
-        assert_eq!(hit.winner, Backend::Cpu);
-        assert!(format_reason(hit).contains("CPU faster than integrated GPU"));
-
-        // Different model misses
-        assert!(
-            loaded
-                .get(&sample_key("/models/other.gguf:100:1"))
-                .is_none()
-        );
-
-        // Updating same key replaces in place
-        loaded.upsert(ProbeEntry {
-            key: key.clone(),
-            winner: Backend::Vulkan,
-            device_name: "AMD Radeon 8060S".into(),
-            cpu_ms: 117.0,
-            vulkan_ms: 44.0,
-            probed_unix: 20,
-        });
-        assert_eq!(loaded.entries.len(), 1);
-        assert_eq!(loaded.get(&key).unwrap().winner, Backend::Vulkan);
-        assert!(
-            format_reason(loaded.get(&key).unwrap())
-                .contains("integrated GPU AMD Radeon 8060S faster")
-        );
-    }
-
-    #[test]
-    fn corrupt_or_unknown_schema_cache_falls_back_to_empty() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(CACHE_FILE);
-        fs::write(&path, "not valid json").unwrap();
-        assert!(ProbeCache::load(&path).entries.is_empty());
-        fs::write(&path, r#"{"schema_version":999,"entries":[]}"#).unwrap();
-        assert!(ProbeCache::load(&path).entries.is_empty());
-    }
-}
+#[path = "probe_cache_tests.rs"]
+mod tests;

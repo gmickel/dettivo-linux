@@ -8,9 +8,11 @@
 
 use std::time::{Duration, Instant};
 
-use dettivo_engine_proto::{Backend, LoadParams, RecognizeResult};
+use dettivo_engine_proto::{
+    Backend, BackendPreference, GenerateResult, LoadParams, RecognizeResult,
+};
 
-use super::{EngineTransition, Slot, Supervisor};
+use super::{EngineTransition, LlmLoad, Slot, Supervisor};
 use crate::EngineError;
 use crate::process::EngineProcess;
 
@@ -108,7 +110,6 @@ impl Supervisor {
             params.clone(),
             &params,
             pref,
-            None,
             &settings,
             &mut s,
             |p, _| run(p),
@@ -120,6 +121,41 @@ impl Supervisor {
         });
         self.remember(binary, &mut s);
         outcome
+    }
+
+    /// Runs a language-model generation on `binary` and records any in-process
+    /// CPU fallback while the slot lock is still held so an earlier CPU
+    /// response can never relabel a subsequently promoted Vulkan child.
+    pub fn generate_on(
+        &self,
+        binary: &str,
+        model: &str,
+        backend_preference: BackendPreference,
+        llm: LlmLoad,
+        f: impl FnOnce(&mut EngineProcess) -> Result<GenerateResult, EngineError>,
+    ) -> Result<GenerateResult, EngineError> {
+        let params = LoadParams {
+            model: model.to_string(),
+            backend_preference,
+            vad_model: None,
+            context_length: llm.context_length,
+            lora: llm.lora,
+            threads: None,
+        };
+        self.with_slot_then(
+            binary,
+            binary,
+            params,
+            |p, _| f(p),
+            |sup, s, result| {
+                sup.set_backend(
+                    s,
+                    binary,
+                    result.backend,
+                    "the GPU had no room for a generation, CPU fallback",
+                );
+            },
+        )
     }
 
     /// A real recognition on `binary` with `params` loaded: `f` runs the

@@ -65,8 +65,10 @@ impl Engine {
         let header = gguf::read_header(Path::new(path))
             .map_err(|e| EngineError::new("load_failed", format!("{path}: {e}")))?;
         let languages = header.name.as_deref().and_then(align::languages_for);
-        let (mut first, mut why) = backend::choose(preference, force_cpu, VULKAN_BUILT_IN)
-            .map_err(|why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)))?;
+        let (mut first, mut why) =
+            backend::choose_with_vulkan(preference, force_cpu, VULKAN_BUILT_IN, true).map_err(
+                |why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)),
+            )?;
         let mut ranked_gpus = Vec::new();
         if first == Backend::Vulkan {
             ranked_gpus = ffi::ranked_gpus();
@@ -218,6 +220,20 @@ impl SpeechEngine for Engine {
         let engine = Self::load_with(&params.model, params.backend_preference, force_cpu)?;
         engine.threads.set(params.threads);
         Ok(engine)
+    }
+
+    fn devices() -> Vec<dettivo_engine_proto::DeviceInfo> {
+        if !VULKAN_BUILT_IN {
+            return Vec::new();
+        }
+        ffi::ranked_gpus()
+            .into_iter()
+            .map(|g| dettivo_engine_proto::DeviceInfo {
+                kind: g.kind,
+                name: g.description,
+                memory_total: g.memory_total,
+            })
+            .collect()
     }
 
     fn loaded(&self) -> LoadedResult {

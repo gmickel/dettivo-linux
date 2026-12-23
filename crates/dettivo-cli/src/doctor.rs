@@ -445,8 +445,20 @@ fn backend_probe_facts(daemon_path: Option<&str>) -> Value {
     let summaries: Vec<Value> = entries
         .into_iter()
         .map(|e| {
+            let model_id = e["key"]["model_identity"]
+                .as_str()
+                .map(|raw| {
+                    let path_part = raw.split(':').next().unwrap_or(raw);
+                    std::path::Path::new(path_part)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or(path_part)
+                        .to_string()
+                })
+                .unwrap_or_default();
             json!({
                 "engine": e["key"]["engine"],
+                "model": model_id,
                 "winner": e["winner"],
                 "device_name": e["device_name"],
                 "cpu_ms": e["cpu_ms"],

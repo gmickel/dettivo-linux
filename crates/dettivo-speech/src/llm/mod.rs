@@ -137,13 +137,12 @@ impl LlmEngine {
             stop: request.stop.clone(),
         };
         let _request = self.supervisor.begin_request(LLM_BINARY);
-        let result: GenerateResult = self.supervisor.with_engine_on(
+        let result: GenerateResult = self.supervisor.generate_on(
             LLM_BINARY,
             &self.model,
-            None,
             self.backend,
             self.load.clone(),
-            |process, _| {
+            |process| {
                 let result = process.call(
                     "generate",
                     serde_json::to_value(&params).unwrap_or(Value::Null),
@@ -179,13 +178,6 @@ impl LlmEngine {
                 }
             },
         )?;
-        // The engine moves itself to the CPU when the GPU has no room for a
-        // generation (ADR 0080); the supervisor's record follows it.
-        self.supervisor.note_backend(
-            LLM_BINARY,
-            result.backend,
-            "the GPU had no room for a generation, CPU fallback",
-        );
         drop(_request);
         self.supervisor.spawn_pending_probe(LLM_BINARY);
         Ok(result)

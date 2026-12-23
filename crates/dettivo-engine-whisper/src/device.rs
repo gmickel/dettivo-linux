@@ -59,25 +59,35 @@ pub fn ranked_gpus() -> Vec<GpuDevice> {
             };
             let (mut free, mut total) = (0usize, 0usize);
             ggml_backend_dev_memory(dev, &mut free, &mut total);
-            gpus.push(GpuDevice {
-                index: gpu_index,
+            gpus.push((
+                GpuDevice {
+                    index: gpu_index,
+                    kind,
+                    name,
+                    memory_total: total as u64,
+                },
                 kind,
-                name,
-                memory_total: total as u64,
-            });
+                total as u64,
+            ));
             gpu_index += 1;
         }
     }
-    gpus.sort_by(|a, b| {
-        let a_key = (a.kind == DeviceKind::Discrete, a.memory_total);
-        let b_key = (b.kind == DeviceKind::Discrete, b.memory_total);
-        b_key.cmp(&a_key)
-    });
-    gpus
+    dettivo_engine_proto::backend::rank_gpus(gpus)
 }
 
 /// Without the Vulkan feature no GPU device enumerates.
 #[cfg(not(feature = "vulkan"))]
 pub fn ranked_gpus() -> Vec<GpuDevice> {
     Vec::new()
+}
+
+/// True when the last `whisper_init_state` on this thread actually initialized
+/// a GPU/IGPU ggml backend (never silently fell back to CPU).
+#[allow(unsafe_code, reason = "queries Dettivo's whisper.cpp state patch")]
+pub fn last_state_used_gpu() -> bool {
+    unsafe extern "C" {
+        fn dettivo_whisper_last_state_uses_gpu() -> std::ffi::c_int;
+    }
+    // SAFETY: reads a thread-local int set synchronously by `whisper_init_state`.
+    unsafe { dettivo_whisper_last_state_uses_gpu() != 0 }
 }

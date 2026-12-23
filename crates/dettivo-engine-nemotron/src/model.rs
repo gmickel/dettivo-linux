@@ -95,27 +95,20 @@ pub fn ranked_gpus() -> Vec<GpuDevice> {
             };
             let (mut free, mut total) = (0usize, 0usize);
             ffi::ggml_backend_dev_memory(device, &mut free, &mut total);
-            gpus.push(GpuDevice {
-                index: seen,
+            gpus.push((
+                GpuDevice {
+                    index: seen,
+                    kind,
+                    name,
+                    memory_total: total as u64,
+                },
                 kind,
-                name,
-                memory_total: total as u64,
-            });
+                total as u64,
+            ));
             seen += 1;
         }
     }
-    gpus.sort_by(|a, b| {
-        let a_key = (
-            a.kind == dettivo_engine_proto::DeviceKind::Discrete,
-            a.memory_total,
-        );
-        let b_key = (
-            b.kind == dettivo_engine_proto::DeviceKind::Discrete,
-            b.memory_total,
-        );
-        b_key.cmp(&a_key)
-    });
-    gpus
+    dettivo_engine_proto::backend::rank_gpus(gpus)
 }
 
 /// A loaded model.

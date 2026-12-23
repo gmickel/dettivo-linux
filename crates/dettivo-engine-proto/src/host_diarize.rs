@@ -164,7 +164,7 @@ impl<E: DiarizeEngine, W: Write> Host<E, W> {
                     drop(self.engine.take());
                     match E::load(&p, force_cpu) {
                         Ok(e) => {
-                            let loaded = e.loaded();
+                            let loaded = e.loaded().for_wire();
                             self.engine = Some(Arc::new(e));
                             let payload = serde_json::to_value(&loaded).unwrap_or(Value::Null);
                             if !self.send(&Frame::event(0, "loaded", payload.clone())) {

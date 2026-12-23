@@ -191,6 +191,64 @@ fn dtw_or(dtw: i64, fallback: i64) -> i64 {
     if dtw < 0 { fallback } else { dtw }
 }
 
+/// The earliest timestamp, in 20 ms steps, a decode may close a segment at
+/// under DTW. whisper.cpp 1.8.3 median-filters the DTW alignment over a
+/// 7-step window and aborts the process when a decode advanced 7 steps or
+/// fewer, which a segment closed before 160 ms produces (`median_filter`).
+pub(crate) const DTW_MIN_CLOSE_STEPS: i32 = 8;
+
+/// Masks the timestamps before `DTW_MIN_CLOSE_STEPS` once the decode holds
+/// a timestamp, so no segment closes early enough to abort the DTW pass;
+/// the opening timestamp stays free.
+#[allow(unsafe_code)]
+pub(crate) unsafe extern "C" fn dtw_safe_timestamps(
+    _ctx: *mut whisper_rs::WhisperSysContext,
+    _state: *mut whisper_rs::WhisperSysState,
+    tokens: *const whisper_rs::WhisperTokenData,
+    n_tokens: std::os::raw::c_int,
+    logits: *mut f32,
+    token_beg: *mut std::os::raw::c_void,
+) {
+    let Ok(n) = usize::try_from(n_tokens) else {
+        return;
+    };
+    if n == 0 || tokens.is_null() || logits.is_null() || token_beg.is_null() {
+        return;
+    }
+    // SAFETY: whisper.cpp passes `n_tokens` initialised tokens and one logit
+    // per vocabulary entry, which covers every timestamp token, and
+    // `token_beg` points at the id `recognize` keeps alive for the call.
+    unsafe {
+        let beg = *token_beg.cast::<i32>();
+        let tokens = std::slice::from_raw_parts(tokens, n);
+        if tokens.iter().any(|t| t.id >= beg) {
+            for step in 0..DTW_MIN_CLOSE_STEPS {
+                *logits.add((beg + step) as usize) = f32::NEG_INFINITY;
+            }
+        }
+    }
+}
+
+/// The segment's text tokens (ids below end-of-text; the rest are
+/// timestamps and control tokens): their bytes spell the segment's text.
+pub(crate) fn tokens_of(segment: &whisper_rs::WhisperSegment<'_>, eot: i32) -> Vec<Token> {
+    (0..segment.n_tokens())
+        .filter_map(|i| segment.get_token(i))
+        .filter(|t| t.token_id() < eot)
+        .map(|t| {
+            let data = t.token_data();
+            Token {
+                bytes: t.to_bytes().map(<[u8]>::to_vec).unwrap_or_default(),
+                t0: data.t0,
+                t1: data.t1,
+                dtw: data.t_dtw,
+                p: data.p,
+                plog: data.plog,
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

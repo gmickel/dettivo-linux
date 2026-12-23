@@ -323,25 +323,18 @@ pub fn ranked_gpus() -> Vec<GpuDevice> {
         } else {
             dettivo_engine_proto::DeviceKind::Integrated
         };
-        gpus.push(GpuDevice {
-            name,
-            description,
+        gpus.push((
+            GpuDevice {
+                name,
+                description,
+                kind,
+                memory_total: total_mem,
+            },
             kind,
-            memory_total: total_mem,
-        });
+            total_mem,
+        ));
     }
-    gpus.sort_by(|a, b| {
-        let a_key = (
-            a.kind == dettivo_engine_proto::DeviceKind::Discrete,
-            a.memory_total,
-        );
-        let b_key = (
-            b.kind == dettivo_engine_proto::DeviceKind::Discrete,
-            b.memory_total,
-        );
-        b_key.cmp(&a_key)
-    });
-    gpus
+    dettivo_engine_proto::backend::rank_gpus(gpus)
 }
 
 /// Pins the ggml device parakeet.cpp picks when the backend is created:

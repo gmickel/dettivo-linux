@@ -357,12 +357,17 @@ fn engine_state(engine: &Value) -> String {
             _ => String::new(),
         };
         let reason = engine["reason"].as_str().unwrap_or_default();
-        let note = if let Some(hint) = engine["backend_hint"].as_str() {
-            format!("; hint: {hint}")
-        } else if reason.contains("auto probe") || reason.contains("while probing") {
-            format!("; {reason}")
-        } else {
+        let mut details = Vec::new();
+        if !reason.is_empty() {
+            details.push(reason.to_string());
+        }
+        if let Some(hint) = engine["backend_hint"].as_str() {
+            details.push(format!("hint: {hint}"));
+        }
+        let note = if details.is_empty() {
             String::new()
+        } else {
+            format!("; {}", details.join("; "))
         };
         format!(
             "running on {}{device}, {}{note}",
@@ -384,10 +389,16 @@ fn probe_lines(report: &Value) -> Vec<String> {
     let cache_path = show(&probe["cache_path"]);
     let entries = probe["entries"].as_array();
     let has_entries = entries.is_some_and(|e| !e.is_empty());
+    let is_igpu_or_probing = |r: &Value| {
+        r["device_kind"] == "integrated"
+            || r["reason"]
+                .as_str()
+                .is_some_and(|s| s.contains("integrated GPU") || s.contains("auto probe"))
+    };
     let any_integrated = report["engines"]
         .as_array()
-        .is_some_and(|rows| rows.iter().any(|r| r["device_kind"] == "integrated"))
-        || report["llm"]["engine"]["device_kind"] == "integrated";
+        .is_some_and(|rows| rows.iter().any(is_igpu_or_probing))
+        || is_igpu_or_probing(&report["llm"]["engine"]);
     if !has_entries && !any_integrated {
         return Vec::new();
     }
@@ -396,8 +407,13 @@ fn probe_lines(report: &Value) -> Vec<String> {
         for e in entries {
             let cpu_ms = e["cpu_ms"].as_f64().unwrap_or(0.0).round() as u64;
             let vk_ms = e["vulkan_ms"].as_f64().unwrap_or(0.0).round() as u64;
+            let model = e["model"]
+                .as_str()
+                .filter(|m| !m.is_empty())
+                .map(|m| format!(" [{m}]"))
+                .unwrap_or_default();
             lines.push(format!(
-                "{} -> {} ({cpu_ms} ms CPU vs {vk_ms} ms Vulkan on {})",
+                "{}{model} -> {} ({cpu_ms} ms CPU vs {vk_ms} ms Vulkan on {})",
                 show(&e["engine"]),
                 show(&e["winner"]),
                 show(&e["device_name"])
