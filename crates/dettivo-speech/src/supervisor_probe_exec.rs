@@ -50,19 +50,10 @@ impl TempProcess {
 impl Drop for TempProcess {
     fn drop(&mut self) {
         if let Some(mut proc) = self.proc.take() {
-            if self.cancel.load(Ordering::SeqCst) {
-                proc.kill_now();
-            } else {
-                let _ = proc.call_abortable(
-                    "unload",
-                    json!({}),
-                    &[],
-                    Duration::from_secs(1),
-                    &self.cancel,
-                    |_| {},
-                );
-                proc.terminate_abortable(&self.cancel);
-            }
+            // Closing stdin triggers clean EOF exit on every Dettivo engine
+            // without a blocking `unload` RPC, and switches to `kill_now()`
+            // within 20 ms if `cancel` flips true mid-exit (R3-8).
+            proc.terminate_abortable(&self.cancel);
         }
     }
 }
