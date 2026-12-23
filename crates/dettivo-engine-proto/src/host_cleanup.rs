@@ -58,7 +58,7 @@ fn handle<E: CleanupTagger>(engine: &mut Option<E>, frame: &Frame) -> Frame {
                 .and_then(|params| {
                     drop(engine.take());
                     let loaded = E::load(&params)?;
-                    let result = loaded.loaded();
+                    let result = loaded.loaded().for_wire();
                     *engine = Some(loaded);
                     Ok(result)
                 });
@@ -215,6 +215,14 @@ mod tests {
         assert_eq!(missing.payload["code"], "model_missing");
         let loaded = handle(&mut engine, &request("load", json!({"model": "/m"})));
         assert_eq!(loaded.payload["backend"], "cpu");
+        if !crate::backend::client_supports_device_metadata() {
+            assert!(
+                loaded.payload.get("device_kind").is_none()
+                    && loaded.payload.get("device_name").is_none(),
+                "cleanup host must omit device metadata without opt-in: {}",
+                loaded.payload
+            );
+        }
         let answer = handle(&mut engine, &request("tag", tag));
         assert_eq!(answer.name, "tag");
         assert_eq!(answer.payload["rows"].as_array().unwrap().len(), 316);

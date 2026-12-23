@@ -46,35 +46,61 @@ pub const ICD_DIRS: [&str; 3] = [
 pub const NO_VULKAN_DEVICE: &str = "no Vulkan device (no ICD under /usr/share/vulkan/icd.d, /etc/vulkan/icd.d or /run/opengl-driver/share/vulkan/icd.d)";
 
 /// True when a Vulkan installable client driver manifest is present, checking
-/// `VK_DRIVER_FILES` / `VK_ICD_FILENAMES` overrides first and then standard
-/// loader directories.
+/// `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, `VK_ADD_DRIVER_FILES`, and standard
+/// XDG / system loader directories.
 pub fn vulkan_device_present() -> bool {
+    let list_has_manifest = |val: &str| {
+        val.split(':').filter(|s| !s.is_empty()).any(|raw| {
+            let p = Path::new(raw);
+            if p.is_dir() {
+                dir_has_json(p)
+            } else {
+                p.is_file()
+            }
+        })
+    };
     for var in ["VK_DRIVER_FILES", "VK_ICD_FILENAMES"] {
         if let Ok(val) = std::env::var(var)
             && !val.is_empty()
         {
-            return val.split(':').filter(|s| !s.is_empty()).any(|raw| {
-                let p = Path::new(raw);
-                if p.is_dir() {
-                    dir_has_json(p)
-                } else {
-                    p.is_file()
-                }
-            });
+            return list_has_manifest(&val);
         }
     }
-    let mut dirs: Vec<PathBuf> = ICD_DIRS.iter().map(PathBuf::from).collect();
-    dirs.push(PathBuf::from("/usr/local/share/vulkan/icd.d"));
-    dirs.push(PathBuf::from("/usr/local/etc/vulkan/icd.d"));
-    if let Ok(xdg) = std::env::var("XDG_DATA_HOME")
-        && !xdg.is_empty()
+    if let Ok(add) = std::env::var("VK_ADD_DRIVER_FILES")
+        && !add.is_empty()
+        && list_has_manifest(&add)
     {
-        dirs.push(PathBuf::from(xdg).join("vulkan/icd.d"));
+        return true;
+    }
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(xdg_cfg) = std::env::var("XDG_CONFIG_HOME")
+        && !xdg_cfg.is_empty()
+    {
+        dirs.push(PathBuf::from(xdg_cfg).join("vulkan/icd.d"));
+    } else if let Ok(home) = std::env::var("HOME")
+        && !home.is_empty()
+    {
+        dirs.push(PathBuf::from(home).join(".config/vulkan/icd.d"));
+    }
+    if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME")
+        && !xdg_data.is_empty()
+    {
+        dirs.push(PathBuf::from(xdg_data).join("vulkan/icd.d"));
     } else if let Ok(home) = std::env::var("HOME")
         && !home.is_empty()
     {
         dirs.push(PathBuf::from(home).join(".local/share/vulkan/icd.d"));
     }
+    for env_list in ["XDG_CONFIG_DIRS", "XDG_DATA_DIRS"] {
+        if let Ok(raw) = std::env::var(env_list) {
+            for entry in raw.split(':').filter(|s| !s.is_empty()) {
+                dirs.push(PathBuf::from(entry).join("vulkan/icd.d"));
+            }
+        }
+    }
+    dirs.push(PathBuf::from("/usr/local/etc/vulkan/icd.d"));
+    dirs.push(PathBuf::from("/usr/local/share/vulkan/icd.d"));
+    dirs.extend(ICD_DIRS.iter().map(PathBuf::from));
     dirs.iter().any(|d| dir_has_json(d))
 }
 

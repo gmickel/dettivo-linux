@@ -28,8 +28,14 @@ impl Supervisor {
         if backend == Backend::Cpu {
             loaded.device_kind = Some(dettivo_engine_proto::DeviceKind::Cpu);
             loaded.device_name = None;
+            loaded.reason = format!("{}; {reason}", loaded.reason);
+        } else if let Some((kind, name, orig_reason)) = s.gpu_identity.as_ref() {
+            loaded.device_kind = Some(*kind);
+            loaded.device_name = name.clone();
+            loaded.reason = orig_reason.clone();
+        } else {
+            loaded.reason = format!("{}; {reason}", loaded.reason);
         }
-        loaded.reason = format!("{}; {reason}", loaded.reason);
         let transition = EngineTransition {
             binary: binary.to_string(),
             state: "loaded",
@@ -192,6 +198,7 @@ impl Supervisor {
                 s.params = None;
                 s.requested_preference = None;
                 s.devices_inventory = None;
+                s.gpu_identity = None;
                 s.generation += 1;
                 s.fallback.clear();
                 self.cancel_slot_probe(&binary);

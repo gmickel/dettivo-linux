@@ -1,6 +1,7 @@
 //! Off-slot probe execution, staging, and device-inventory helpers for
 //! `supervisor_probe`.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -22,27 +23,39 @@ const PROBE_PASS_TIMEOUT: Duration = Duration::from_secs(45);
 const LLM_PROBE_CONTEXT_LENGTH: u32 = 1024;
 
 /// Ephemeral child process; terminates cleanly unless promoted via `into_inner`.
-pub(super) struct TempProcess(Option<EngineProcess>);
+/// When `cancel` is set, kills and reaps immediately without spending up to 4 s
+/// on graceful unload/exit (R3-8).
+pub(super) struct TempProcess {
+    proc: Option<EngineProcess>,
+    cancel: Arc<AtomicBool>,
+}
 
 impl TempProcess {
-    pub(super) fn new(p: EngineProcess) -> Self {
-        Self(Some(p))
+    pub(super) fn new(p: EngineProcess, cancel: Arc<AtomicBool>) -> Self {
+        Self {
+            proc: Some(p),
+            cancel,
+        }
     }
 
     pub(super) fn as_mut(&mut self) -> &mut EngineProcess {
-        self.0.as_mut().expect("temp process still owned")
+        self.proc.as_mut().expect("temp process still owned")
     }
 
     pub(super) fn into_inner(mut self) -> EngineProcess {
-        self.0.take().expect("temp process still owned")
+        self.proc.take().expect("temp process still owned")
     }
 }
 
 impl Drop for TempProcess {
     fn drop(&mut self) {
-        if let Some(mut proc) = self.0.take() {
-            let _ = proc.call("unload", json!({}), &[], Duration::from_secs(1), |_| {});
-            proc.terminate();
+        if let Some(mut proc) = self.proc.take() {
+            if self.cancel.load(Ordering::SeqCst) {
+                proc.kill_now();
+            } else {
+                let _ = proc.call("unload", json!({}), &[], Duration::from_secs(1), |_| {});
+                proc.terminate();
+            }
         }
     }
 }
@@ -54,7 +67,15 @@ pub(super) enum MeasureOutcome {
         proc: TempProcess,
     },
     Yielded,
+    Cancelled,
     Failed,
+}
+
+pub(super) enum StageOutcome {
+    Staged(LoadedResult),
+    Yielded,
+    Cancelled,
+    Failed(String),
 }
 
 impl Supervisor {
@@ -62,22 +83,26 @@ impl Supervisor {
         &self,
         job: &ProbeJob,
         load_timeout: Duration,
-        cancel: &AtomicBool,
+        cancel: &Arc<AtomicBool>,
     ) -> MeasureOutcome {
         if cancel.load(Ordering::SeqCst) {
-            return MeasureOutcome::Failed;
+            return MeasureOutcome::Cancelled;
         }
         if self.waiting(&job.binary) {
             return MeasureOutcome::Yielded;
         }
         let mut proc = match EngineProcess::spawn(&job.binary_path, false) {
-            Ok(p) => TempProcess::new(p),
+            Ok(p) => TempProcess::new(p, Arc::clone(cancel)),
             Err(e) => {
                 tracing::warn!(engine = %job.binary, error = %e, "probe spawn failed");
                 return MeasureOutcome::Failed;
             }
         };
-        let inv = query_devices(proc.as_mut());
+        let inv = match query_devices_abortable(proc.as_mut(), cancel) {
+            Ok(devs) => devs,
+            Err(EngineError::Cancelled) => return MeasureOutcome::Cancelled,
+            Err(_) => Vec::new(),
+        };
         if integrated_only_device(&inv).as_deref() != Some(job.device_name.as_str()) {
             tracing::warn!(engine = %job.binary, "probe device inventory changed; aborting probe");
             return MeasureOutcome::Failed;
@@ -88,7 +113,7 @@ impl Supervisor {
         }
         let vk_loaded = match load_abortable(proc.as_mut(), &vk_params, load_timeout, cancel) {
             Ok(l) => l,
-            Err(EngineError::Cancelled) => return MeasureOutcome::Failed,
+            Err(EngineError::Cancelled) => return MeasureOutcome::Cancelled,
             Err(e) => {
                 tracing::warn!(engine = %job.binary, error = %e, "probe Vulkan load failed; keeping CPU");
                 return MeasureOutcome::Failed;
@@ -100,24 +125,41 @@ impl Supervisor {
         {
             return MeasureOutcome::Failed;
         }
+        if cancel.load(Ordering::SeqCst) {
+            return MeasureOutcome::Cancelled;
+        }
         if self.waiting(&job.binary) {
             return MeasureOutcome::Yielded;
         }
         // Pass 1: unmeasured Vulkan warm-up at the exact probe shape.
-        if let Err(e) = run_probe_pass(&job.program, proc.as_mut(), Backend::Vulkan, cancel) {
-            tracing::warn!(engine = %job.binary, error = %e, "probe Vulkan warm-up failed; keeping CPU");
-            return MeasureOutcome::Failed;
+        match run_probe_pass(&job.program, proc.as_mut(), Backend::Vulkan, cancel) {
+            Ok(()) => {}
+            Err(EngineError::Cancelled) => return MeasureOutcome::Cancelled,
+            Err(e) => {
+                tracing::warn!(engine = %job.binary, error = %e, "probe Vulkan warm-up failed; keeping CPU");
+                return MeasureOutcome::Failed;
+            }
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return MeasureOutcome::Cancelled;
         }
         if self.waiting(&job.binary) {
             return MeasureOutcome::Yielded;
         }
         // Pass 2: timed steady-state Vulkan pass.
         let t_vk = Instant::now();
-        if let Err(e) = run_probe_pass(&job.program, proc.as_mut(), Backend::Vulkan, cancel) {
-            tracing::warn!(engine = %job.binary, error = %e, "probe Vulkan pass failed; keeping CPU");
-            return MeasureOutcome::Failed;
+        match run_probe_pass(&job.program, proc.as_mut(), Backend::Vulkan, cancel) {
+            Ok(()) => {}
+            Err(EngineError::Cancelled) => return MeasureOutcome::Cancelled,
+            Err(e) => {
+                tracing::warn!(engine = %job.binary, error = %e, "probe Vulkan pass failed; keeping CPU");
+                return MeasureOutcome::Failed;
+            }
         }
         let vulkan_ms = t_vk.elapsed().as_secs_f64() * 1000.0;
+        if cancel.load(Ordering::SeqCst) {
+            return MeasureOutcome::Cancelled;
+        }
         if self.waiting(&job.binary) {
             return MeasureOutcome::Yielded;
         }
@@ -132,18 +174,26 @@ impl Supervisor {
                 tracing::warn!(engine = %job.binary, "probe CPU load did not land on CPU");
                 return MeasureOutcome::Failed;
             }
+            Err(EngineError::Cancelled) => return MeasureOutcome::Cancelled,
             Err(e) => {
                 tracing::warn!(engine = %job.binary, error = %e, "probe CPU load failed");
                 return MeasureOutcome::Failed;
             }
         }
+        if cancel.load(Ordering::SeqCst) {
+            return MeasureOutcome::Cancelled;
+        }
         if self.waiting(&job.binary) {
             return MeasureOutcome::Yielded;
         }
         let t_cpu = Instant::now();
-        if let Err(e) = run_probe_pass(&job.program, proc.as_mut(), Backend::Cpu, cancel) {
-            tracing::warn!(engine = %job.binary, error = %e, "probe CPU pass failed");
-            return MeasureOutcome::Failed;
+        match run_probe_pass(&job.program, proc.as_mut(), Backend::Cpu, cancel) {
+            Ok(()) => {}
+            Err(EngineError::Cancelled) => return MeasureOutcome::Cancelled,
+            Err(e) => {
+                tracing::warn!(engine = %job.binary, error = %e, "probe CPU pass failed");
+                return MeasureOutcome::Failed;
+            }
         }
         let cpu_ms = t_cpu.elapsed().as_secs_f64() * 1000.0;
         MeasureOutcome::Measured {
@@ -159,25 +209,67 @@ impl Supervisor {
         proc: &mut TempProcess,
         load_timeout: Duration,
         cancel: &AtomicBool,
-    ) -> Result<Option<LoadedResult>, String> {
-        if self.waiting(&job.binary) {
-            return Ok(None);
+    ) -> StageOutcome {
+        if cancel.load(Ordering::SeqCst) {
+            return StageOutcome::Cancelled;
         }
-        let loaded = load_abortable(proc.as_mut(), &job.orig_params, load_timeout, cancel)
-            .map_err(|e| format!("staging Vulkan load failed: {e}"))?;
+        if self.waiting(&job.binary) {
+            return StageOutcome::Yielded;
+        }
+        let loaded = match load_abortable(proc.as_mut(), &job.orig_params, load_timeout, cancel) {
+            Ok(l) => l,
+            Err(EngineError::Cancelled) => return StageOutcome::Cancelled,
+            Err(e) => return StageOutcome::Failed(format!("staging Vulkan load failed: {e}")),
+        };
         if loaded.backend != Backend::Vulkan
             || loaded.device_kind != Some(DeviceKind::Integrated)
             || loaded.device_name.as_deref() != Some(job.device_name.as_str())
         {
-            return Err(format!(
+            return StageOutcome::Failed(format!(
                 "staging load landed on {:?}/{:?} instead of integrated Vulkan ({})",
                 loaded.backend, loaded.device_name, job.device_name
             ));
         }
-        if job.program != LLM_BINARY {
-            if self.waiting(&job.binary) {
-                return Ok(None);
+        if cancel.load(Ordering::SeqCst) {
+            return StageOutcome::Cancelled;
+        }
+        if self.waiting(&job.binary) {
+            return StageOutcome::Yielded;
+        }
+        if job.program == LLM_BINARY {
+            // R3-7: validate one token at the full serving `context_length` so
+            // KV-cache allocation on Vulkan is proved before persisting/promoting.
+            let params = GenerateParams {
+                prompt_profile: PromptProfile::Raw,
+                system: None,
+                user: "ok".into(),
+                max_tokens: 1,
+                temperature: 0.0,
+                stop: Vec::new(),
+            };
+            match proc.as_mut().call_abortable(
+                "generate",
+                serde_json::to_value(&params).unwrap_or(Value::Null),
+                &[],
+                PROBE_PASS_TIMEOUT,
+                cancel,
+                |_| {},
+            ) {
+                Ok(v) => {
+                    if let Err(e) = verify_pass_backend(&v, Backend::Vulkan) {
+                        return StageOutcome::Failed(format!(
+                            "staging LLM context validation fell back: {e}"
+                        ));
+                    }
+                }
+                Err(EngineError::Cancelled) => return StageOutcome::Cancelled,
+                Err(e) => {
+                    return StageOutcome::Failed(format!(
+                        "staging LLM context validation failed: {e}"
+                    ));
+                }
             }
+        } else {
             let silence = vec![0i16; warm_up::samples(&job.program)];
             let pcm = dettivo_engine_proto::pcm_to_bytes(&silence);
             let params = RecognizeParams {
@@ -186,21 +278,24 @@ impl Supervisor {
                 timestamps: false,
                 vocabulary: None,
             };
-            let v = proc
-                .as_mut()
-                .call_abortable(
-                    "recognize",
-                    serde_json::to_value(&params).unwrap_or(Value::Null),
-                    &[&pcm],
-                    Duration::from_secs(90),
-                    cancel,
-                    |_| {},
-                )
-                .map_err(|e| format!("staging warm-up failed: {e}"))?;
-            verify_pass_backend(&v, Backend::Vulkan)
-                .map_err(|e| format!("staging warm-up fell back: {e}"))?;
+            match proc.as_mut().call_abortable(
+                "recognize",
+                serde_json::to_value(&params).unwrap_or(Value::Null),
+                &[&pcm],
+                Duration::from_secs(90),
+                cancel,
+                |_| {},
+            ) {
+                Ok(v) => {
+                    if let Err(e) = verify_pass_backend(&v, Backend::Vulkan) {
+                        return StageOutcome::Failed(format!("staging warm-up fell back: {e}"));
+                    }
+                }
+                Err(EngineError::Cancelled) => return StageOutcome::Cancelled,
+                Err(e) => return StageOutcome::Failed(format!("staging warm-up failed: {e}")),
+            }
         }
-        Ok(Some(loaded))
+        StageOutcome::Staged(loaded)
     }
 }
 
@@ -211,6 +306,16 @@ pub(super) fn query_devices(process: &mut EngineProcess) -> Vec<DeviceInfo> {
             .unwrap_or_default(),
         Err(_) => Vec::new(),
     }
+}
+
+fn query_devices_abortable(
+    process: &mut EngineProcess,
+    abort: &AtomicBool,
+) -> Result<Vec<DeviceInfo>, EngineError> {
+    let v = process.call_abortable("devices", json!({}), &[], DEVICES_TIMEOUT, abort, |_| {})?;
+    Ok(serde_json::from_value::<DevicesResult>(v)
+        .map(|r| r.devices)
+        .unwrap_or_default())
 }
 
 pub(super) fn integrated_only_device(devices: &[DeviceInfo]) -> Option<String> {

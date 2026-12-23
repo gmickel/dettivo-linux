@@ -131,14 +131,42 @@ fn custom_manifest_with_relative_driver_invalidates_on_driver_update_and_order()
     let order_ab = format!("{}:{}", manifest_a.display(), manifest_b.display());
     let order_ba = format!("{}:{}", manifest_b.display(), manifest_a.display());
 
-    let fp1 = driver_fingerprint_with(Some(("VK_DRIVER_FILES", &order_ab)), &[], None);
-    let fp_reordered = driver_fingerprint_with(Some(("VK_DRIVER_FILES", &order_ba)), &[], None);
+    let fp1 = driver_fingerprint_with(
+        Some(("VK_DRIVER_FILES", &order_ab)),
+        None,
+        None,
+        None,
+        &[],
+        None,
+    );
+    let fp_reordered = driver_fingerprint_with(
+        Some(("VK_DRIVER_FILES", &order_ba)),
+        None,
+        None,
+        None,
+        &[],
+        None,
+    );
     assert_ne!(fp1, fp_reordered, "loader manifest order must matter");
+
+    let fp_sel = driver_fingerprint_with(None, Some(&order_ab), Some("radv"), None, &[], None);
+    let fp_dis = driver_fingerprint_with(None, Some(&order_ab), None, Some("radv"), &[], None);
+    assert_ne!(
+        fp_sel, fp_dis,
+        "loader driver select/disable filters must invalidate"
+    );
 
     // Updating the driver beside the manifest changes the fingerprint even when
     // the manifest file itself is untouched.
     fs::write(&driver, b"v2-longer-driver-binary").unwrap();
-    let fp2 = driver_fingerprint_with(Some(("VK_DRIVER_FILES", &order_ab)), &[], None);
+    let fp2 = driver_fingerprint_with(
+        Some(("VK_DRIVER_FILES", &order_ab)),
+        None,
+        None,
+        None,
+        &[],
+        None,
+    );
     assert_ne!(
         fp1, fp2,
         "driver update beside custom manifest must invalidate"

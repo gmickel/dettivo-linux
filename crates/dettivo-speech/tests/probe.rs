@@ -449,3 +449,45 @@ fn failed_probe_pins_cpu_without_retrying_on_next_request() {
     );
     sup.shutdown();
 }
+
+#[test]
+fn returning_from_explicit_cpu_to_auto_runs_probe_instead_of_stranding() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = dir.path().join("parakeet.gguf");
+    fs::write(&model, b"dummy").unwrap();
+    let devs = igpu_devices("AMD Radeon 8060S");
+    write_scripted_engine(
+        dir.path(),
+        EngineSpec {
+            binary_name: PARAKEET_BINARY,
+            devices_json: &devs,
+            load_kind: "integrated",
+            load_name: "AMD Radeon 8060S",
+            cpu_delay_ms: 80,
+            vk_delay_ms: 10,
+            vk_falls_back_to_cpu: false,
+        },
+    );
+    let cache_path = dir.path().join(CACHE_FILE);
+    let sup = Supervisor::new(Settings {
+        directory: Some(dir.path().to_path_buf()),
+        probe_cache_path: Some(cache_path.clone()),
+        ..Settings::default()
+    });
+    let cpu_engine = ParakeetEngine::new(sup.clone(), model.to_string_lossy().into_owned())
+        .with_backend(BackendPreference::Cpu);
+    cpu_engine.preload(PreloadSource::Startup).unwrap();
+    assert!(!cache_path.exists());
+
+    let auto_engine = ParakeetEngine::new(sup.clone(), model.to_string_lossy().into_owned())
+        .with_backend(BackendPreference::Auto);
+    auto_engine.preload(PreloadSource::Startup).unwrap();
+    assert!(wait_for(Duration::from_secs(5), || {
+        sup.status(&[PARAKEET_BINARY])[0].backend == Some(Backend::Vulkan)
+    }));
+    assert_eq!(
+        ProbeCache::load(&cache_path).entries[0].winner,
+        Backend::Vulkan
+    );
+    sup.shutdown();
+}

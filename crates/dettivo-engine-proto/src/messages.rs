@@ -465,6 +465,7 @@ pub struct Empty {}
 pub const REQUESTS: &[&str] = &[
     "load",
     "unload",
+    "devices",
     "recognize",
     "detect_speech",
     "feed_speech",

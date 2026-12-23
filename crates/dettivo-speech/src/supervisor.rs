@@ -8,7 +8,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use dettivo_engine_proto::{Backend, BackendPreference, DeviceInfo, LoadParams, LoadedResult};
+use dettivo_engine_proto::{
+    Backend, BackendPreference, DeviceInfo, DeviceKind, LoadParams, LoadedResult,
+};
 use serde_json::Value;
 
 use crate::EngineError;
@@ -47,6 +49,10 @@ struct Slot {
     /// Cached `devices` inventory of the current child process (cleared on
     /// respawn/unload/discard).
     devices_inventory: Option<Vec<DeviceInfo>>,
+    /// Original GPU identity `(device_kind, device_name, reason)` from the
+    /// current load, preserved across transient in-process CPU fallback so a
+    /// subsequent GPU inference restores accurate metadata (R3-9).
+    gpu_identity: Option<(DeviceKind, Option<String>, String)>,
     /// An automatic load held on the CPU after the GPU failed it
     /// (Whisper's GPU load failed, an engine crashed on the GPU or ran out
     /// of its memory), until the hold passes, an unload or a new selection.
@@ -131,6 +137,7 @@ impl Supervisor {
                     requested_preference: None,
                     generation: 0,
                     devices_inventory: None,
+                    gpu_identity: None,
                     fallback: Fallback::default(),
                     crashes: 0,
                     next_allowed: Instant::now(),
@@ -272,6 +279,7 @@ impl Supervisor {
                 s.params = None;
                 s.requested_preference = None;
                 s.devices_inventory = None;
+                s.gpu_identity = None;
                 s.generation += 1;
             }
         }
@@ -286,6 +294,7 @@ impl Supervisor {
             s.params = None;
             s.requested_preference = None;
             s.devices_inventory = None;
+            s.gpu_identity = None;
             s.last_recognized = None;
             s.generation += 1;
             self.transition(
@@ -312,34 +321,11 @@ impl Supervisor {
             s,
         );
         let needs_load = s.loaded.is_none() || s.params.as_ref() != Some(&params);
-        if !needs_load && s.requested_preference != Some(requested_preference) {
-            // Policy changed while effective load params stayed identical (e.g.
-            // switching from cached `auto -> cpu` to explicit `cpu`): refresh
-            // status, reason, and generation so diagnostics never show stale policy.
-            s.requested_preference = Some(requested_preference);
-            s.generation += 1;
-            if requested_preference != BackendPreference::Auto {
-                self.cancel_slot_probe(binary);
-            }
-            if let Some(loaded) = s.loaded.as_mut() {
-                if let Some(reason) = auto_plan.reason_override() {
-                    loaded.reason = reason.to_string();
-                } else if requested_preference == BackendPreference::Cpu
-                    && loaded.backend == Backend::Cpu
-                {
-                    loaded.reason = "backend_preference = cpu".into();
-                }
-                let transition = EngineTransition {
-                    binary: binary.to_string(),
-                    state: "loaded",
-                    model: Some(loaded.model.clone()),
-                    backend: Some(loaded.backend),
-                    reason: Some(loaded.reason.clone()),
-                };
-                self.transition(s, transition);
-            }
-        }
-        if needs_load {
+        if !needs_load
+            && (s.requested_preference != Some(requested_preference) || auto_plan.requires_cpu())
+        {
+            self.refresh_reused_policy(binary, requested_preference, auto_plan, s);
+        } else if needs_load {
             let process = s.process.as_mut().expect("spawned above");
             let result = process.call(
                 "load",
@@ -373,8 +359,16 @@ impl Supervisor {
                     );
                 }
                 Ok(v) => {
-                    let mut loaded: LoadedResult = serde_json::from_value(v)
-                        .map_err(|e| EngineError::Transport(format!("load response: {e}")))?;
+                    let mut loaded: LoadedResult = match serde_json::from_value(v) {
+                        Ok(l) => l,
+                        Err(e) => {
+                            // Child already processed `load`; discard so a
+                            // malformed reply never leaves stale model metadata.
+                            let err = EngineError::Transport(format!("load response: {e}"));
+                            self.discard_uncertain(s, binary, &err);
+                            return Err(err);
+                        }
+                    };
                     if auto_plan.requires_cpu() && loaded.backend != Backend::Cpu {
                         let err = EngineError::Transport(format!(
                             "expected CPU park while probing integrated GPU, got {:?}",
@@ -391,12 +385,19 @@ impl Supervisor {
                             "CPU fallback after the automatic backend failed; {}",
                             loaded.reason
                         );
-                    } else if let Some(reason) = auto_plan.reason_override() {
+                    } else if let Some(reason) = auto_plan.matching_reason(&loaded) {
                         loaded.reason = reason.to_string();
                     }
                     if requested_preference != BackendPreference::Auto {
                         self.cancel_slot_probe(binary);
                     }
+                    s.gpu_identity = (loaded.backend != Backend::Cpu).then(|| {
+                        (
+                            loaded.device_kind.unwrap_or(DeviceKind::Discrete),
+                            loaded.device_name.clone(),
+                            loaded.reason.clone(),
+                        )
+                    });
                     tracing::info!(engine = binary, backend = ?loaded.backend, "engine loaded");
                     let transition = EngineTransition {
                         binary: binary.to_string(),

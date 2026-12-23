@@ -1,117 +1,28 @@
 //! Automatic integrated-GPU vs CPU micro-probe coordination over the
 //! supervisor.
-//!
-//! Discrete and hybrid discrete+integrated hosts never probe. Before loading
-//! model weights under `backend = "auto"`, the supervisor queries the engine's
-//! lightweight `devices` inventory. Only when every enumerated GPU is
-//! integrated does the probe cache apply:
-//! - Cached CPU winners load directly on CPU; cached Vulkan winners load
-//!   normally on `auto`.
-//! - Uncached integrated-only hosts load **CPU first** on the serving slot
-//!   (zero Vulkan work, zero shader compile, zero Parakeet canary on the
-//!   serving path) and schedule a background off-slot probe.
-//! - When Vulkan clears the 15% margin, the worker stages and warms a serving
-//!   Vulkan child off-slot with the full serving parameters, persists the
-//!   cache entry, and atomically swaps it in only if the slot's load
-//!   generation still matches and no real request is waiting.
-//! - Terminal probe or cache-write failures pin the key to CPU in memory for
-//!   the daemon's lifetime so subsequent requests never thrash on Vulkan.
 
-use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use dettivo_engine_proto::{Backend, BackendPreference, LoadParams, LoadedResult};
+use dettivo_engine_proto::{Backend, BackendPreference, DeviceKind, LoadParams, LoadedResult};
 use serde_json::json;
 
 use crate::engines::LLM_BINARY;
-use crate::probe_cache::{self, ProbeCache, ProbeEntry, ProbeKey};
+use crate::probe_cache::{self, ProbeCache, ProbeEntry};
 use crate::process::EngineProcess;
 use crate::supervisor::{EngineTransition, Settings, Slot, Supervisor};
 
 #[path = "supervisor_probe_exec.rs"]
 mod exec;
-use exec::{MeasureOutcome, TempProcess, integrated_only_device, query_devices, same_non_backend};
-
-/// Coordinated probe scheduling state shared across slots and workers.
-#[derive(Default)]
-pub(super) struct ProbeState {
-    running: HashSet<String>,
-    queued: HashMap<String, ProbeJob>,
-    /// Keys whose probe failed terminally in this daemon lifetime.
-    failed_cpu: HashSet<ProbeKey>,
-    /// Abort flags for active ephemeral probe processes (flipped on shutdown).
-    cancels: HashMap<String, Arc<AtomicBool>>,
-    shutdown: bool,
-}
-
-/// Pre-load routing decision produced by `Supervisor::plan_auto_igpu`.
-pub(super) enum AutoPlan {
-    Default,
-    Reason(String),
-    ParkCpu {
-        reason: String,
-        job_template: Box<ProbeJobTemplate>,
-    },
-}
-
-pub(super) struct ProbeJobTemplate {
-    binary: String,
-    program: String,
-    binary_path: PathBuf,
-    orig_params: LoadParams,
-    device_name: String,
-    key: ProbeKey,
-    cache_path: PathBuf,
-}
-
-impl AutoPlan {
-    pub(super) fn requires_cpu(&self) -> bool {
-        matches!(self, Self::ParkCpu { .. })
-    }
-
-    pub(super) fn starts_warm(&self) -> bool {
-        matches!(self, Self::ParkCpu { .. })
-    }
-
-    pub(super) fn reason_override(&self) -> Option<&str> {
-        match self {
-            Self::Default => None,
-            Self::Reason(r) | Self::ParkCpu { reason: r, .. } => Some(r.as_str()),
-        }
-    }
-
-    pub(super) fn into_probe_job(self, generation: u64) -> Option<ProbeJob> {
-        match self {
-            Self::ParkCpu { job_template, .. } => Some(ProbeJob {
-                binary: job_template.binary,
-                program: job_template.program,
-                binary_path: job_template.binary_path,
-                orig_params: job_template.orig_params,
-                device_name: job_template.device_name,
-                key: job_template.key,
-                cache_path: job_template.cache_path,
-                generation,
-            }),
-            _ => None,
-        }
-    }
-}
-
-/// A queued integrated-GPU probe waiting to run off the serving slot.
-#[derive(Debug, Clone)]
-pub(super) struct ProbeJob {
-    pub binary: String,
-    pub program: String,
-    pub binary_path: PathBuf,
-    pub orig_params: LoadParams,
-    pub device_name: String,
-    pub key: ProbeKey,
-    pub cache_path: PathBuf,
-    pub generation: u64,
-}
+#[path = "supervisor_probe_types.rs"]
+mod types;
+use exec::{
+    MeasureOutcome, StageOutcome, TempProcess, integrated_only_device, query_devices,
+    same_non_backend,
+};
+use types::{ActiveWorker, ProbeJobTemplate};
+pub(super) use types::{AutoPlan, ProbeJob, ProbeState};
 
 impl Supervisor {
     /// Decides integrated-GPU routing via the lightweight `devices` query
@@ -149,8 +60,6 @@ impl Supervisor {
                 inv
             }
         };
-        // Only integrated-GPU-only hosts are eligible (R2-6): if any discrete
-        // GPU is present, never probe or pin to CPU.
         let Some(device_name) = integrated_only_device(&devices) else {
             return AutoPlan::Default;
         };
@@ -160,22 +69,12 @@ impl Supervisor {
             &orig_params.model,
             &device_name,
         );
-        if let Some(entry) = ProbeCache::load(&cache_path).get(&key) {
-            if entry.winner == Backend::Cpu {
-                params.backend_preference = BackendPreference::Cpu;
-            }
-            return AutoPlan::Reason(probe_cache::format_reason(entry));
-        }
+        // Check active probe for this exact key/generation FIRST (R3-6) so a
+        // cache entry persisted off-slot right before swap never causes a
+        // foreground request to reload Vulkan on the serving slot.
         {
             let probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
-            if probes.failed_cpu.contains(&key) {
-                params.backend_preference = BackendPreference::Cpu;
-                return AutoPlan::Reason(format!(
-                    "CPU fallback after integrated GPU probe failed ({device_name})"
-                ));
-            }
-            let active = probes.running.contains(binary) || probes.queued.contains_key(binary);
-            if active
+            if probes.has_active_job(binary, &key, s.generation)
                 && s.loaded
                     .as_ref()
                     .is_some_and(|l| l.backend == Backend::Cpu && l.model == orig_params.model)
@@ -187,9 +86,32 @@ impl Supervisor {
                 return s
                     .loaded
                     .as_ref()
-                    .map(|l| AutoPlan::Reason(l.reason.clone()))
+                    .map(|l| AutoPlan::PinnedCpu(l.reason.clone()))
                     .unwrap_or(AutoPlan::Default);
             }
+        }
+        if let Some(entry) = ProbeCache::load(&cache_path).get(&key) {
+            if entry.winner == Backend::Cpu {
+                params.backend_preference = BackendPreference::Cpu;
+            }
+            return AutoPlan::Cached {
+                expected_backend: entry.winner,
+                expected_device: (entry.winner == Backend::Vulkan)
+                    .then(|| entry.device_name.clone()),
+                reason: probe_cache::format_reason(entry),
+            };
+        }
+        if self
+            .probes
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .failed_cpu
+            .contains(&key)
+        {
+            params.backend_preference = BackendPreference::Cpu;
+            return AutoPlan::PinnedCpu(format!(
+                "CPU fallback after integrated GPU probe failed ({device_name})"
+            ));
         }
         // Uncached integrated-GPU-only host: load CPU directly on the serving
         // slot (zero Vulkan shader compile on the serving path) and queue an
@@ -209,6 +131,46 @@ impl Supervisor {
         }
     }
 
+    /// Refreshes status, generation, and queued probes when an existing load
+    /// is reused across a policy change (e.g. `auto -> cpu` to explicit `cpu`,
+    /// or explicit `cpu` back to uncached `auto` on an iGPU-only host).
+    pub(super) fn refresh_reused_policy(
+        &self,
+        binary: &str,
+        requested_preference: BackendPreference,
+        auto_plan: AutoPlan,
+        s: &mut Slot,
+    ) {
+        s.requested_preference = Some(requested_preference);
+        s.generation += 1;
+        if requested_preference != BackendPreference::Auto {
+            self.cancel_slot_probe(binary);
+        }
+        let generation = s.generation;
+        let mut should_enqueue = false;
+        if let Some(loaded) = s.loaded.as_mut() {
+            if let Some(reason) = auto_plan.matching_reason(loaded) {
+                loaded.reason = reason.to_string();
+            } else if requested_preference == BackendPreference::Cpu
+                && loaded.backend == Backend::Cpu
+            {
+                loaded.reason = "backend_preference = cpu".into();
+            }
+            should_enqueue = loaded.backend == Backend::Cpu;
+            let transition = EngineTransition {
+                binary: binary.to_string(),
+                state: "loaded",
+                model: Some(loaded.model.clone()),
+                backend: Some(loaded.backend),
+                reason: Some(loaded.reason.clone()),
+            };
+            self.transition(s, transition);
+        }
+        if should_enqueue && let Some(job) = auto_plan.into_probe_job(generation) {
+            self.enqueue_probe(job);
+        }
+    }
+
     pub(super) fn enqueue_probe(&self, job: ProbeJob) {
         let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
         if probes.shutdown {
@@ -220,61 +182,68 @@ impl Supervisor {
     pub(super) fn cancel_slot_probe(&self, binary: &str) {
         let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
         probes.queued.remove(binary);
-        if let Some(cancel) = probes.cancels.get(binary) {
-            cancel.store(true, Ordering::SeqCst);
+        if let Some(active) = probes.running.get(binary) {
+            active.cancel.store(true, Ordering::SeqCst);
         }
     }
 
+    /// Signals every active probe worker to abort immediately and joins them
+    /// so ephemeral probe children are killed and reaped before daemon exit.
     pub(super) fn shutdown_probes(&self) {
-        let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
-        probes.shutdown = true;
-        probes.queued.clear();
-        for cancel in probes.cancels.values() {
-            cancel.store(true, Ordering::SeqCst);
+        let workers = {
+            let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
+            probes.shutdown = true;
+            probes.queued.clear();
+            for active in probes.running.values() {
+                active.cancel.store(true, Ordering::SeqCst);
+            }
+            std::mem::take(&mut probes.workers)
+        };
+        for handle in workers {
+            let _ = handle.join();
         }
     }
 
     /// Spawns a background worker for any queued integrated-GPU probe on
     /// `binary`, if none is running and no real request is waiting.
     pub fn spawn_pending_probe(self: &Arc<Self>, binary: &str) {
-        let claim = {
-            let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
-            if probes.shutdown || probes.running.contains(binary) || self.waiting(binary) {
-                return;
-            }
-            let Some(job) = probes.queued.remove(binary) else {
-                return;
-            };
-            let cancel = Arc::new(AtomicBool::new(false));
-            probes.running.insert(binary.to_string());
-            probes
-                .cancels
-                .insert(binary.to_string(), Arc::clone(&cancel));
-            (job, cancel)
+        let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
+        probes.prune_finished_workers();
+        if probes.shutdown || probes.running.contains_key(binary) || self.waiting(binary) {
+            return;
+        }
+        let Some(job) = probes.queued.remove(binary) else {
+            return;
         };
-        let (job, cancel) = claim;
+        let cancel = Arc::new(AtomicBool::new(false));
+        probes.running.insert(
+            binary.to_string(),
+            ActiveWorker {
+                key: job.key.clone(),
+                generation: job.generation,
+                cancel: Arc::clone(&cancel),
+            },
+        );
         let sup = Arc::clone(self);
         let name = format!("backend-probe-{}", job.binary);
-        if std::thread::Builder::new()
+        match std::thread::Builder::new()
             .name(name)
             .spawn(move || sup.probe_worker_loop(job, cancel))
-            .is_err()
         {
-            let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
-            probes.running.remove(binary);
-            probes.cancels.remove(binary);
+            Ok(handle) => probes.workers.push(handle),
+            Err(_) => {
+                probes.running.remove(binary);
+            }
         }
     }
 
     fn probe_worker_loop(self: Arc<Self>, mut job: ProbeJob, mut cancel: Arc<AtomicBool>) {
         loop {
             let requeue = self.run_probe_once(&job, &cancel);
-            // Release running marker and check for immediately runnable queued
-            // work under one mutex acquisition so request completion can never
-            // strand a yielding probe (R2-4).
             let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
             let binary = job.binary.clone();
-            if requeue && !probes.shutdown {
+            let cancelled = cancel.load(Ordering::SeqCst) || probes.shutdown;
+            if requeue && !cancelled {
                 probes.queued.entry(binary.clone()).or_insert(job);
             }
             if !probes.shutdown
@@ -282,18 +251,24 @@ impl Supervisor {
                 && let Some(next_job) = probes.queued.remove(&binary)
             {
                 let next_cancel = Arc::new(AtomicBool::new(false));
-                probes.cancels.insert(binary, Arc::clone(&next_cancel));
+                probes.running.insert(
+                    binary,
+                    ActiveWorker {
+                        key: next_job.key.clone(),
+                        generation: next_job.generation,
+                        cancel: Arc::clone(&next_cancel),
+                    },
+                );
                 job = next_job;
                 cancel = next_cancel;
                 continue;
             }
             probes.running.remove(&binary);
-            probes.cancels.remove(&binary);
             return;
         }
     }
 
-    fn run_probe_once(&self, job: &ProbeJob, cancel: &AtomicBool) -> bool {
+    fn run_probe_once(&self, job: &ProbeJob, cancel: &Arc<AtomicBool>) -> bool {
         let settings = self.settings();
         if settings.force_cpu || cancel.load(Ordering::SeqCst) {
             return false;
@@ -311,8 +286,9 @@ impl Supervisor {
                     proc,
                 } => (cpu_ms, vulkan_ms, proc),
                 MeasureOutcome::Yielded => return true,
+                MeasureOutcome::Cancelled => return false,
                 MeasureOutcome::Failed => {
-                    self.record_terminal_failure(job);
+                    self.record_terminal_failure(job, cancel);
                     return false;
                 }
             };
@@ -336,32 +312,36 @@ impl Supervisor {
         match winner {
             Backend::Cpu => {
                 drop(proc);
+                if cancel.load(Ordering::SeqCst) {
+                    return false;
+                }
                 if let Err(e) = ProbeCache::record(&job.cache_path, entry) {
                     tracing::warn!(
                         path = %job.cache_path.display(),
                         error = %e,
                         "failed to save backend probe cache; keeping CPU"
                     );
-                    self.record_terminal_failure(job);
+                    self.record_terminal_failure(job, cancel);
                     return false;
                 }
-                self.apply_cpu_verdict(job, reason);
+                self.apply_cpu_verdict(job, reason, cancel);
                 false
             }
             Backend::Vulkan | Backend::Cuda => {
                 match self.stage_vulkan_candidate(job, &mut proc, settings.load_timeout, cancel) {
-                    Ok(Some(mut staged_loaded)) => {
+                    StageOutcome::Staged(mut staged_loaded) => {
                         staged_loaded.reason = reason.clone();
-                        self.promote_staged_vulkan(job, proc, staged_loaded, entry, reason)
+                        self.promote_staged_vulkan(job, proc, staged_loaded, entry, reason, cancel)
                     }
-                    Ok(None) => true,
-                    Err(why) => {
+                    StageOutcome::Yielded => true,
+                    StageOutcome::Cancelled => false,
+                    StageOutcome::Failed(why) => {
                         tracing::warn!(
                             engine = %job.binary,
                             why = %why,
                             "off-slot Vulkan staging failed; keeping serving CPU engine"
                         );
-                        self.record_terminal_failure(job);
+                        self.record_terminal_failure(job, cancel);
                         false
                     }
                 }
@@ -369,17 +349,19 @@ impl Supervisor {
         }
     }
 
-    fn record_terminal_failure(&self, job: &ProbeJob) {
+    fn record_terminal_failure(&self, job: &ProbeJob, cancel: &AtomicBool) {
         {
             let mut probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
-            if probes.shutdown {
+            if probes.shutdown || cancel.load(Ordering::SeqCst) {
                 return;
             }
             probes.failed_cpu.insert(job.key.clone());
         }
         let slot = self.slot(&job.binary);
         let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
-        if s.generation == job.generation && s.requested_preference == Some(BackendPreference::Auto)
+        if s.generation == job.generation
+            && s.requested_preference == Some(BackendPreference::Auto)
+            && !cancel.load(Ordering::SeqCst)
         {
             let reason = format!(
                 "CPU fallback after integrated GPU probe failed ({})",
@@ -403,10 +385,15 @@ impl Supervisor {
         }
     }
 
-    fn apply_cpu_verdict(&self, job: &ProbeJob, reason: String) {
+    fn apply_cpu_verdict(&self, job: &ProbeJob, reason: String, cancel: &AtomicBool) {
+        if cancel.load(Ordering::SeqCst) {
+            return;
+        }
         let slot = self.slot(&job.binary);
         let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
-        if s.generation != job.generation || s.requested_preference != Some(BackendPreference::Auto)
+        if s.generation != job.generation
+            || s.requested_preference != Some(BackendPreference::Auto)
+            || cancel.load(Ordering::SeqCst)
         {
             return;
         }
@@ -433,11 +420,30 @@ impl Supervisor {
         staged_loaded: LoadedResult,
         entry: ProbeEntry,
         reason: String,
+        cancel: &AtomicBool,
     ) -> bool {
+        if cancel.load(Ordering::SeqCst) {
+            return false;
+        }
+        if self.waiting(&job.binary) {
+            return true;
+        }
+        // Persist OUTSIDE the slot lock (R3-6) while `probes.running` still
+        // keeps arriving requests on the warm CPU child.
+        if let Err(e) = ProbeCache::record(&job.cache_path, entry) {
+            tracing::warn!(
+                path = %job.cache_path.display(),
+                error = %e,
+                "failed to save backend probe cache; keeping serving CPU engine"
+            );
+            self.record_terminal_failure(job, cancel);
+            return false;
+        }
         let old_process = {
             let slot = self.slot(&job.binary);
             let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
-            let still_current = s.generation == job.generation
+            let still_current = !cancel.load(Ordering::SeqCst)
+                && s.generation == job.generation
                 && s.requested_preference == Some(BackendPreference::Auto)
                 && s.process.as_mut().is_some_and(EngineProcess::alive);
             if !still_current {
@@ -446,17 +452,12 @@ impl Supervisor {
             if self.waiting(&job.binary) {
                 return true;
             }
-            if let Err(e) = ProbeCache::record(&job.cache_path, entry) {
-                tracing::warn!(
-                    path = %job.cache_path.display(),
-                    error = %e,
-                    "failed to save backend probe cache; keeping serving CPU engine"
-                );
-                drop(s);
-                self.record_terminal_failure(job);
-                return false;
-            }
             let model = Some(staged_loaded.model.clone());
+            s.gpu_identity = Some((
+                staged_loaded.device_kind.unwrap_or(DeviceKind::Integrated),
+                staged_loaded.device_name.clone(),
+                staged_loaded.reason.clone(),
+            ));
             let old = s.process.replace(proc.into_inner());
             s.loaded = Some(staged_loaded);
             s.params = Some(job.orig_params.clone());

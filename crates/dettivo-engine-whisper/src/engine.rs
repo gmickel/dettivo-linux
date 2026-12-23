@@ -41,6 +41,8 @@ pub struct Engine {
     device_kind: DeviceKind,
     /// Device description reported by ggml, when on a GPU.
     device_name: Option<String>,
+    /// Backend preference that loaded this model.
+    preference: BackendPreference,
     vad_model: Option<String>,
     timing: Timing,
     /// The load's `threads`; `backend::speech_threads` decides when absent.
@@ -65,6 +67,7 @@ impl Engine {
                 reason: "voice activity model only, on the CPU".into(),
                 device_kind: DeviceKind::Cpu,
                 device_name: None,
+                preference: BackendPreference::Cpu,
                 vad_model: Some(vad.to_string()),
                 timing: Timing::Plain,
                 threads: None,
@@ -76,23 +79,19 @@ impl Engine {
                 format!("model file not found: {model}"),
             ));
         }
-        if let Some(vad) = vad_model {
-            if !Path::new(vad).is_file() {
-                return Err(EngineError::new(
-                    "model_missing",
-                    format!("VAD model file not found: {vad}"),
-                ));
-            }
+        if let Some(vad) = vad_model
+            && !Path::new(vad).is_file()
+        {
+            return Err(EngineError::new(
+                "model_missing",
+                format!("VAD model file not found: {vad}"),
+            ));
         }
         let (mut first, mut why) =
             backend::choose_with_vulkan(preference, force_cpu, VULKAN_BUILT_IN, true).map_err(
                 |why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)),
             )?;
-        // An installed ICD is not a usable device: ggml has to enumerate
-        // one, else whisper.cpp would open the model on the CPU while the
-        // load was asked for and reported as Vulkan. Rank discrete ahead of
-        // integrated so a dual-GPU machine never lands on its iGPU, and try
-        // ranked devices in order before failing or falling back to CPU.
+        // Enumerate devices through ggml (discrete first) and validate GPU state.
         let mut ranked_gpus = Vec::new();
         if first == Backend::Vulkan {
             ranked_gpus = device::ranked_gpus();
@@ -233,6 +232,7 @@ impl Engine {
             reason,
             device_kind,
             device_name,
+            preference,
             vad_model: vad_model.map(str::to_string),
             timing,
             threads: None,
@@ -322,17 +322,7 @@ impl SpeechEngine for Engine {
     }
 
     fn devices() -> Vec<dettivo_engine_proto::DeviceInfo> {
-        if !VULKAN_BUILT_IN {
-            return Vec::new();
-        }
-        device::ranked_gpus()
-            .into_iter()
-            .map(|g| dettivo_engine_proto::DeviceInfo {
-                kind: g.kind,
-                name: g.name,
-                memory_total: g.memory_total,
-            })
-            .collect()
+        device::device_infos()
     }
 
     fn loaded(&self) -> LoadedResult {
@@ -379,6 +369,12 @@ impl SpeechEngine for Engine {
             .create_state()
             .map_err(|e| EngineError::new("internal", format!("state: {e}")))?;
         let actual_backend = if self.backend == Backend::Vulkan && !device::last_state_used_gpu() {
+            if self.preference == BackendPreference::Vulkan {
+                return Err(EngineError::new(
+                    "internal",
+                    backend::strict_vulkan_refused("Vulkan state initialization fell back to CPU"),
+                ));
+            }
             tracing::warn!("whisper state initialized on CPU instead of Vulkan");
             Backend::Cpu
         } else {

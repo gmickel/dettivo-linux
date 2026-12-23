@@ -361,6 +361,14 @@ impl EngineProcess {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+
+    /// Immediately kills and reaps the child process (used on cancelled probes
+    /// and daemon shutdown so an engine stuck in a driver call exits at once).
+    pub(crate) fn kill_now(&mut self) {
+        drop(self.writer.take());
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 impl Drop for EngineProcess {

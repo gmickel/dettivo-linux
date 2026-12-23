@@ -50,12 +50,6 @@ pub fn detect_with(force_cpu: bool, device_present: bool, loaded: &[LoadedEngine
             reason: "DETTIVO_FORCE_CPU=1 forces the CPU tier".into(),
         };
     }
-    if !device_present {
-        return TierReport {
-            tier: Tier::Cpu,
-            reason: NO_VULKAN_DEVICE.into(),
-        };
-    }
     let with_gpu_path = || {
         loaded
             .iter()
@@ -67,18 +61,26 @@ pub fn detect_with(force_cpu: bool, device_present: bool, loaded: &[LoadedEngine
             reason: format!("{} loaded on the CPU: {}", cpu.binary, cpu.reason),
         };
     }
-    let on_vulkan: Vec<&str> = with_gpu_path().map(|e| e.binary.as_str()).collect();
+    let on_gpu: Vec<&str> = with_gpu_path().map(|e| e.binary.as_str()).collect();
+    if !on_gpu.is_empty() {
+        return TierReport {
+            tier: Tier::Gpu,
+            reason: format!(
+                "a Vulkan device is installed and {} run{} on it",
+                on_gpu.join(", "),
+                if on_gpu.len() == 1 { "s" } else { "" }
+            ),
+        };
+    }
+    if !device_present {
+        return TierReport {
+            tier: Tier::Cpu,
+            reason: NO_VULKAN_DEVICE.into(),
+        };
+    }
     TierReport {
         tier: Tier::Gpu,
-        reason: if on_vulkan.is_empty() {
-            "a Vulkan device is installed; no engine has loaded yet".into()
-        } else {
-            format!(
-                "a Vulkan device is installed and {} run{} on it",
-                on_vulkan.join(", "),
-                if on_vulkan.len() == 1 { "s" } else { "" }
-            )
-        },
+        reason: "a Vulkan device is installed; no engine has loaded yet".into(),
     }
 }
 
@@ -110,12 +112,13 @@ mod tests {
                 Tier::Cpu,
                 "DETTIVO_FORCE_CPU=1",
             ),
+            (false, false, &[], Tier::Cpu, "no Vulkan device"),
             (
                 false,
                 false,
                 std::slice::from_ref(&vulkan),
-                Tier::Cpu,
-                "no Vulkan device",
+                Tier::Gpu,
+                "dettivo-engine-whisper runs on it",
             ),
             (false, true, &[], Tier::Gpu, "no engine has loaded yet"),
             (

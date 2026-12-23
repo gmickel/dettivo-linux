@@ -276,9 +276,21 @@ fn driver_fingerprint_from_env() -> String {
                 .filter(|v| !v.is_empty())
                 .map(|v| ("VK_ICD_FILENAMES", v))
         });
+    let add_drivers = std::env::var("VK_ADD_DRIVER_FILES")
+        .ok()
+        .filter(|v| !v.is_empty());
+    let select = std::env::var("VK_LOADER_DRIVERS_SELECT")
+        .ok()
+        .filter(|v| !v.is_empty());
+    let disable = std::env::var("VK_LOADER_DRIVERS_DISABLE")
+        .ok()
+        .filter(|v| !v.is_empty());
     let ld_library_path = std::env::var("LD_LIBRARY_PATH").ok();
     driver_fingerprint_with(
         override_env.as_ref().map(|(k, v)| (*k, v.as_str())),
+        add_drivers.as_deref(),
+        select.as_deref(),
+        disable.as_deref(),
         &default_icd_dirs(),
         ld_library_path.as_deref(),
     )
@@ -329,29 +341,47 @@ fn default_icd_dirs() -> Vec<PathBuf> {
 }
 
 /// Fingerprints the effective Vulkan ICD manifests and driver shared libraries
-/// in loader search order (never scrambling override precedence).
+/// in loader search order (never scrambling override precedence), including
+/// additive manifests (`VK_ADD_DRIVER_FILES`) and loader driver filters.
 fn driver_fingerprint_with(
     override_env: Option<(&str, &str)>,
+    add_drivers: Option<&str>,
+    drivers_select: Option<&str>,
+    drivers_disable: Option<&str>,
     icd_dirs: &[PathBuf],
     ld_library_path: Option<&str>,
 ) -> String {
     let mut items = Vec::new();
+    if let Some(sel) = drivers_select {
+        items.push(format!("env:VK_LOADER_DRIVERS_SELECT={sel}"));
+    }
+    if let Some(dis) = drivers_disable {
+        items.push(format!("env:VK_LOADER_DRIVERS_DISABLE={dis}"));
+    }
     if let Some((var, value)) = override_env {
         items.push(format!("env:{var}={value}"));
-        for raw in value.split(':').filter(|s| !s.is_empty()) {
-            let path = Path::new(raw);
-            if path.is_dir() {
-                fingerprint_icd_dir(path, ld_library_path, &mut items);
-            } else {
-                fingerprint_icd_manifest(path, ld_library_path, &mut items);
-            }
-        }
+        fingerprint_icd_list(value, ld_library_path, &mut items);
     } else {
+        if let Some(add) = add_drivers {
+            items.push(format!("env:VK_ADD_DRIVER_FILES={add}"));
+            fingerprint_icd_list(add, ld_library_path, &mut items);
+        }
         for dir in icd_dirs {
             fingerprint_icd_dir(dir, ld_library_path, &mut items);
         }
     }
     items.join("|")
+}
+
+fn fingerprint_icd_list(value: &str, ld_library_path: Option<&str>, items: &mut Vec<String>) {
+    for raw in value.split(':').filter(|s| !s.is_empty()) {
+        let path = Path::new(raw);
+        if path.is_dir() {
+            fingerprint_icd_dir(path, ld_library_path, items);
+        } else {
+            fingerprint_icd_manifest(path, ld_library_path, items);
+        }
+    }
 }
 
 fn fingerprint_icd_dir(dir: &Path, ld_library_path: Option<&str>, items: &mut Vec<String>) {

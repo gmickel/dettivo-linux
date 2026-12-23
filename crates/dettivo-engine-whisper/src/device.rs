@@ -81,6 +81,18 @@ pub fn ranked_gpus() -> Vec<GpuDevice> {
     Vec::new()
 }
 
+/// Ranked GPU devices formatted for the `devices` wire response.
+pub fn device_infos() -> Vec<dettivo_engine_proto::DeviceInfo> {
+    ranked_gpus()
+        .into_iter()
+        .map(|g| dettivo_engine_proto::DeviceInfo {
+            kind: g.kind,
+            name: g.name,
+            memory_total: g.memory_total,
+        })
+        .collect()
+}
+
 /// True when the last `whisper_init_state` on this thread actually initialized
 /// a GPU/IGPU ggml backend (never silently fell back to CPU).
 #[allow(unsafe_code, reason = "queries Dettivo's whisper.cpp state patch")]

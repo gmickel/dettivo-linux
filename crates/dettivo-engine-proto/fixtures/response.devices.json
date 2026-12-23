@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": 1,
+  "kind": "response",
+  "name": "devices",
+  "payload": {
+    "devices": [
+      {
+        "kind": "discrete",
+        "name": "NVIDIA GeForce RTX 4090",
+        "memory_total": 25769803776
+      }
+    ]
+  }
+}

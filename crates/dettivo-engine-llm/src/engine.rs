@@ -138,7 +138,13 @@ impl Engine {
                 .with_n_gpu_layers(1000)
                 .with_devices(&[i])
                 .map_err(|e| load_failed(path, e))?,
-            None => params.with_n_gpu_layers(0),
+            // Pass an explicit empty GPU device list so llama.cpp does not
+            // populate default GPUs and initialize Vulkan backends when
+            // creating a CPU context during generation (R3-2).
+            None => params
+                .with_n_gpu_layers(0)
+                .with_devices(&[])
+                .map_err(|e| load_failed(path, e))?,
         };
         LlamaModel::load_from_file(backend_init(), path, &params)
             .map_err(|e| load_failed(path, format!("llama.cpp could not load the model ({e})")))
