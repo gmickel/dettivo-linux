@@ -189,6 +189,8 @@ mod tests {
                 backend: Backend::Cpu,
                 reason: "cpu".into(),
                 fallback_reason: None,
+                device_kind: Some(crate::DeviceKind::Cpu),
+                device_name: None,
             }
         }
         fn tag(&mut self, params: &TagParams) -> Result<TagResult, EngineError> {

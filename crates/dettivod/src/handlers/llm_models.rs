@@ -247,6 +247,12 @@ pub fn engine_status(daemon: &Daemon) -> Result<Value, JsonRpcError> {
             Backend::Cpu => EngineBackend::Cpu,
         }),
         reason: status.engine.reason,
+        device_kind: status.engine.device_kind.map(|k| match k {
+            dettivo_engine_proto::DeviceKind::Discrete => "discrete".into(),
+            dettivo_engine_proto::DeviceKind::Integrated => "integrated".into(),
+            dettivo_engine_proto::DeviceKind::Cpu => "cpu".into(),
+        }),
+        device_name: status.engine.device_name,
         lora: status.engine.lora,
         memory_bytes: status.memory_bytes,
         crashes: status.engine.crashes,

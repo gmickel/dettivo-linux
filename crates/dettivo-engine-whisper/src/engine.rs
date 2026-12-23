@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use dettivo_engine_proto::{
-    Backend, BackendPreference, DetectSpeechParams, DetectSpeechResult, EngineError,
+    Backend, BackendPreference, DetectSpeechParams, DetectSpeechResult, DeviceKind, EngineError,
     FeedSpeechParams, FeedSpeechResult, LoadParams, LoadedResult, RecognizeParams, RecognizeResult,
     Segment, SpeechEngine, backend,
 };
@@ -18,30 +18,12 @@ use whisper_rs::{
 };
 
 use crate::check;
+use crate::device;
 use crate::vad::Vad;
 use crate::words::{self, Spoken, Timing, Token};
 
 /// True when the binary was built with ggml's Vulkan backend.
 pub const VULKAN_BUILT_IN: bool = cfg!(feature = "vulkan");
-
-/// How many Vulkan devices ggml's Vulkan backend enumerates: the count
-/// whisper.cpp itself consults when it picks a GPU backend, so a load
-/// with `use_gpu` runs there only when this is above zero.
-#[cfg(feature = "vulkan")]
-fn vulkan_devices() -> i32 {
-    unsafe extern "C" {
-        fn ggml_backend_vk_get_device_count() -> std::os::raw::c_int;
-    }
-    // SAFETY: the ggml Vulkan backend is linked into this binary under
-    // the `vulkan` feature and the function takes no arguments.
-    unsafe { ggml_backend_vk_get_device_count() }
-}
-
-/// Without the backend nothing enumerates.
-#[cfg(not(feature = "vulkan"))]
-fn vulkan_devices() -> i32 {
-    0
-}
 
 /// A loaded model.
 pub struct Engine {
@@ -55,6 +37,10 @@ pub struct Engine {
     pub backend: Backend,
     /// Why that backend.
     pub reason: String,
+    /// Hardware class of the chosen device.
+    device_kind: DeviceKind,
+    /// Device description reported by ggml, when on a GPU.
+    device_name: Option<String>,
     vad_model: Option<String>,
     timing: Timing,
     /// The load's `threads`; `backend::speech_threads` decides when absent.
@@ -77,6 +63,8 @@ impl Engine {
                 model: String::new(),
                 backend: Backend::Cpu,
                 reason: "voice activity model only, on the CPU".into(),
+                device_kind: DeviceKind::Cpu,
+                device_name: None,
                 vad_model: Some(vad.to_string()),
                 timing: Timing::Plain,
                 threads: None,
@@ -100,10 +88,12 @@ impl Engine {
             .map_err(|why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)))?;
         // An installed ICD is not a usable device: ggml has to enumerate
         // one, else whisper.cpp would open the model on the CPU while the
-        // load was asked for and reported as Vulkan.
+        // load was asked for and reported as Vulkan. Rank discrete ahead of
+        // integrated so a dual-GPU machine never lands on its iGPU.
+        let mut selected_gpu: Option<device::GpuDevice> = None;
         if first == Backend::Vulkan {
-            match vulkan_devices() {
-                0 => {
+            match device::best_gpu() {
+                (None, _) => {
                     let none = "no Vulkan device enumerates in ggml".to_string();
                     if preference == BackendPreference::Vulkan {
                         return Err(EngineError::new(
@@ -114,7 +104,13 @@ impl Engine {
                     first = Backend::Cpu;
                     why = none;
                 }
-                n => why = format!("{why}; ggml enumerates {n} Vulkan device(s)"),
+                (Some(gpu), n) => {
+                    why = format!(
+                        "{why}; ggml enumerates {n} Vulkan device(s), selected {}",
+                        gpu.name
+                    );
+                    selected_gpu = Some(gpu);
+                }
             }
         }
         let preset = words::dtw_preset(Path::new(model));
@@ -123,9 +119,17 @@ impl Engine {
         } else {
             Timing::Plain
         };
-        let attempt = |use_gpu: bool| {
+        let attempt = |gpu_index: Option<i32>| {
             let mut params = WhisperContextParameters::default();
-            params.use_gpu(use_gpu);
+            match gpu_index {
+                Some(idx) => {
+                    params.use_gpu(true);
+                    params.gpu_device(idx);
+                }
+                None => {
+                    params.use_gpu(false);
+                }
+            }
             if let Some(model_preset) = preset.clone() {
                 params.dtw_parameters(DtwParameters {
                     mode: DtwMode::ModelPreset { model_preset },
@@ -134,34 +138,45 @@ impl Engine {
             }
             WhisperContext::new_with_params(model, params)
         };
-        let (context, backend_used, reason) = match first {
-            Backend::Vulkan => match attempt(true) {
-                Ok(ctx) => (ctx, Backend::Vulkan, why),
-                Err(e) => {
-                    if preference == BackendPreference::Vulkan {
-                        return Err(EngineError::new(
-                            "load_failed",
-                            backend::strict_vulkan_refused(&format!("Vulkan load failed: {e}")),
-                        ));
-                    }
-                    tracing::warn!(error = %e, "Vulkan load failed, falling back to CPU");
-                    let ctx = attempt(false).map_err(|e| {
-                        EngineError::new(
-                            "load_failed",
-                            format!("CPU load failed after Vulkan failed: {e}"),
-                        )
-                    })?;
-                    (
+        let (context, backend_used, reason, device_kind, device_name) = match first {
+            Backend::Vulkan => {
+                let gpu = selected_gpu.as_ref();
+                match attempt(Some(gpu.map_or(0, |g| g.index))) {
+                    Ok(ctx) => (
                         ctx,
-                        Backend::Cpu,
-                        format!("Vulkan load failed ({e}); CPU fallback"),
-                    )
+                        Backend::Vulkan,
+                        why,
+                        gpu.map_or(DeviceKind::Discrete, |g| g.kind),
+                        gpu.map(|g| g.name.clone()),
+                    ),
+                    Err(e) => {
+                        if preference == BackendPreference::Vulkan {
+                            return Err(EngineError::new(
+                                "load_failed",
+                                backend::strict_vulkan_refused(&format!("Vulkan load failed: {e}")),
+                            ));
+                        }
+                        tracing::warn!(error = %e, "Vulkan load failed, falling back to CPU");
+                        let ctx = attempt(None).map_err(|e| {
+                            EngineError::new(
+                                "load_failed",
+                                format!("CPU load failed after Vulkan failed: {e}"),
+                            )
+                        })?;
+                        (
+                            ctx,
+                            Backend::Cpu,
+                            format!("Vulkan load failed ({e}); CPU fallback"),
+                            DeviceKind::Cpu,
+                            None,
+                        )
+                    }
                 }
-            },
+            }
             Backend::Cpu => {
-                let ctx = attempt(false)
+                let ctx = attempt(None)
                     .map_err(|e| EngineError::new("load_failed", format!("load failed: {e}")))?;
-                (ctx, Backend::Cpu, why)
+                (ctx, Backend::Cpu, why, DeviceKind::Cpu, None)
             }
             Backend::Cuda => {
                 return Err(EngineError::new(
@@ -177,6 +192,8 @@ impl Engine {
             model: model.to_string(),
             backend: backend_used,
             reason,
+            device_kind,
+            device_name,
             vad_model: vad_model.map(str::to_string),
             timing,
             threads: None,
@@ -269,6 +286,8 @@ impl SpeechEngine for Engine {
             backend: self.backend,
             reason: self.reason.clone(),
             fallback_reason: None,
+            device_kind: Some(self.device_kind),
+            device_name: self.device_name.clone(),
         }
     }
 

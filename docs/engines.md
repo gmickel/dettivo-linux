@@ -6,11 +6,11 @@ Speech recognition, the language model, diarization and the Polish cleanup tagge
 
 | Binary | Family | Backend |
 |---|---|---|
-| `dettivo-engine-whisper` | whisper.cpp (ggml) | Vulkan when built with it and a device is installed, CPU otherwise |
-| `dettivo-engine-parakeet` | parakeet.cpp (ggml) | Vulkan when built with it and a device is installed, CPU otherwise |
-| `dettivo-engine-llm` | llama.cpp (ggml) | Vulkan when built with it, a device is installed and the model fits its free memory, CPU otherwise |
+| `dettivo-engine-whisper` | whisper.cpp (ggml) | Discrete Vulkan GPU first; on an integrated GPU under `auto`, one-time cached Vulkan-vs-CPU probe (ADR 0115); CPU otherwise |
+| `dettivo-engine-parakeet` | parakeet.cpp (ggml) | Discrete Vulkan GPU first; on an integrated GPU under `auto`, one-time cached Vulkan-vs-CPU probe (ADR 0115); CPU otherwise |
+| `dettivo-engine-llm` | llama.cpp (ggml) | Discrete Vulkan GPU first when the model fits free memory; on an integrated GPU under `auto`, one-time cached Vulkan-vs-CPU probe (ADR 0115); CPU otherwise |
 | `dettivo-engine-diarize` | sherpa-onnx (ONNX Runtime) | CPU by default; CUDA through the optional drop-in (ADR 0057) |
-| `dettivo-engine-nemotron` | NeMo-Speech.cpp (ggml) | Vulkan when built with it and a device loads the model, CPU otherwise; CUDA through the optional drop-in (ADR 0073) |
+| `dettivo-engine-nemotron` | NeMo-Speech.cpp (ggml) | Discrete Vulkan GPU first (or CUDA through the optional drop-in, ADR 0073), CPU otherwise |
 | `dettivo-engine-cleanup` | ONNX Runtime, the library installed beside `dettivo-engine-diarize` | CPU, at most four threads (ADR 0110) |
 
 The Whisper engine loads whisper.cpp ggml model files and the Parakeet engine parakeet.cpp GGUF conversions, so a model added with `dettivo speech add` runs in its provider's engine exactly as a catalogue model does; the daemon checks the file's header against that engine's format before it accepts it ([docs/models.md](models.md#custom-models)).
@@ -160,6 +160,7 @@ The engine frame reader and writer share a 460,800,000-byte aggregate attachment
 - after `[engines] stt_idle_seconds` without a request (`llm_idle_seconds` for the language model engine; the diarization engine idles out with the speech engines), `unload` and end the process; an engine that does not answer the `unload` is ended all the same and the log says so;
 - after a crash, restart on the next request with backoff (1, 2, 4, 8 seconds); three crashes in a row mark the engine degraded until a load succeeds, and `dettivo doctor` says so;
 - preloads from `startup`, `model_selection` and `session_start` coalesce into one load, never download, and fail without failing the caller;
+- after a preload's load on an integrated-GPU-only host under `backend = "auto"`, the supervisor runs a one-time Vulkan-vs-CPU probe for `whisper`, `parakeet` and `llm` (one unmeasured Vulkan warm-up pass, one timed Vulkan pass, and one timed CPU pass on a bundled 4 s speech clip or a 32-token raw prompt, yielding whenever a real request waits), persists the verdict in `$XDG_CACHE_HOME/dettivo/backend-probe.json` keyed on engine, model, CPU, PCI GPU topology, and Vulkan driver files, and keeps Vulkan only when it finishes at or below 85% of CPU wall time ([ADR 0115](adr/0115-auto-backend-ranks-discrete-gpus-and-probes-integrated-gpus.md)). Discrete-GPU hosts and CPU-only hosts never probe, and explicit `vulkan` or `cpu` settings bypass the cache;
 - after a preload's load, one silent `recognize` warms an engine loaded on a GPU backend: 30 s of zeros for Whisper, the longest window it decodes at once, and 90 s for Parakeet, the longest input it runs in one pass, because its Vulkan kernels differ by input length and a take longer than the warm-up would compile its own ([ADR 0098](adr/0098-parakeet-warms-up-on-its-longest-single-pass.md)), so the first take does not pay for the GPU kernels the first inference prepares. A model loaded on the CPU compiles nothing on its first inference, so it runs no warm-up and reads warm once loaded. The result is discarded and only its time is logged (`engine warmed up warm_up_ms=...`). The warm-up is skipped when the engine recognised within the last 60 s, and a take that asked before it could start runs instead of it, so a take waits at most for a warm-up already running ([ADR 0084](adr/0084-a-loaded-engine-is-warmed-before-the-first-take.md));
 - a session freezes its engine and model at start.
 

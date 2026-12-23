@@ -7,6 +7,19 @@
 use std::path::Path;
 
 use crate::messages::{Backend, BackendPreference};
+use serde::{Deserialize, Serialize};
+
+/// The hardware class of the compute device an engine loaded onto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceKind {
+    /// Dedicated discrete GPU.
+    Discrete,
+    /// Integrated GPU sharing host memory.
+    Integrated,
+    /// Host CPU.
+    Cpu,
+}
 
 /// Where the Vulkan loader finds installable client drivers: the
 /// distribution's directories, and the one NixOS links its drivers into.
@@ -83,6 +96,17 @@ pub fn speech_threads(requested: Option<u32>, backend: Backend) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }
 
+/// Picks the preferred GPU from an enumeration of `(device, kind, memory_total)`:
+/// discrete GPUs rank ahead of integrated GPUs, then larger total memory wins,
+/// and CPU entries are ignored.
+pub fn pick_best_gpu<T>(devices: impl IntoIterator<Item = (T, DeviceKind, u64)>) -> Option<T> {
+    devices
+        .into_iter()
+        .filter(|(_, kind, _)| matches!(kind, DeviceKind::Discrete | DeviceKind::Integrated))
+        .max_by_key(|(_, kind, mem)| (*kind == DeviceKind::Discrete, *mem))
+        .map(|(dev, _, _)| dev)
+}
+
 /// The refusal an engine answers when `backend_preference = vulkan` and
 /// the load did not land on a Vulkan device: the reason, never a CPU
 /// result.
@@ -147,5 +171,24 @@ mod tests {
         assert_eq!(speech_threads(None, Backend::Vulkan), GPU_THREADS as i32);
         assert_eq!(speech_threads(Some(0), Backend::Vulkan), GPU_THREADS as i32);
         assert!((1..=8).contains(&speech_threads(None, Backend::Cpu)));
+    }
+
+    #[test]
+    fn best_gpu_prefers_discrete_over_integrated_then_most_memory() {
+        let picked = pick_best_gpu([
+            ("igpu-huge", DeviceKind::Integrated, 128_000),
+            ("cpu", DeviceKind::Cpu, 256_000),
+            ("dgpu-small", DeviceKind::Discrete, 8_000),
+            ("dgpu-large", DeviceKind::Discrete, 24_000),
+        ]);
+        assert_eq!(picked, Some("dgpu-large"));
+        assert_eq!(
+            pick_best_gpu([
+                ("igpu-small", DeviceKind::Integrated, 512),
+                ("igpu-large", DeviceKind::Integrated, 16_000),
+            ]),
+            Some("igpu-large")
+        );
+        assert_eq!(pick_best_gpu([("cpu", DeviceKind::Cpu, 64_000)]), None);
     }
 }

@@ -197,6 +197,7 @@ pub fn run(cli: &Cli, client: &Client) -> Result<(), Failure> {
     report.insert("app".into(), crate::app::doctor_facts(&client.socket));
     let home = crate::setup::config_home(|k| std::env::var_os(k));
     report.insert("omarchy".into(), crate::omarchy_check::check(&home));
+    report.insert("backend_probe".into(), backend_probe_facts());
     report.insert(
         "environment".into(),
         json!({
@@ -417,6 +418,34 @@ pub fn llm_facts(providers: &Value, engine: Value, models: &Value) -> Value {
         "model_readiness": selected["readiness"],
         "experiment": experiment,
         "engine": engine,
+    })
+}
+
+/// Cached integrated-GPU vs CPU auto-backend probe verdicts from
+/// `$XDG_CACHE_HOME/dettivo/backend-probe.json`.
+fn backend_probe_facts() -> Value {
+    let path = crate::paths::cache_dir(|k| std::env::var_os(k)).join("backend-probe.json");
+    let entries = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|v| v["entries"].as_array().cloned())
+        .unwrap_or_default();
+    let summaries: Vec<Value> = entries
+        .into_iter()
+        .map(|e| {
+            json!({
+                "engine": e["key"]["engine"],
+                "winner": e["winner"],
+                "device_name": e["device_name"],
+                "cpu_ms": e["cpu_ms"],
+                "vulkan_ms": e["vulkan_ms"],
+                "probed_unix": e["probed_unix"],
+            })
+        })
+        .collect();
+    json!({
+        "cache_path": path.to_string_lossy(),
+        "entries": summaries,
     })
 }
 

@@ -21,6 +21,10 @@ impl Supervisor {
             return;
         };
         loaded.backend = backend;
+        if backend == Backend::Cpu {
+            loaded.device_kind = Some(dettivo_engine_proto::DeviceKind::Cpu);
+            loaded.device_name = None;
+        }
         loaded.reason = format!("{}; {reason}", loaded.reason);
         let transition = EngineTransition {
             binary: binary.to_string(),
@@ -41,6 +45,8 @@ impl Supervisor {
             model: slot.loaded.as_ref().map(|l| l.model.clone()),
             backend: slot.loaded.as_ref().map(|l| l.backend),
             reason: slot.loaded.as_ref().map(|l| l.reason.clone()),
+            device_kind: slot.loaded.as_ref().and_then(|l| l.device_kind),
+            device_name: slot.loaded.as_ref().and_then(|l| l.device_name.clone()),
             lora: slot.params.as_ref().and_then(|p| p.lora.clone()),
             crashes: slot.crashes,
             degraded: slot.crashes >= 3,
@@ -87,6 +93,8 @@ impl Supervisor {
                     model: None,
                     backend: None,
                     reason: None,
+                    device_kind: None,
+                    device_name: None,
                     lora: None,
                     crashes: 0,
                     degraded: false,
@@ -97,5 +105,23 @@ impl Supervisor {
                 status
             })
             .collect()
+    }
+
+    /// The hardware tier (S-16) from the override and the engines that
+    /// have loaded.
+    pub fn tier(&self, binaries: &[&str]) -> crate::tier::TierReport {
+        let loaded: Vec<crate::tier::LoadedEngine> = self
+            .status(binaries)
+            .into_iter()
+            .filter(|s| s.running)
+            .filter_map(|s| {
+                Some(crate::tier::LoadedEngine {
+                    binary: s.binary,
+                    backend: s.backend?,
+                    reason: s.reason.unwrap_or_default(),
+                })
+            })
+            .collect();
+        crate::tier::detect(self.force_cpu(), &loaded)
     }
 }

@@ -112,7 +112,9 @@ impl LlmEngine {
             self.backend,
             self.load.clone(),
             |_, _| Ok(()),
-        )
+        )?;
+        self.supervisor.probe_if_integrated(LLM_BINARY);
+        Ok(())
     }
 
     /// Generates one answer within `timeout`. When the timeout runs out
@@ -134,6 +136,7 @@ impl LlmEngine {
             temperature: request.temperature,
             stop: request.stop.clone(),
         };
+        let _request = self.supervisor.begin_request(LLM_BINARY);
         let result: GenerateResult = self.supervisor.with_engine_on(
             LLM_BINARY,
             &self.model,
@@ -183,6 +186,13 @@ impl LlmEngine {
             result.backend,
             "the GPU had no room for a generation, CPU fallback",
         );
+        drop(_request);
+        if self.supervisor.needs_integrated_probe(LLM_BINARY) {
+            let supervisor = self.supervisor.clone();
+            let _ = std::thread::Builder::new()
+                .name("llm-backend-probe".into())
+                .spawn(move || supervisor.probe_if_integrated(LLM_BINARY));
+        }
         Ok(result)
     }
 

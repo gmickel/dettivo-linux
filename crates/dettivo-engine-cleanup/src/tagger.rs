@@ -192,6 +192,8 @@ impl CleanupTagger for Tagger {
             backend: Backend::Cpu,
             reason: format!("ONNX Runtime on the CPU, {} threads", self.threads),
             fallback_reason: None,
+            device_kind: Some(dettivo_engine_proto::DeviceKind::Cpu),
+            device_name: None,
         }
     }
 

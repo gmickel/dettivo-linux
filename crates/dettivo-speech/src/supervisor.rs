@@ -4,7 +4,7 @@
 //! load. One instance per engine binary, requests serialised per engine.
 //! The `SttEngine` implementations over it live in `engines`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,9 @@ mod status;
 
 #[path = "supervisor_recovery.rs"]
 mod recovery;
+
+#[path = "supervisor_probe.rs"]
+mod probe;
 
 #[path = "supervisor_warm.rs"]
 mod warm;
@@ -59,6 +62,8 @@ pub struct Supervisor {
     /// Real requests per engine that have asked and not finished; a
     /// warm-up yields to them.
     pending: Mutex<HashMap<String, usize>>,
+    /// Engines currently running an automatic integrated-GPU probe.
+    probing: Mutex<HashSet<String>>,
 }
 
 impl Supervisor {
@@ -70,6 +75,7 @@ impl Supervisor {
             snapshots: Mutex::new(HashMap::new()),
             hook: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
+            probing: Mutex::new(HashSet::new()),
         })
     }
 
@@ -208,12 +214,22 @@ impl Supervisor {
         let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
         let mut params = params;
         // Only here, before a request, does an engine change backend.
+        let mut probe_note = None;
         match s.fallback.route(&params) {
             Route::Cpu => params.backend_preference = BackendPreference::Cpu,
             Route::RetryGpu => self.retry_gpu(&mut s, name),
-            Route::Asked => {}
+            Route::Asked => {
+                probe_note = self.apply_cached_probe(binary, &settings, &mut params);
+            }
         }
-        let result = self.with_locked((name, binary), params, &settings, &mut s, f);
+        let result = self.with_locked(
+            (name, binary),
+            params,
+            probe_note.as_deref(),
+            &settings,
+            &mut s,
+            f,
+        );
         if let Ok(value) = &result {
             then(self, &mut s, value);
         }
@@ -225,6 +241,7 @@ impl Supervisor {
         &self,
         (binary, program): (&str, &str),
         params: LoadParams,
+        probe_note: Option<&str>,
         settings: &Settings,
         s: &mut Slot,
         f: impl FnOnce(&mut EngineProcess, &LoadedResult) -> Result<T, EngineError>,
@@ -285,7 +302,7 @@ impl Supervisor {
                     let mut cpu = params;
                     cpu.backend_preference = BackendPreference::Cpu;
                     tracing::warn!(engine = binary, error = %e, "automatic load failed; retrying on CPU");
-                    return self.with_locked((binary, program), cpu, settings, s, f);
+                    return self.with_locked((binary, program), cpu, None, settings, s, f);
                 }
                 Ok(v) => {
                     let mut loaded: LoadedResult = serde_json::from_value(v)
@@ -295,6 +312,8 @@ impl Supervisor {
                             "CPU fallback after the automatic backend failed; {}",
                             loaded.reason
                         );
+                    } else if let Some(note) = probe_note {
+                        loaded.reason = note.to_string();
                     }
                     tracing::info!(engine = binary, backend = ?loaded.backend, "engine loaded");
                     s.crashes = 0;
@@ -476,23 +495,5 @@ impl Supervisor {
     /// Whether the engines are spawned with `DETTIVO_FORCE_CPU=1`.
     pub fn force_cpu(&self) -> bool {
         self.settings().force_cpu
-    }
-
-    /// The hardware tier (S-16) from the override and the engines that
-    /// have loaded.
-    pub fn tier(&self, binaries: &[&str]) -> crate::tier::TierReport {
-        let loaded: Vec<crate::tier::LoadedEngine> = self
-            .status(binaries)
-            .into_iter()
-            .filter(|s| s.running)
-            .filter_map(|s| {
-                Some(crate::tier::LoadedEngine {
-                    binary: s.binary,
-                    backend: s.backend?,
-                    reason: s.reason.unwrap_or_default(),
-                })
-            })
-            .collect();
-        crate::tier::detect(self.force_cpu(), &loaded)
     }
 }

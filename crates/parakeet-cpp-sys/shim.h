@@ -6,6 +6,7 @@
 #ifndef PARAKEET_SYS_SHIM_H
 #define PARAKEET_SYS_SHIM_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "parakeet_capi.h"
@@ -27,6 +28,13 @@ void parakeet_sys_shutdown_backend(void);
 
 /* The pinned parakeet.cpp version this crate was built from. */
 const char* parakeet_sys_source_version(void);
+
+/* Selects the best GPU in ggml's device registry: discrete before integrated,
+ * then largest total memory. Returns 1 when a GPU enumerates and writes its
+ * registry name (e.g. "Vulkan0"), human description and discrete flag (1/0);
+ * returns 0 when only CPU devices exist. */
+int parakeet_sys_best_gpu(char* name_buf, size_t name_cap, char* desc_buf,
+                          size_t desc_cap, int* is_discrete);
 
 /* Vocabulary rescoring (bias.cpp). A take is one clip recognized exactly as
  * parakeet_capi_transcribe_pcm_batch_json_lang recognizes a batch of one,

@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dettivo_engine_proto::host_llm::LanguageEngine;
 use dettivo_engine_proto::{
-    Backend, BackendPreference, EngineError, FinishReason, GenerateParams, GenerateResult,
-    LoadParams, LoadedResult, PromptProfile, backend,
+    Backend, BackendPreference, DeviceKind, EngineError, FinishReason, GenerateParams,
+    GenerateResult, LoadParams, LoadedResult, PromptProfile, backend,
 };
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend;
@@ -163,7 +163,7 @@ impl LanguageEngine for Engine {
             cfg!(feature = "vulkan"),
         )
         .map_err(|why| load_failed(path, backend::strict_vulkan_refused(&why)))?;
-        let mut device = None;
+        let (mut device, mut device_kind, mut device_name) = (None, DeviceKind::Cpu, None);
         if chosen == Backend::Vulkan {
             match vulkan_device() {
                 None => {
@@ -192,6 +192,12 @@ impl LanguageEngine for Engine {
                 Some(d) => {
                     reason = format!("Vulkan device {} ({})", d.name, d.description);
                     device = Some(d.index);
+                    device_kind = if d.device_type == LlamaBackendDeviceType::Gpu {
+                        DeviceKind::Discrete
+                    } else {
+                        DeviceKind::Integrated
+                    };
+                    device_name = Some(d.description);
                 }
             }
         }
@@ -201,7 +207,7 @@ impl LanguageEngine for Engine {
                 tracing::warn!(error = %e, "Vulkan load failed; loading on the CPU");
                 reason = format!("Vulkan load failed ({}); CPU fallback", e.message);
                 chosen = Backend::Cpu;
-                device = None;
+                (device, device_kind, device_name) = (None, DeviceKind::Cpu, None);
                 Self::try_load(path, None)?
             }
             Err(e) => return Err(e),
@@ -239,6 +245,8 @@ impl LanguageEngine for Engine {
                 backend: chosen,
                 reason,
                 fallback_reason: None,
+                device_kind: Some(device_kind),
+                device_name,
             },
             gpu_fallback: device.is_some() && params.backend_preference == BackendPreference::Auto,
             device,
@@ -451,47 +459,5 @@ fn sampler(temperature: f64) -> LlamaSampler {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_missing_model_names_the_path() {
-        let err = Engine::load(
-            &LoadParams {
-                model: "/nonexistent/model.gguf".into(),
-                backend_preference: BackendPreference::Cpu,
-                vad_model: None,
-                context_length: None,
-                lora: None,
-                threads: None,
-            },
-            true,
-        )
-        .err()
-        .expect("missing model");
-        assert_eq!(err.code, "model_missing");
-        assert!(err.message.contains("/nonexistent/model.gguf"), "{err}");
-    }
-
-    #[test]
-    fn a_missing_adapter_names_its_path_before_the_model_is_touched() {
-        // The model is checked first, so the adapter check needs a real
-        // file there; a missing adapter over a missing model names the
-        // model, which is the first thing the user has to fix.
-        let err = Engine::load(
-            &LoadParams {
-                model: "/nonexistent/model.gguf".into(),
-                backend_preference: BackendPreference::Cpu,
-                vad_model: None,
-                context_length: None,
-                lora: Some("/nonexistent/adapter.gguf".into()),
-                threads: None,
-            },
-            true,
-        )
-        .err()
-        .expect("missing model");
-        assert_eq!(err.code, "model_missing");
-        assert!(err.message.contains("/nonexistent/model.gguf"), "{err}");
-    }
-}
+#[path = "engine_tests.rs"]
+mod tests;

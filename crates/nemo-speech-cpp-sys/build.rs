@@ -193,7 +193,7 @@ fn bind(source: &Path, out: &Path) {
         .allowlist_function("nemo_speech_diar_.*")
         .allowlist_function("nemo_speech_asr_last_error")
         .allowlist_function("nemo_speech_asr_version")
-        .allowlist_function("ggml_backend_dev_(count|get|type|description)")
+        .allowlist_function("ggml_backend_dev_(count|get|type|description|memory)")
         .allowlist_type("nemo_speech_diar_.*")
         .allowlist_type("nemo_speech_asr_status")
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))

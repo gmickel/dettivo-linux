@@ -47,6 +47,18 @@ pub fn config_file(env: impl Fn(&str) -> Option<OsString>) -> PathBuf {
     config_home.join("dettivo").join("config.toml")
 }
 
+/// `$XDG_CACHE_HOME/dettivo`, matching `dettivo_core::paths::Paths::cache_dir`.
+pub fn cache_dir(env: impl Fn(&str) -> Option<OsString>) -> PathBuf {
+    let home = env("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"));
+    let cache_home = match env("XDG_CACHE_HOME").filter(|v| !v.is_empty()) {
+        Some(v) => PathBuf::from(v),
+        None => home.join(".cache"),
+    };
+    cache_home.join("dettivo")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

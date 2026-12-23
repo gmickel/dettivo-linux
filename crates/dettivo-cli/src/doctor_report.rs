@@ -176,6 +176,9 @@ pub fn human(report: &Value) -> String {
     } else {
         row("engine", "not reported".into());
     }
+    for line in probe_lines(report) {
+        row("probe", line);
+    }
     row(
         "models",
         format!(
@@ -344,8 +347,33 @@ fn engine_state(engine: &Value) -> String {
     } else if engine["degraded"] == true {
         format!("DEGRADED after {} crashes", show(&engine["crashes"]))
     } else if engine["running"] == true {
+        let device = match (
+            engine["device_name"].as_str(),
+            engine["device_kind"].as_str(),
+        ) {
+            (Some(name), Some(kind)) => format!(" ({name}, {kind})"),
+            (Some(name), None) => format!(" ({name})"),
+            (None, Some(kind)) if kind != "cpu" => format!(" ({kind})"),
+            _ => String::new(),
+        };
+        let reason = engine["reason"].as_str().unwrap_or_default();
+        let note = if reason.contains("auto probe") {
+            format!("; {reason}")
+        } else if engine["device_kind"].as_str() == Some("integrated")
+            && engine["backend"].as_str() == Some("vulkan")
+        {
+            let key = engine["binary"]
+                .as_str()
+                .map(config_section_for)
+                .unwrap_or("whisper");
+            format!(
+                "; hint: integrated GPU under auto — set [engines.{key}] backend = \"cpu\" if CPU is faster"
+            )
+        } else {
+            String::new()
+        };
         format!(
-            "running on {}, {}",
+            "running on {}{device}, {}{note}",
             show(&engine["backend"]),
             crate::speech_lines::warmth(engine)
         )
@@ -354,6 +382,47 @@ fn engine_state(engine: &Value) -> String {
     } else {
         "not found".into()
     }
+}
+
+fn config_section_for(binary: &str) -> &'static str {
+    match binary {
+        "dettivo-engine-parakeet" => "parakeet",
+        "dettivo-engine-llm" => "llm",
+        "dettivo-engine-nemotron" | "dettivo-engine-diarize" => "diarize",
+        _ => "whisper",
+    }
+}
+
+fn probe_lines(report: &Value) -> Vec<String> {
+    let probe = &report["backend_probe"];
+    if !probe.is_object() {
+        return Vec::new();
+    }
+    let cache_path = show(&probe["cache_path"]);
+    let entries = probe["entries"].as_array();
+    let has_entries = entries.is_some_and(|e| !e.is_empty());
+    let any_integrated = report["engines"]
+        .as_array()
+        .is_some_and(|rows| rows.iter().any(|r| r["device_kind"] == "integrated"))
+        || report["llm"]["engine"]["device_kind"] == "integrated";
+    if !has_entries && !any_integrated {
+        return Vec::new();
+    }
+    let mut lines = Vec::new();
+    if let Some(entries) = entries {
+        for e in entries {
+            let cpu_ms = e["cpu_ms"].as_f64().unwrap_or(0.0).round() as u64;
+            let vk_ms = e["vulkan_ms"].as_f64().unwrap_or(0.0).round() as u64;
+            lines.push(format!(
+                "{} -> {} ({cpu_ms} ms CPU vs {vk_ms} ms Vulkan on {})",
+                show(&e["engine"]),
+                show(&e["winner"]),
+                show(&e["device_name"])
+            ));
+        }
+    }
+    lines.push(format!("cache {cache_path} (remove to re-probe)"));
+    lines
 }
 
 #[cfg(test)]

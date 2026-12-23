@@ -55,7 +55,7 @@ impl Supervisor {
         }
     }
 
-    fn waiting(&self, binary: &str) -> bool {
+    pub(super) fn waiting(&self, binary: &str) -> bool {
         self.pending
             .lock()
             .unwrap_or_else(|p| p.into_inner())
@@ -102,7 +102,9 @@ impl Supervisor {
         }
         let started = Instant::now();
         // The loaded parameters themselves, so `with_locked` never reloads.
-        let result = self.with_locked((binary, binary), params, &settings, &mut s, |p, _| run(p));
+        let result = self.with_locked((binary, binary), params, None, &settings, &mut s, |p, _| {
+            run(p)
+        });
         let took = started.elapsed();
         let outcome = result.map(|backend| {
             self.inferred(&mut s, binary, backend);

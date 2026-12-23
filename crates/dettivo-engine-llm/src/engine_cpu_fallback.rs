@@ -26,6 +26,8 @@ impl Engine {
         self.gpu_fallback = false;
         LAST_DEVICE.store(usize::MAX, Ordering::Relaxed);
         self.loaded.backend = Backend::Cpu;
+        self.loaded.device_kind = Some(dettivo_engine_proto::DeviceKind::Cpu);
+        self.loaded.device_name = None;
         self.loaded.reason = format!(
             "{}; the GPU could not run it ({why}), CPU fallback",
             self.loaded.reason

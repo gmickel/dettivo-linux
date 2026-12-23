@@ -53,31 +53,59 @@ fn check(status: ffi::nemo_speech_asr_status) -> Result<(), String> {
     }
 }
 
-/// The description of the GPU a model created with `gpu = index` loads on:
-/// the `index`-th GPU or integrated GPU in ggml's device registry.
-pub fn gpu_name(index: i32) -> Option<String> {
-    let mut seen = 0;
+/// One GPU candidate in ggml's device registry, indexed as `Model::open`
+/// expects (`gpu = index`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuDevice {
+    /// Zero-based index among ggml GPU/IGPU devices.
+    pub index: i32,
+    /// Discrete or integrated.
+    pub kind: dettivo_engine_proto::DeviceKind,
+    /// Backend description (e.g. `"NVIDIA GeForce RTX 4090"`).
+    pub name: String,
+}
+
+/// The preferred GPU in ggml's device registry: discrete ahead of
+/// integrated, then largest total memory.
+pub fn best_gpu() -> Option<GpuDevice> {
+    let mut seen = 0i32;
+    let mut candidates = Vec::new();
     // SAFETY: the registry calls take no pointers but the device handles
     // they return, which live as long as the process; the description is
     // a NUL-terminated string the device owns.
     unsafe {
         for i in 0..ffi::ggml_backend_dev_count() {
             let device = ffi::ggml_backend_dev_get(i);
-            let kind = ffi::ggml_backend_dev_type(device);
-            if kind != ffi::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU
-                && kind != ffi::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU
-            {
-                continue;
-            }
-            if seen == index {
-                let description = ffi::ggml_backend_dev_description(device);
-                return (!description.is_null())
-                    .then(|| CStr::from_ptr(description).to_string_lossy().into_owned());
-            }
+            let kind = match ffi::ggml_backend_dev_type(device) {
+                t if t == ffi::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU => {
+                    dettivo_engine_proto::DeviceKind::Discrete
+                }
+                t if t == ffi::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_IGPU => {
+                    dettivo_engine_proto::DeviceKind::Integrated
+                }
+                _ => continue,
+            };
+            let description = ffi::ggml_backend_dev_description(device);
+            let name = if description.is_null() {
+                format!("GPU{seen}")
+            } else {
+                CStr::from_ptr(description).to_string_lossy().into_owned()
+            };
+            let (mut free, mut total) = (0usize, 0usize);
+            ffi::ggml_backend_dev_memory(device, &mut free, &mut total);
+            candidates.push((
+                GpuDevice {
+                    index: seen,
+                    kind,
+                    name,
+                },
+                kind,
+                total as u64,
+            ));
             seen += 1;
         }
     }
-    None
+    dettivo_engine_proto::backend::pick_best_gpu(candidates)
 }
 
 /// A loaded model.

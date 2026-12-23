@@ -141,3 +141,77 @@ fn the_compositor_row_names_the_instance_and_a_stale_environment() {
     );
     assert!(!human(&json!({})).contains("\ncompositor"));
 }
+
+#[test]
+fn engine_rows_show_device_kind_probe_verdict_and_integrated_hint() {
+    let report = json!({
+        "engines": [
+            {
+                "binary": "dettivo-engine-parakeet",
+                "running": true,
+                "backend": "cpu",
+                "warm": true,
+                "model": "/m/parakeet.gguf",
+                "device_kind": "cpu",
+                "reason": "CPU faster than integrated GPU AMD Radeon 610M (151 ms CPU vs 266 ms Vulkan, auto probe)"
+            },
+            {
+                "binary": "dettivo-engine-whisper",
+                "running": true,
+                "backend": "vulkan",
+                "warm": true,
+                "model": "/m/whisper.bin",
+                "device_kind": "discrete",
+                "device_name": "NVIDIA GeForce RTX 4090",
+                "reason": "Vulkan backend built in"
+            },
+            {
+                "binary": "dettivo-engine-nemotron",
+                "running": true,
+                "backend": "vulkan",
+                "warm": true,
+                "model": "/m/nemotron.gguf",
+                "device_kind": "integrated",
+                "device_name": "AMD Radeon 610M",
+                "reason": "ggml Vulkan device 0 loaded the model (AMD Radeon 610M)"
+            }
+        ],
+        "backend_probe": {
+            "cache_path": "/home/u/.cache/dettivo/backend-probe.json",
+            "entries": [
+                {
+                    "engine": "dettivo-engine-parakeet",
+                    "winner": "cpu",
+                    "device_name": "AMD Radeon 610M",
+                    "cpu_ms": 150.7,
+                    "vulkan_ms": 266.1
+                }
+            ]
+        }
+    });
+    let text = human(&report);
+    assert!(
+        text.contains("dettivo-engine-parakeet running on cpu, warm; CPU faster than integrated GPU AMD Radeon 610M"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "dettivo-engine-whisper running on vulkan (NVIDIA GeForce RTX 4090, discrete), warm"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("dettivo-engine-nemotron running on vulkan (AMD Radeon 610M, integrated), warm; hint: integrated GPU under auto — set [engines.diarize] backend = \"cpu\" if CPU is faster"),
+        "{text}"
+    );
+    assert!(
+        text.contains("probe     dettivo-engine-parakeet -> cpu (151 ms CPU vs 266 ms Vulkan on AMD Radeon 610M)"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "probe     cache /home/u/.cache/dettivo/backend-probe.json (remove to re-probe)"
+        ),
+        "{text}"
+    );
+}

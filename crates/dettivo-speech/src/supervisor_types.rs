@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dettivo_engine_proto::Backend;
+use dettivo_engine_proto::{Backend, DeviceKind};
 
 /// Supervisor settings, from `[engines]`.
 #[derive(Debug, Clone)]
@@ -28,6 +28,9 @@ pub struct Settings {
     /// every repeat failure, up to `GPU_RETRY_CAP`. Two minutes; not a
     /// configuration key.
     pub gpu_retry_hold: Duration,
+    /// Persistent cache path for the automatic integrated-GPU vs CPU probe
+    /// (`$XDG_CACHE_HOME/dettivo/backend-probe.json`); `None` disables probing.
+    pub probe_cache_path: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -39,6 +42,7 @@ impl Default for Settings {
             force_cpu: false,
             load_timeout: Duration::from_secs(120),
             gpu_retry_hold: Duration::from_secs(120),
+            probe_cache_path: None,
         }
     }
 }
@@ -58,6 +62,10 @@ pub struct EngineStatus {
     pub backend: Option<Backend>,
     /// Reason for that backend.
     pub reason: Option<String>,
+    /// Hardware class of the active compute device, when known.
+    pub device_kind: Option<DeviceKind>,
+    /// Backend device description, when on a GPU.
+    pub device_name: Option<String>,
     /// The LoRA adapter applied over the loaded model, when one was.
     pub lora: Option<String>,
     /// Consecutive crashes.

@@ -3,7 +3,7 @@
 //! delete`, and `speech.engines`.
 
 use dettivo_core::config::edit;
-use dettivo_engine_proto::Backend;
+use dettivo_engine_proto::{Backend, DeviceKind};
 use dettivo_proto::error::{AppCode, ErrorDetails, JsonRpcError};
 use dettivo_proto::methods::speech::{
     EngineBackend, EngineStatus, EnginesResult, LanguageRanking, ModelDeleteParams,
@@ -47,6 +47,14 @@ pub(super) fn model_error(e: ModelError) -> JsonRpcError {
     }
 }
 
+fn device_kind_str(kind: DeviceKind) -> String {
+    match kind {
+        DeviceKind::Discrete => "discrete".into(),
+        DeviceKind::Integrated => "integrated".into(),
+        DeviceKind::Cpu => "cpu".into(),
+    }
+}
+
 /// Display name per provider id.
 fn provider_display(id: &str) -> String {
     match id {
@@ -84,6 +92,8 @@ pub fn engines(daemon: &Daemon) -> Result<Value, JsonRpcError> {
                 Backend::Cpu => EngineBackend::Cpu,
             }),
             reason: s.reason,
+            device_kind: s.device_kind.map(device_kind_str),
+            device_name: s.device_name,
             crashes: s.crashes,
             degraded: s.degraded,
             warm: s.warm,

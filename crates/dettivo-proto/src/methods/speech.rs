@@ -286,6 +286,13 @@ pub struct EngineStatus {
     pub backend: Option<EngineBackend>,
     /// Why that backend.
     pub reason: Option<String>,
+    /// Hardware class of the active device (`discrete`, `integrated`, `cpu`),
+    /// when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_kind: Option<String>,
+    /// Backend device description, when loaded on a GPU.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
     /// Consecutive crashes.
     pub crashes: u32,
     /// Three consecutive crashes; cleared by a successful load.
