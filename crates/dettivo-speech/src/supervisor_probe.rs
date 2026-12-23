@@ -63,15 +63,19 @@ impl Supervisor {
         let Some(device_name) = integrated_only_device(&devices) else {
             return AutoPlan::Default;
         };
+        let load_profile = if program == LLM_BINARY {
+            probe_cache::llm_load_profile(orig_params.context_length, orig_params.lora.as_deref())
+        } else {
+            String::new()
+        };
         let key = probe_cache::current_key(
             program,
             Some(&binary_path),
             &orig_params.model,
+            &load_profile,
             &device_name,
         );
-        // Check active probe for this exact key/generation FIRST (R3-6) so a
-        // cache entry persisted off-slot right before swap never causes a
-        // foreground request to reload Vulkan on the serving slot.
+        // Check active probe and in-memory terminal-failure pin FIRST (R3-6).
         {
             let probes = self.probes.lock().unwrap_or_else(|p| p.into_inner());
             if probes.has_active_job(binary, &key, s.generation)
@@ -89,6 +93,12 @@ impl Supervisor {
                     .map(|l| AutoPlan::PinnedCpu(l.reason.clone()))
                     .unwrap_or(AutoPlan::Default);
             }
+            if probes.failed_cpu.contains(&key) {
+                params.backend_preference = BackendPreference::Cpu;
+                return AutoPlan::PinnedCpu(format!(
+                    "CPU fallback after integrated GPU probe failed ({device_name})"
+                ));
+            }
         }
         if let Some(entry) = ProbeCache::load(&cache_path).get(&key) {
             if entry.winner == Backend::Cpu {
@@ -100,18 +110,6 @@ impl Supervisor {
                     .then(|| entry.device_name.clone()),
                 reason: probe_cache::format_reason(entry),
             };
-        }
-        if self
-            .probes
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .failed_cpu
-            .contains(&key)
-        {
-            params.backend_preference = BackendPreference::Cpu;
-            return AutoPlan::PinnedCpu(format!(
-                "CPU fallback after integrated GPU probe failed ({device_name})"
-            ));
         }
         // Uncached integrated-GPU-only host: load CPU directly on the serving
         // slot (zero Vulkan shader compile on the serving path) and queue an
@@ -312,19 +310,18 @@ impl Supervisor {
         match winner {
             Backend::Cpu => {
                 drop(proc);
-                if cancel.load(Ordering::SeqCst) {
-                    return false;
+                match ProbeCache::record_checked(&job.cache_path, entry, cancel) {
+                    Ok(true) => self.apply_cpu_verdict(job, reason, cancel),
+                    Ok(false) => {}
+                    Err(e) => {
+                        tracing::warn!(
+                            path = %job.cache_path.display(),
+                            error = %e,
+                            "failed to save backend probe cache; keeping CPU"
+                        );
+                        self.record_terminal_failure(job, cancel);
+                    }
                 }
-                if let Err(e) = ProbeCache::record(&job.cache_path, entry) {
-                    tracing::warn!(
-                        path = %job.cache_path.display(),
-                        error = %e,
-                        "failed to save backend probe cache; keeping CPU"
-                    );
-                    self.record_terminal_failure(job, cancel);
-                    return false;
-                }
-                self.apply_cpu_verdict(job, reason, cancel);
                 false
             }
             Backend::Vulkan | Backend::Cuda => {
@@ -428,18 +425,31 @@ impl Supervisor {
         if self.waiting(&job.binary) {
             return true;
         }
-        // Persist OUTSIDE the slot lock (R3-6) while `probes.running` still
+        // Persist OUTSIDE the slot lock (R3-5, R3-6) while `probes.running`
         // keeps arriving requests on the warm CPU child.
-        if let Err(e) = ProbeCache::record(&job.cache_path, entry) {
-            tracing::warn!(
-                path = %job.cache_path.display(),
-                error = %e,
-                "failed to save backend probe cache; keeping serving CPU engine"
-            );
-            self.record_terminal_failure(job, cancel);
-            return false;
+        match ProbeCache::record_checked(&job.cache_path, entry, cancel) {
+            Ok(true) => {}
+            Ok(false) => return false,
+            Err(e) => {
+                tracing::warn!(
+                    path = %job.cache_path.display(),
+                    error = %e,
+                    "failed to save backend probe cache; keeping serving CPU engine"
+                );
+                self.record_terminal_failure(job, cancel);
+                return false;
+            }
         }
-        let old_process = {
+        // Keep the staged child across a brief foreground waiter instead of
+        // discarding and re-running the benchmark (R3-6).
+        let old_process = loop {
+            if cancel.load(Ordering::SeqCst) {
+                return false;
+            }
+            if self.waiting(&job.binary) {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
             let slot = self.slot(&job.binary);
             let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
             let still_current = !cancel.load(Ordering::SeqCst)
@@ -450,7 +460,9 @@ impl Supervisor {
                 return false;
             }
             if self.waiting(&job.binary) {
-                return true;
+                drop(s);
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
             }
             let model = Some(staged_loaded.model.clone());
             s.gpu_identity = Some((
@@ -473,7 +485,7 @@ impl Supervisor {
                     reason: Some(reason),
                 },
             );
-            old
+            break old;
         };
         if let Some(mut old) = old_process {
             let _ = old.call("unload", json!({}), &[], Duration::from_secs(2), |_| {});

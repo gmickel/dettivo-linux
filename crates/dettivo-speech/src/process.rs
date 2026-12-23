@@ -369,6 +369,31 @@ impl EngineProcess {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+
+    /// Graceful termination that switches to [`Self::kill_now`] immediately if
+    /// `abort` flips true mid-wait (R3-8).
+    pub(crate) fn terminate_abortable(&mut self, abort: &AtomicBool) {
+        if abort.load(Ordering::SeqCst) {
+            self.kill_now();
+            return;
+        }
+        if let Some(mut writer) = self.writer.take() {
+            let _ = writer.flush();
+            drop(writer);
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            if !self.alive() {
+                return;
+            }
+            if abort.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 impl Drop for EngineProcess {

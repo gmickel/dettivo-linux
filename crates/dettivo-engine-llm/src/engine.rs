@@ -185,7 +185,6 @@ impl LanguageEngine for Engine {
                 format!("model file not found: {path} (not a file)"),
             ));
         }
-        backend_init();
         let (mut chosen, mut reason) = backend::choose_with_vulkan(
             params.backend_preference,
             force_cpu,
@@ -193,6 +192,7 @@ impl LanguageEngine for Engine {
             true,
         )
         .map_err(|why| load_failed(path, backend::strict_vulkan_refused(&why)))?;
+        backend_init();
         let (mut device, mut device_kind, mut device_name) = (None, DeviceKind::Cpu, None);
         let model = if chosen == Backend::Vulkan {
             let candidates = ranked_vulkan_devices();

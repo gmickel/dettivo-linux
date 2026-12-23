@@ -5,6 +5,7 @@ fn sample_key(model: &str) -> ProbeKey {
         engine: PARAKEET_BINARY.into(),
         engine_version: "0.6.1|bin:1:2".into(),
         model_identity: model.into(),
+        load_profile: String::new(),
         cpu_model: "AMD Ryzen 9 9950X3D".into(),
         gpu_name: "AMD Radeon 610M".into(),
         gpu_topology: "pci=0x1002:0x164e;vk_visible=".into(),

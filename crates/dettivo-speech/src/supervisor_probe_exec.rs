@@ -53,8 +53,15 @@ impl Drop for TempProcess {
             if self.cancel.load(Ordering::SeqCst) {
                 proc.kill_now();
             } else {
-                let _ = proc.call("unload", json!({}), &[], Duration::from_secs(1), |_| {});
-                proc.terminate();
+                let _ = proc.call_abortable(
+                    "unload",
+                    json!({}),
+                    &[],
+                    Duration::from_secs(1),
+                    &self.cancel,
+                    |_| {},
+                );
+                proc.terminate_abortable(&self.cancel);
             }
         }
     }
