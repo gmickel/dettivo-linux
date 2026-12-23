@@ -90,14 +90,14 @@ impl Shared {
         }
     }
 
-    /// Loads the model, probes integrated GPUs once when uncached, then
-    /// warms GPU kernels with one silent `recognize` whose result is
-    /// discarded (ADR 0084); only the timing is logged.
+    /// Loads the model, kicks off an off-slot integrated-GPU probe when
+    /// uncached, then warms GPU kernels with one silent `recognize` whose
+    /// result is discarded (ADR 0084); only the timing is logged.
     fn preload(&self, source: PreloadSource) -> Result<(), EngineError> {
         tracing::info!(source = ?source, engine = self.binary, "preload");
         self.supervisor
             .with_engine_load(self.binary, self.load_params(), |_, _| Ok(()))?;
-        self.supervisor.probe_if_integrated(self.binary);
+        self.supervisor.spawn_pending_probe(self.binary);
         let params = RecognizeParams {
             language: "en".into(),
             prompt: None,
@@ -157,13 +157,7 @@ impl Shared {
                     .map_err(|e| EngineError::Transport(format!("recognize response: {e}")))
             })?;
         drop(_request);
-        if self.supervisor.needs_integrated_probe(self.binary) {
-            let supervisor = self.supervisor.clone();
-            let binary = self.binary;
-            let _ = std::thread::Builder::new()
-                .name("speech-backend-probe".into())
-                .spawn(move || supervisor.probe_if_integrated(binary));
-        }
+        self.supervisor.spawn_pending_probe(self.binary);
         Ok(result)
     }
 

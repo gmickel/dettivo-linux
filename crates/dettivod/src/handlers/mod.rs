@@ -27,6 +27,7 @@ pub mod meetings_segments;
 pub mod meetings_speakers;
 pub mod polish;
 pub mod speech;
+pub mod speech_engines;
 pub mod speech_models;
 pub mod speech_vocabulary;
 pub mod system;

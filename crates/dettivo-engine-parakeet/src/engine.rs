@@ -67,67 +67,68 @@ impl Engine {
         let languages = header.name.as_deref().and_then(align::languages_for);
         let (mut first, mut why) = backend::choose(preference, force_cpu, VULKAN_BUILT_IN)
             .map_err(|why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)))?;
-        let mut selected_gpu = None;
+        let mut ranked_gpus = Vec::new();
         if first == Backend::Vulkan {
-            match ffi::best_gpu() {
-                Some(gpu) => selected_gpu = Some(gpu),
-                None => {
-                    let none = "no Vulkan device enumerates in ggml".to_string();
-                    if preference == BackendPreference::Vulkan {
-                        return Err(EngineError::new(
-                            "load_failed",
-                            backend::strict_vulkan_refused(&none),
-                        ));
-                    }
-                    first = Backend::Cpu;
-                    why = none;
+            ranked_gpus = ffi::ranked_gpus();
+            if ranked_gpus.is_empty() {
+                let none = "no Vulkan device enumerates in ggml".to_string();
+                if preference == BackendPreference::Vulkan {
+                    return Err(EngineError::new(
+                        "load_failed",
+                        backend::strict_vulkan_refused(&none),
+                    ));
                 }
+                first = Backend::Cpu;
+                why = none;
             }
         }
         ffi::set_num_threads(backend::speech_threads(None, first));
         let (model, backend_used, reason, device_kind, device_name) = match first {
             Backend::Vulkan => {
-                let target = selected_gpu.as_ref().map(|g| g.name.as_str());
-                match attempt(path, target) {
-                    Ok((model, device)) if device != "cpu" => {
-                        let (kind, desc) = match &selected_gpu {
-                            Some(g) => (g.kind, g.description.clone()),
-                            None => (DeviceKind::Discrete, device.clone()),
-                        };
-                        (
-                            model,
-                            Backend::Vulkan,
-                            format!("{why} ({device}: {desc})"),
-                            kind,
-                            Some(desc),
-                        )
+                // Try Vulkan GPUs in ranked order (discrete first, then largest
+                // memory) so a failing top device still falls through to another
+                // working Vulkan device before refusing or moving to CPU.
+                let mut loaded_gpu = None;
+                let mut last_err = String::new();
+                for gpu in &ranked_gpus {
+                    match attempt(path, Some(gpu.name.as_str())) {
+                        Ok((model, device)) if device != "cpu" => {
+                            loaded_gpu = Some((
+                                model,
+                                Backend::Vulkan,
+                                format!("{why} ({device}: {})", gpu.description),
+                                gpu.kind,
+                                Some(gpu.description.clone()),
+                            ));
+                            break;
+                        }
+                        Ok((model, _)) => {
+                            drop(model);
+                            last_err =
+                                "parakeet.cpp initialised no Vulkan device and opened the model on the CPU"
+                                    .into();
+                        }
+                        Err(e) => {
+                            tracing::warn!(
+                                device = %gpu.name,
+                                error = %e,
+                                "Vulkan load failed on device"
+                            );
+                            ffi::shutdown_backend();
+                            last_err = format!("Vulkan load failed: {e}");
+                        }
                     }
-                    // The backend the native engine initialised is the truth:
-                    // `cpu` under a strict preference is a refusal.
-                    Ok((model, _)) if preference == BackendPreference::Vulkan => {
-                        drop(model);
+                }
+                match loaded_gpu {
+                    Some(done) => done,
+                    None if preference == BackendPreference::Vulkan => {
                         return Err(EngineError::new(
                             "load_failed",
-                            backend::strict_vulkan_refused(
-                                "parakeet.cpp initialised no Vulkan device and opened the model on the CPU",
-                            ),
+                            backend::strict_vulkan_refused(&last_err),
                         ));
                     }
-                    Ok((model, _)) => (
-                        model,
-                        Backend::Cpu,
-                        "no Vulkan device initialised; parakeet.cpp fell back to CPU".into(),
-                        DeviceKind::Cpu,
-                        None,
-                    ),
-                    Err(e) => {
-                        if preference == BackendPreference::Vulkan {
-                            return Err(EngineError::new(
-                                "load_failed",
-                                backend::strict_vulkan_refused(&format!("Vulkan load failed: {e}")),
-                            ));
-                        }
-                        tracing::warn!(error = %e, "Vulkan load failed, falling back to CPU");
+                    None => {
+                        tracing::warn!(error = %last_err, "all Vulkan devices failed, falling back to CPU");
                         ffi::shutdown_backend();
                         let (model, _) = attempt(path, Some("cpu")).map_err(|e| {
                             EngineError::new(
@@ -138,7 +139,7 @@ impl Engine {
                         (
                             model,
                             Backend::Cpu,
-                            format!("Vulkan load failed ({e}); CPU fallback"),
+                            format!("{last_err}; CPU fallback"),
                             DeviceKind::Cpu,
                             None,
                         )

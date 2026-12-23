@@ -8,6 +8,8 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dettivo_engine_proto::Backend;
@@ -15,6 +17,12 @@ use dettivo_engine_proto::backend::ICD_DIRS;
 use serde::{Deserialize, Serialize};
 
 use crate::engines::{LLM_BINARY, PARAKEET_BINARY, WHISPER_BINARY};
+
+/// Serializes in-process read-modify-write updates to the probe cache so
+/// concurrent speech and LLM probes never drop each other's verdict.
+static CACHE_LOCK: Mutex<()> = Mutex::new(());
+/// Monotonic counter giving every atomic temp file a unique name within a PID.
+static NEXT_TMP: AtomicU64 = AtomicU64::new(0);
 
 /// Filename under `$XDG_CACHE_HOME/dettivo/`.
 pub const CACHE_FILE: &str = "backend-probe.json";
@@ -99,19 +107,29 @@ impl ProbeCache {
         }
     }
 
-    /// Writes the cache atomically via sibling temp file and rename.
+    /// Writes the cache atomically via a unique sibling temp file and rename.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
         let body = serde_json::to_vec_pretty(self)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-        let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+        let seq = NEXT_TMP.fetch_add(1, Ordering::Relaxed);
+        let tmp = path.with_extension(format!("json.{}.{seq}.tmp", std::process::id()));
         let mut f = fs::File::create(&tmp)?;
         f.write_all(&body)?;
         f.write_all(b"\n")?;
         f.sync_all()?;
         fs::rename(&tmp, path)
+    }
+
+    /// Atomically loads the latest cache on disk, upserts `entry`, and saves it
+    /// under a process-wide lock so concurrent engine probes never race.
+    pub fn record(path: &Path, entry: ProbeEntry) -> std::io::Result<()> {
+        let _guard = CACHE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let mut cache = Self::load(path);
+        cache.upsert(entry);
+        cache.save(path)
     }
 
     /// Returns the entry matching `key`, when present.
@@ -232,41 +250,71 @@ fn gpu_topology() -> String {
     format!("pci={};vk_visible={visible}", devs.join(","))
 }
 
-/// Fingerprints every Vulkan ICD manifest and the shared library it references.
+/// Fingerprints the active Vulkan ICD manifests and the driver shared libraries
+/// they reference, honouring `VK_DRIVER_FILES` and `VK_ICD_FILENAMES` when set.
 fn driver_fingerprint(icd_dirs: &[&str]) -> String {
     let mut items = Vec::new();
-    for dir in icd_dirs {
-        let Ok(entries) = fs::read_dir(dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                continue;
+    let override_env = std::env::var("VK_DRIVER_FILES")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .map(|v| ("VK_DRIVER_FILES", v))
+        .or_else(|| {
+            std::env::var("VK_ICD_FILENAMES")
+                .ok()
+                .filter(|v| !v.is_empty())
+                .map(|v| ("VK_ICD_FILENAMES", v))
+        });
+    if let Some((var, value)) = override_env {
+        items.push(format!("env:{var}={value}"));
+        for raw in value.split(':').filter(|s| !s.is_empty()) {
+            let path = Path::new(raw);
+            if path.is_dir() {
+                fingerprint_icd_dir(path, &mut items);
+            } else {
+                fingerprint_icd_manifest(path, &mut items);
             }
-            items.push(file_identity(&path));
-            if let Ok(text) = fs::read_to_string(&path)
-                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&text)
-                && let Some(lib) = val["ICD"]["library_path"].as_str()
-            {
-                let lib_path = PathBuf::from(lib);
-                if lib_path.is_absolute() {
-                    items.push(file_identity(&lib_path));
-                } else if let Some(resolved) = ["/usr/lib", "/usr/lib64"]
-                    .iter()
-                    .map(|base| Path::new(base).join(lib))
-                    .find(|p| p.exists())
-                {
-                    items.push(file_identity(&resolved));
-                } else {
-                    items.push(format!("lib:{lib}"));
-                }
-            }
+        }
+    } else {
+        for dir in icd_dirs {
+            fingerprint_icd_dir(Path::new(dir), &mut items);
         }
     }
     items.sort();
     items.dedup();
     items.join("|")
+}
+
+fn fingerprint_icd_dir(dir: &Path, items: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) == Some("json") {
+            fingerprint_icd_manifest(&path, items);
+        }
+    }
+}
+
+fn fingerprint_icd_manifest(path: &Path, items: &mut Vec<String>) {
+    items.push(file_identity(path));
+    if let Ok(text) = fs::read_to_string(path)
+        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&text)
+        && let Some(lib) = val["ICD"]["library_path"].as_str()
+    {
+        let lib_path = PathBuf::from(lib);
+        if lib_path.is_absolute() {
+            items.push(file_identity(&lib_path));
+        } else if let Some(resolved) = ["/usr/lib", "/usr/lib64"]
+            .iter()
+            .map(|base| Path::new(base).join(lib))
+            .find(|p| p.exists())
+        {
+            items.push(file_identity(&resolved));
+        } else {
+            items.push(format!("lib:{lib}"));
+        }
+    }
 }
 
 #[cfg(test)]

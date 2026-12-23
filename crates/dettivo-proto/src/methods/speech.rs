@@ -293,6 +293,13 @@ pub struct EngineStatus {
     /// Backend device description, when loaded on a GPU.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_name: Option<String>,
+    /// Requested backend preference (`auto`, `vulkan`, `cpu`), when loaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_preference: Option<String>,
+    /// Actionable hint when an unprobed engine runs under `auto` on an
+    /// integrated GPU.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_hint: Option<String>,
     /// Consecutive crashes.
     pub crashes: u32,
     /// Three consecutive crashes; cleared by a successful load.
@@ -313,6 +320,10 @@ pub struct EngineStatus {
 pub struct EnginesResult {
     /// Every engine the daemon knows, found or not.
     pub engines: Vec<EngineStatus>,
+    /// Daemon-resolved path of the integrated-GPU auto-backend probe cache
+    /// (`$XDG_CACHE_HOME/dettivo/backend-probe.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe_cache_path: Option<String>,
 }
 
 /// Where a catalogue model stands on disk (Linux addition).

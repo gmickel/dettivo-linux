@@ -357,18 +357,10 @@ fn engine_state(engine: &Value) -> String {
             _ => String::new(),
         };
         let reason = engine["reason"].as_str().unwrap_or_default();
-        let note = if reason.contains("auto probe") {
+        let note = if let Some(hint) = engine["backend_hint"].as_str() {
+            format!("; hint: {hint}")
+        } else if reason.contains("auto probe") || reason.contains("while probing") {
             format!("; {reason}")
-        } else if engine["device_kind"].as_str() == Some("integrated")
-            && engine["backend"].as_str() == Some("vulkan")
-        {
-            let key = engine["binary"]
-                .as_str()
-                .map(config_section_for)
-                .unwrap_or("whisper");
-            format!(
-                "; hint: integrated GPU under auto — set [engines.{key}] backend = \"cpu\" if CPU is faster"
-            )
         } else {
             String::new()
         };
@@ -381,15 +373,6 @@ fn engine_state(engine: &Value) -> String {
         "ready, not running".into()
     } else {
         "not found".into()
-    }
-}
-
-fn config_section_for(binary: &str) -> &'static str {
-    match binary {
-        "dettivo-engine-parakeet" => "parakeet",
-        "dettivo-engine-llm" => "llm",
-        "dettivo-engine-nemotron" | "dettivo-engine-diarize" => "diarize",
-        _ => "whisper",
     }
 }
 

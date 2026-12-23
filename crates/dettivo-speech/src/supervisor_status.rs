@@ -1,8 +1,12 @@
 //! Status snapshots remain readable while an engine's request lock is held.
 
-use dettivo_engine_proto::Backend;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use super::{EngineStatus, EngineTransition, Slot, Supervisor};
+use dettivo_engine_proto::Backend;
+use serde_json::json;
+
+use super::{EngineStatus, EngineTransition, LLM_BINARY, Slot, Supervisor};
 use crate::process::{EngineProcess, find_binary};
 
 impl Supervisor {
@@ -44,6 +48,7 @@ impl Supervisor {
             running,
             model: slot.loaded.as_ref().map(|l| l.model.clone()),
             backend: slot.loaded.as_ref().map(|l| l.backend),
+            preference: slot.requested_preference,
             reason: slot.loaded.as_ref().map(|l| l.reason.clone()),
             device_kind: slot.loaded.as_ref().and_then(|l| l.device_kind),
             device_name: slot.loaded.as_ref().and_then(|l| l.device_name.clone()),
@@ -92,6 +97,7 @@ impl Supervisor {
                     running: false,
                     model: None,
                     backend: None,
+                    preference: None,
                     reason: None,
                     device_kind: None,
                     device_name: None,
@@ -105,6 +111,20 @@ impl Supervisor {
                 status
             })
             .collect()
+    }
+
+    /// Stops every engine (daemon shutdown).
+    pub fn shutdown(&self) {
+        for (_, slot) in self.slots.lock().unwrap_or_else(|p| p.into_inner()).drain() {
+            let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(mut p) = s.process.take() {
+                p.terminate();
+            }
+        }
+        self.snapshots
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clear();
     }
 
     /// The hardware tier (S-16) from the override and the engines that
@@ -123,5 +143,66 @@ impl Supervisor {
             })
             .collect();
         crate::tier::detect(self.force_cpu(), &loaded)
+    }
+
+    /// Unloads and terminates engines idle longer than their timeout
+    /// (`llm_idle` for the language model engine, `stt_idle` for the
+    /// rest); call it periodically. Returns how many were stopped. An
+    /// engine that does not answer `unload` is terminated all the same,
+    /// and the log says so.
+    pub fn reap_idle(&self) -> usize {
+        let settings = self.settings();
+        let slots: Vec<(String, Arc<Mutex<Slot>>)> = self
+            .slots
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut stopped = 0;
+        for (binary, slot) in slots {
+            let Ok(mut s) = slot.try_lock() else {
+                continue;
+            };
+            let idle = s
+                .process
+                .as_ref()
+                .map(|p| p.last_used.elapsed())
+                .unwrap_or(Duration::ZERO);
+            let limit = if binary == LLM_BINARY {
+                settings.llm_idle
+            } else {
+                settings.stt_idle
+            };
+            if s.process.is_some() && idle >= limit {
+                tracing::info!(
+                    engine = binary,
+                    idle_seconds = idle.as_secs(),
+                    "unloading idle engine"
+                );
+                if let Some(mut p) = s.process.take() {
+                    if let Err(e) = p.call("unload", json!({}), &[], Duration::from_secs(5), |_| {})
+                    {
+                        tracing::warn!(engine = binary, error = %e, "engine ignored unload; terminating it");
+                    }
+                    p.terminate();
+                }
+                s.loaded = None;
+                s.params = None;
+                s.fallback.clear();
+                stopped += 1;
+                self.transition(
+                    &mut s,
+                    EngineTransition {
+                        binary: binary.clone(),
+                        state: "unloaded",
+                        model: None,
+                        backend: None,
+                        reason: Some(format!("idle for {} s", idle.as_secs())),
+                    },
+                );
+            }
+        }
+        stopped
     }
 }

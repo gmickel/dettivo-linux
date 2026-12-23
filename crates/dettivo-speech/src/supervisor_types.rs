@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dettivo_engine_proto::{Backend, DeviceKind};
+use dettivo_engine_proto::{Backend, BackendPreference, DeviceKind};
 
 /// Supervisor settings, from `[engines]`.
 #[derive(Debug, Clone)]
@@ -60,6 +60,8 @@ pub struct EngineStatus {
     pub model: Option<String>,
     /// Backend of the last load.
     pub backend: Option<Backend>,
+    /// Requested backend preference (`auto`, `vulkan`, `cpu`), when loaded.
+    pub preference: Option<BackendPreference>,
     /// Reason for that backend.
     pub reason: Option<String>,
     /// Hardware class of the active compute device, when known.

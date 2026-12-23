@@ -14,6 +14,7 @@
       "engines": [
         {
           "backend": "vulkan",
+          "backend_preference": "auto",
           "binary": "dettivo-engine-whisper",
           "crashes": 0,
           "degraded": false,
@@ -51,7 +52,8 @@
           "running": false,
           "warm": false
         }
-      ]
+      ],
+      "probe_cache_path": "/home/user/.cache/dettivo/backend-probe.json"
     }
   }
 }

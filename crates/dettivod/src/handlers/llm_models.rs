@@ -234,6 +234,13 @@ pub fn models_delete(daemon: &Daemon, params_value: Value) -> Result<Value, Json
 pub fn engine_status(daemon: &Daemon) -> Result<Value, JsonRpcError> {
     let local = daemon.engines().local_llm();
     let status = local.status();
+    let backend_hint = super::speech::integrated_hint(
+        &status.engine.binary,
+        status.engine.preference,
+        status.engine.backend,
+        status.engine.device_kind,
+        status.engine.reason.as_deref(),
+    );
     json(EngineStatusResult {
         binary: status.engine.binary,
         path: status.engine.path.map(|p| p.to_string_lossy().into_owned()),
@@ -247,12 +254,13 @@ pub fn engine_status(daemon: &Daemon) -> Result<Value, JsonRpcError> {
             Backend::Cpu => EngineBackend::Cpu,
         }),
         reason: status.engine.reason,
-        device_kind: status.engine.device_kind.map(|k| match k {
-            dettivo_engine_proto::DeviceKind::Discrete => "discrete".into(),
-            dettivo_engine_proto::DeviceKind::Integrated => "integrated".into(),
-            dettivo_engine_proto::DeviceKind::Cpu => "cpu".into(),
-        }),
+        device_kind: status
+            .engine
+            .device_kind
+            .map(super::speech::device_kind_str),
         device_name: status.engine.device_name,
+        backend_preference: status.engine.preference.map(super::speech::preference_str),
+        backend_hint,
         lora: status.engine.lora,
         memory_bytes: status.memory_bytes,
         crashes: status.engine.crashes,

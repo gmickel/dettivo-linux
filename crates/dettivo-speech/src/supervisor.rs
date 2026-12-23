@@ -6,10 +6,10 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use dettivo_engine_proto::{Backend, BackendPreference, LoadParams, LoadedResult};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::EngineError;
 pub use crate::engines::{
@@ -38,6 +38,10 @@ struct Slot {
     loaded: Option<LoadedResult>,
     /// The complete `load` the engine holds; any difference reloads.
     params: Option<LoadParams>,
+    /// The caller's requested backend preference before cache/fallback routing.
+    requested_preference: Option<BackendPreference>,
+    /// Queued off-slot integrated-GPU probe waiting to be spawned.
+    pending_probe: Option<probe::ProbeJob>,
     /// An automatic load held on the CPU after the GPU failed it
     /// (Whisper's GPU load failed, an engine crashed on the GPU or ran out
     /// of its memory), until the hold passes, an unload or a new selection.
@@ -118,6 +122,8 @@ impl Supervisor {
                     process: None,
                     loaded: None,
                     params: None,
+                    requested_preference: None,
+                    pending_probe: None,
                     fallback: Fallback::default(),
                     crashes: 0,
                     next_allowed: Instant::now(),
@@ -214,17 +220,21 @@ impl Supervisor {
         let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
         let mut params = params;
         // Only here, before a request, does an engine change backend.
+        let requested_preference = params.backend_preference;
+        let orig_params = params.clone();
         let mut probe_note = None;
         match s.fallback.route(&params) {
             Route::Cpu => params.backend_preference = BackendPreference::Cpu,
             Route::RetryGpu => self.retry_gpu(&mut s, name),
             Route::Asked => {
-                probe_note = self.apply_cached_probe(binary, &settings, &mut params);
+                probe_note = self.apply_cached_probe(binary, &settings, &s, &mut params);
             }
         }
         let result = self.with_locked(
             (name, binary),
             params,
+            &orig_params,
+            requested_preference,
             probe_note.as_deref(),
             &settings,
             &mut s,
@@ -237,10 +247,13 @@ impl Supervisor {
         result
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn with_locked<T>(
         &self,
         (binary, program): (&str, &str),
-        params: LoadParams,
+        mut params: LoadParams,
+        orig_params: &LoadParams,
+        requested_preference: BackendPreference,
         probe_note: Option<&str>,
         settings: &Settings,
         s: &mut Slot,
@@ -302,11 +315,22 @@ impl Supervisor {
                     let mut cpu = params;
                     cpu.backend_preference = BackendPreference::Cpu;
                     tracing::warn!(engine = binary, error = %e, "automatic load failed; retrying on CPU");
-                    return self.with_locked((binary, program), cpu, None, settings, s, f);
+                    return self.with_locked(
+                        (binary, program),
+                        cpu,
+                        orig_params,
+                        requested_preference,
+                        None,
+                        settings,
+                        s,
+                        f,
+                    );
                 }
                 Ok(v) => {
                     let mut loaded: LoadedResult = serde_json::from_value(v)
                         .map_err(|e| EngineError::Transport(format!("load response: {e}")))?;
+                    s.crashes = 0;
+                    s.warm = false;
                     if s.fallback.active() && loaded.backend == dettivo_engine_proto::Backend::Cpu {
                         loaded.reason = format!(
                             "CPU fallback after the automatic backend failed; {}",
@@ -314,10 +338,17 @@ impl Supervisor {
                         );
                     } else if let Some(note) = probe_note {
                         loaded.reason = note.to_string();
+                    } else {
+                        self.park_uncached_integrated(
+                            program,
+                            orig_params,
+                            &mut loaded,
+                            &mut params,
+                            settings,
+                            s,
+                        );
                     }
                     tracing::info!(engine = binary, backend = ?loaded.backend, "engine loaded");
-                    s.crashes = 0;
-                    s.warm = false;
                     let transition = EngineTransition {
                         binary: binary.to_string(),
                         state: "loaded",
@@ -327,6 +358,7 @@ impl Supervisor {
                     };
                     s.loaded = Some(loaded);
                     s.params = Some(params);
+                    s.requested_preference = Some(requested_preference);
                     self.transition(s, transition);
                 }
                 Err(EngineError::Crashed(tail)) => {
@@ -415,81 +447,6 @@ impl Supervisor {
             return None;
         }
         Some(Ok(f(process)))
-    }
-
-    /// Unloads and terminates engines idle longer than their timeout
-    /// (`llm_idle` for the language model engine, `stt_idle` for the
-    /// rest); call it periodically. Returns how many were stopped. An
-    /// engine that does not answer `unload` is terminated all the same,
-    /// and the log says so.
-    pub fn reap_idle(&self) -> usize {
-        let settings = self.settings();
-        let slots: Vec<(String, Arc<Mutex<Slot>>)> = self
-            .slots
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        let mut stopped = 0;
-        for (binary, slot) in slots {
-            let Ok(mut s) = slot.try_lock() else {
-                continue;
-            };
-            let idle = s
-                .process
-                .as_ref()
-                .map(|p| p.last_used.elapsed())
-                .unwrap_or(Duration::ZERO);
-            let limit = if binary == LLM_BINARY {
-                settings.llm_idle
-            } else {
-                settings.stt_idle
-            };
-            if s.process.is_some() && idle >= limit {
-                tracing::info!(
-                    engine = binary,
-                    idle_seconds = idle.as_secs(),
-                    "unloading idle engine"
-                );
-                if let Some(mut p) = s.process.take() {
-                    if let Err(e) = p.call("unload", json!({}), &[], Duration::from_secs(5), |_| {})
-                    {
-                        tracing::warn!(engine = binary, error = %e, "engine ignored unload; terminating it");
-                    }
-                    p.terminate();
-                }
-                s.loaded = None;
-                s.params = None;
-                s.fallback.clear();
-                stopped += 1;
-                self.transition(
-                    &mut s,
-                    EngineTransition {
-                        binary: binary.clone(),
-                        state: "unloaded",
-                        model: None,
-                        backend: None,
-                        reason: Some(format!("idle for {} s", idle.as_secs())),
-                    },
-                );
-            }
-        }
-        stopped
-    }
-
-    /// Stops every engine (daemon shutdown).
-    pub fn shutdown(&self) {
-        for (_, slot) in self.slots.lock().unwrap_or_else(|p| p.into_inner()).drain() {
-            let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
-            if let Some(mut p) = s.process.take() {
-                p.terminate();
-            }
-        }
-        self.snapshots
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clear();
     }
 
     /// Whether the engines are spawned with `DETTIVO_FORCE_CPU=1`.

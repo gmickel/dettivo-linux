@@ -89,18 +89,46 @@ impl Nemotron {
 impl DiarizeEngine for Nemotron {
     fn load(params: &LoadParams, force_cpu: bool) -> Result<Self, EngineError> {
         let path = model_file(Path::new(&params.model))?;
-        let best = model::best_gpu();
-        let gpu_index = best.as_ref().map_or(0, |g| g.index);
+        let mut chosen_gpu: Option<model::GpuDevice> = None;
         let (model, mut selection) = backend::load(
             params.backend_preference,
             force_cpu,
             backend::BUILT,
-            |gpu| Model::open(&path, if gpu >= 0 { gpu_index } else { gpu }),
+            |gpu| {
+                if gpu < 0 {
+                    return Model::open(&path, -1);
+                }
+                // Enumerate GPUs only inside the GPU path so `cpu` and
+                // `DETTIVO_FORCE_CPU=1` never touch the Vulkan registry.
+                let ranked = model::ranked_gpus();
+                if ranked.is_empty() {
+                    return Model::open(&path, 0);
+                }
+                let mut last_err = String::new();
+                for candidate in ranked {
+                    match Model::open(&path, candidate.index) {
+                        Ok(m) => {
+                            chosen_gpu = Some(candidate);
+                            return Ok(m);
+                        }
+                        Err(e) => last_err = e,
+                    }
+                }
+                Err(last_err)
+            },
         )?;
         let (device_kind, device_name) = if selection.backend != Backend::Cpu {
-            match best {
+            match chosen_gpu {
                 Some(g) => {
-                    selection.reason = format!("{} ({})", selection.reason, g.name);
+                    let backend_name = match selection.backend {
+                        Backend::Vulkan => "Vulkan",
+                        Backend::Cuda => "CUDA",
+                        Backend::Cpu => "CPU",
+                    };
+                    selection.reason = format!(
+                        "ggml {backend_name} device {} loaded the model ({})",
+                        g.index, g.name
+                    );
                     (g.kind, Some(g.name))
                 }
                 None => (DeviceKind::Discrete, None),

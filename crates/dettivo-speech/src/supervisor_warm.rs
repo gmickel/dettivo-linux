@@ -102,9 +102,17 @@ impl Supervisor {
         }
         let started = Instant::now();
         // The loaded parameters themselves, so `with_locked` never reloads.
-        let result = self.with_locked((binary, binary), params, None, &settings, &mut s, |p, _| {
-            run(p)
-        });
+        let pref = s.requested_preference.unwrap_or(params.backend_preference);
+        let result = self.with_locked(
+            (binary, binary),
+            params.clone(),
+            &params,
+            pref,
+            None,
+            &settings,
+            &mut s,
+            |p, _| run(p),
+        );
         let took = started.elapsed();
         let outcome = result.map(|backend| {
             self.inferred(&mut s, binary, backend);

@@ -18,11 +18,11 @@ pub struct GpuDevice {
     pub memory_total: u64,
 }
 
-/// The best GPU in ggml's Vulkan build, plus the total number of GPU/IGPU
-/// devices enumerated. Returns `(None, 0)` in CPU-only builds.
+/// Lists every GPU in ggml's Vulkan build ranked discrete-first, then by
+/// largest total memory. Returns an empty list in CPU-only builds.
 #[cfg(feature = "vulkan")]
 #[allow(unsafe_code, reason = "queries ggml's static device registry")]
-pub fn best_gpu() -> (Option<GpuDevice>, usize) {
+pub fn ranked_gpus() -> Vec<GpuDevice> {
     use std::ffi::{CStr, c_char, c_int, c_void};
 
     const GGML_BACKEND_DEVICE_TYPE_GPU: c_int = 1;
@@ -36,7 +36,7 @@ pub fn best_gpu() -> (Option<GpuDevice>, usize) {
         fn ggml_backend_dev_memory(device: *mut c_void, free: *mut usize, total: *mut usize);
     }
 
-    let mut candidates = Vec::new();
+    let mut gpus = Vec::new();
     let mut gpu_index = 0i32;
     // SAFETY: ggml's static registry initializes on first call and owns
     // every returned device handle and description string for the process.
@@ -59,26 +59,25 @@ pub fn best_gpu() -> (Option<GpuDevice>, usize) {
             };
             let (mut free, mut total) = (0usize, 0usize);
             ggml_backend_dev_memory(dev, &mut free, &mut total);
-            candidates.push((
-                GpuDevice {
-                    index: gpu_index,
-                    kind,
-                    name,
-                    memory_total: total as u64,
-                },
+            gpus.push(GpuDevice {
+                index: gpu_index,
                 kind,
-                total as u64,
-            ));
+                name,
+                memory_total: total as u64,
+            });
             gpu_index += 1;
         }
     }
-    let count = candidates.len();
-    let best = dettivo_engine_proto::backend::pick_best_gpu(candidates);
-    (best, count)
+    gpus.sort_by(|a, b| {
+        let a_key = (a.kind == DeviceKind::Discrete, a.memory_total);
+        let b_key = (b.kind == DeviceKind::Discrete, b.memory_total);
+        b_key.cmp(&a_key)
+    });
+    gpus
 }
 
 /// Without the Vulkan feature no GPU device enumerates.
 #[cfg(not(feature = "vulkan"))]
-pub fn best_gpu() -> (Option<GpuDevice>, usize) {
-    (None, 0)
+pub fn ranked_gpus() -> Vec<GpuDevice> {
+    Vec::new()
 }

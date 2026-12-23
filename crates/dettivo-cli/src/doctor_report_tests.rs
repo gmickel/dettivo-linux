@@ -173,7 +173,20 @@ fn engine_rows_show_device_kind_probe_verdict_and_integrated_hint() {
                 "model": "/m/nemotron.gguf",
                 "device_kind": "integrated",
                 "device_name": "AMD Radeon 610M",
+                "backend_preference": "auto",
+                "backend_hint": "integrated GPU under auto; set [engines.diarize] backend = \"cpu\" if CPU is faster",
                 "reason": "ggml Vulkan device 0 loaded the model (AMD Radeon 610M)"
+            },
+            {
+                "binary": "dettivo-engine-llm",
+                "running": true,
+                "backend": "vulkan",
+                "warm": true,
+                "model": "/m/qwen.gguf",
+                "device_kind": "integrated",
+                "device_name": "AMD Radeon 610M",
+                "backend_preference": "vulkan",
+                "reason": "Vulkan device Vulkan0 (AMD Radeon 610M)"
             }
         ],
         "backend_probe": {
@@ -201,8 +214,12 @@ fn engine_rows_show_device_kind_probe_verdict_and_integrated_hint() {
         "{text}"
     );
     assert!(
-        text.contains("dettivo-engine-nemotron running on vulkan (AMD Radeon 610M, integrated), warm; hint: integrated GPU under auto — set [engines.diarize] backend = \"cpu\" if CPU is faster"),
+        text.contains("dettivo-engine-nemotron running on vulkan (AMD Radeon 610M, integrated), warm; hint: integrated GPU under auto; set [engines.diarize] backend = \"cpu\" if CPU is faster"),
         "{text}"
+    );
+    assert!(
+        text.contains("dettivo-engine-llm running on vulkan (AMD Radeon 610M, integrated), warm\n"),
+        "explicit vulkan on integrated GPU must not print an auto hint:\n{text}"
     );
     assert!(
         text.contains("probe     dettivo-engine-parakeet -> cpu (151 ms CPU vs 266 ms Vulkan on AMD Radeon 610M)"),

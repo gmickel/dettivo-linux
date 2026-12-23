@@ -89,28 +89,21 @@ impl Engine {
         // An installed ICD is not a usable device: ggml has to enumerate
         // one, else whisper.cpp would open the model on the CPU while the
         // load was asked for and reported as Vulkan. Rank discrete ahead of
-        // integrated so a dual-GPU machine never lands on its iGPU.
-        let mut selected_gpu: Option<device::GpuDevice> = None;
+        // integrated so a dual-GPU machine never lands on its iGPU, and try
+        // ranked devices in order before failing or falling back to CPU.
+        let mut ranked_gpus = Vec::new();
         if first == Backend::Vulkan {
-            match device::best_gpu() {
-                (None, _) => {
-                    let none = "no Vulkan device enumerates in ggml".to_string();
-                    if preference == BackendPreference::Vulkan {
-                        return Err(EngineError::new(
-                            "load_failed",
-                            backend::strict_vulkan_refused(&none),
-                        ));
-                    }
-                    first = Backend::Cpu;
-                    why = none;
+            ranked_gpus = device::ranked_gpus();
+            if ranked_gpus.is_empty() {
+                let none = "no Vulkan device enumerates in ggml".to_string();
+                if preference == BackendPreference::Vulkan {
+                    return Err(EngineError::new(
+                        "load_failed",
+                        backend::strict_vulkan_refused(&none),
+                    ));
                 }
-                (Some(gpu), n) => {
-                    why = format!(
-                        "{why}; ggml enumerates {n} Vulkan device(s), selected {}",
-                        gpu.name
-                    );
-                    selected_gpu = Some(gpu);
-                }
+                first = Backend::Cpu;
+                why = none;
             }
         }
         let preset = words::dtw_preset(Path::new(model));
@@ -140,23 +133,42 @@ impl Engine {
         };
         let (context, backend_used, reason, device_kind, device_name) = match first {
             Backend::Vulkan => {
-                let gpu = selected_gpu.as_ref();
-                match attempt(Some(gpu.map_or(0, |g| g.index))) {
-                    Ok(ctx) => (
-                        ctx,
-                        Backend::Vulkan,
-                        why,
-                        gpu.map_or(DeviceKind::Discrete, |g| g.kind),
-                        gpu.map(|g| g.name.clone()),
-                    ),
-                    Err(e) => {
-                        if preference == BackendPreference::Vulkan {
-                            return Err(EngineError::new(
-                                "load_failed",
-                                backend::strict_vulkan_refused(&format!("Vulkan load failed: {e}")),
-                            ));
+                let n = ranked_gpus.len();
+                let mut loaded = None;
+                let mut last_err = String::new();
+                for gpu in &ranked_gpus {
+                    match attempt(Some(gpu.index)) {
+                        Ok(ctx) => {
+                            let msg = format!(
+                                "{why}; ggml enumerates {n} Vulkan device(s), selected {}",
+                                gpu.name
+                            );
+                            loaded =
+                                Some((ctx, Backend::Vulkan, msg, gpu.kind, Some(gpu.name.clone())));
+                            break;
                         }
-                        tracing::warn!(error = %e, "Vulkan load failed, falling back to CPU");
+                        Err(e) => {
+                            tracing::warn!(
+                                device = %gpu.name,
+                                error = %e,
+                                "Vulkan load failed on device"
+                            );
+                            last_err = e.to_string();
+                        }
+                    }
+                }
+                match loaded {
+                    Some(done) => done,
+                    None if preference == BackendPreference::Vulkan => {
+                        return Err(EngineError::new(
+                            "load_failed",
+                            backend::strict_vulkan_refused(&format!(
+                                "Vulkan load failed: {last_err}"
+                            )),
+                        ));
+                    }
+                    None => {
+                        tracing::warn!(error = %last_err, "all Vulkan devices failed, falling back to CPU");
                         let ctx = attempt(None).map_err(|e| {
                             EngineError::new(
                                 "load_failed",
@@ -166,7 +178,7 @@ impl Engine {
                         (
                             ctx,
                             Backend::Cpu,
-                            format!("Vulkan load failed ({e}); CPU fallback"),
+                            format!("Vulkan load failed ({last_err}); CPU fallback"),
                             DeviceKind::Cpu,
                             None,
                         )

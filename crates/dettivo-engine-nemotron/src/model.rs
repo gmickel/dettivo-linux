@@ -63,13 +63,15 @@ pub struct GpuDevice {
     pub kind: dettivo_engine_proto::DeviceKind,
     /// Backend description (e.g. `"NVIDIA GeForce RTX 4090"`).
     pub name: String,
+    /// Total device memory reported by ggml, in bytes.
+    pub memory_total: u64,
 }
 
-/// The preferred GPU in ggml's device registry: discrete ahead of
-/// integrated, then largest total memory.
-pub fn best_gpu() -> Option<GpuDevice> {
+/// Lists every GPU in ggml's device registry ranked discrete-first, then by
+/// largest total memory.
+pub fn ranked_gpus() -> Vec<GpuDevice> {
     let mut seen = 0i32;
-    let mut candidates = Vec::new();
+    let mut gpus = Vec::new();
     // SAFETY: the registry calls take no pointers but the device handles
     // they return, which live as long as the process; the description is
     // a NUL-terminated string the device owns.
@@ -93,19 +95,27 @@ pub fn best_gpu() -> Option<GpuDevice> {
             };
             let (mut free, mut total) = (0usize, 0usize);
             ffi::ggml_backend_dev_memory(device, &mut free, &mut total);
-            candidates.push((
-                GpuDevice {
-                    index: seen,
-                    kind,
-                    name,
-                },
+            gpus.push(GpuDevice {
+                index: seen,
                 kind,
-                total as u64,
-            ));
+                name,
+                memory_total: total as u64,
+            });
             seen += 1;
         }
     }
-    dettivo_engine_proto::backend::pick_best_gpu(candidates)
+    gpus.sort_by(|a, b| {
+        let a_key = (
+            a.kind == dettivo_engine_proto::DeviceKind::Discrete,
+            a.memory_total,
+        );
+        let b_key = (
+            b.kind == dettivo_engine_proto::DeviceKind::Discrete,
+            b.memory_total,
+        );
+        b_key.cmp(&a_key)
+    });
+    gpus
 }
 
 /// A loaded model.

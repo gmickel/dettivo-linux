@@ -113,7 +113,7 @@ impl LlmEngine {
             self.load.clone(),
             |_, _| Ok(()),
         )?;
-        self.supervisor.probe_if_integrated(LLM_BINARY);
+        self.supervisor.spawn_pending_probe(LLM_BINARY);
         Ok(())
     }
 
@@ -187,12 +187,7 @@ impl LlmEngine {
             "the GPU had no room for a generation, CPU fallback",
         );
         drop(_request);
-        if self.supervisor.needs_integrated_probe(LLM_BINARY) {
-            let supervisor = self.supervisor.clone();
-            let _ = std::thread::Builder::new()
-                .name("llm-backend-probe".into())
-                .spawn(move || supervisor.probe_if_integrated(LLM_BINARY));
-        }
+        self.supervisor.spawn_pending_probe(LLM_BINARY);
         Ok(result)
     }
 

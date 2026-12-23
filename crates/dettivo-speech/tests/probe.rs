@@ -1,13 +1,15 @@
 //! End-to-end integration tests for the supervisor's automatic integrated-GPU
-//! vs CPU probe (ADR 0115): verifies discrete GPUs never probe, slow iGPUs
-//! switch to CPU and cache, fast iGPUs stay on Vulkan and cache, cached CPU
-//! winners skip Vulkan on subsequent loads, explicit `vulkan` skips probing,
-//! and LLM probing uses `generate`.
+//! vs CPU probe (ADR 0115): verifies discrete GPUs never probe, uncached iGPUs
+//! park the serving slot on CPU and probe off-slot, slow iGPUs stay on CPU and
+//! skip Vulkan on subsequent starts, fast iGPUs switch to Vulkan after caching,
+//! explicit `vulkan` skips probing, LLM probes use context_length 1024 while
+//! serving keeps its configured context, Vulkan CPU-fallback passes are not
+//! cached as Vulkan, and concurrent speech + LLM probes preserve both entries.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dettivo_engine_proto::{Backend, BackendPreference, DeviceKind};
 use dettivo_speech::llm::{GenerateRequest, LlmEngine};
@@ -18,8 +20,9 @@ use dettivo_speech::supervisor::{
 use dettivo_speech::{PreloadSource, SttEngine};
 
 /// Writes an executable Python engine speaking the Dettivo framed protocol
-/// with configurable `device_kind`, CPU pass sleep, and Vulkan pass sleep,
-/// recording every `load` preference in `loads.log`.
+/// with configurable `device_kind`, CPU/Vulkan pass delays, and optional
+/// simulated internal CPU fallback on Vulkan inference, logging every load as
+/// `<preference>:<context_length>` in `loads.log`.
 fn write_scripted_engine(
     dir: &Path,
     binary_name: &str,
@@ -27,7 +30,13 @@ fn write_scripted_engine(
     device_name: &str,
     cpu_delay_ms: u64,
     vk_delay_ms: u64,
+    vk_falls_back_to_cpu: bool,
 ) -> PathBuf {
+    let fallback_py = if vk_falls_back_to_cpu {
+        "True"
+    } else {
+        "False"
+    };
     let script = format!(
         r#"#!/usr/bin/env python3
 import json, os, struct, sys, time
@@ -37,6 +46,7 @@ KIND = {device_kind:?}
 NAME = {device_name:?}
 CPU_S = {cpu_delay_ms} / 1000.0
 VK_S = {vk_delay_ms} / 1000.0
+VK_FALLBACK = {fallback_py}
 
 def read_frame():
     b = sys.stdin.buffer.read(4)
@@ -63,9 +73,10 @@ while True:
     name = f["name"]
     if name == "load":
         pref = f["payload"].get("backend_preference", "auto")
+        ctx = f["payload"].get("context_length")
         model = f["payload"]["model"]
         with open(os.path.join(DIR, "loads.log"), "a") as log:
-            log.write(pref + "\n")
+            log.write(f"{{pref}}:{{ctx}}\n")
         if pref == "cpu" or os.environ.get("DETTIVO_FORCE_CPU") == "1":
             backend = "cpu"
             payload = {{"model": model, "backend": "cpu", "reason": "cpu", "device_kind": "cpu"}}
@@ -81,15 +92,17 @@ while True:
         write_frame({{"v": 1, "id": fid, "kind": "response", "name": "load", "payload": payload}})
     elif name == "recognize":
         time.sleep(CPU_S if backend == "cpu" else VK_S)
+        reported = "cpu" if (backend == "vulkan" and VK_FALLBACK) else backend
         write_frame({{
             "v": 1, "id": fid, "kind": "response", "name": "recognize",
-            "payload": {{"text": "ok", "language": "en", "segments": [], "duration_ms": 4000, "backend": backend}}
+            "payload": {{"text": "ok", "language": "en", "segments": [], "duration_ms": 4000, "backend": reported}}
         }})
     elif name == "generate":
         time.sleep(CPU_S if backend == "cpu" else VK_S)
+        reported = "cpu" if (backend == "vulkan" and VK_FALLBACK) else backend
         write_frame({{
             "v": 1, "id": fid, "kind": "response", "name": "generate",
-            "payload": {{"text": "ok", "tokens": 32, "finish_reason": "stop", "backend": backend}}
+            "payload": {{"text": "ok", "tokens": 32, "finish_reason": "stop", "backend": reported}}
         }})
     elif name == "unload":
         write_frame({{"v": 1, "id": fid, "kind": "response", "name": "unload", "payload": {{}}}})
@@ -106,6 +119,17 @@ while True:
     path
 }
 
+fn wait_for(timeout: Duration, cond: impl Fn() -> bool) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if cond() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cond()
+}
+
 fn loads_of(dir: &Path) -> Vec<String> {
     fs::read_to_string(dir.join("loads.log"))
         .unwrap_or_default()
@@ -115,7 +139,7 @@ fn loads_of(dir: &Path) -> Vec<String> {
 }
 
 #[test]
-fn slow_integrated_gpu_switches_to_cpu_caches_and_skips_vulkan_on_next_start() {
+fn slow_integrated_gpu_parks_on_cpu_caches_and_skips_vulkan_on_next_start() {
     let dir = tempfile::tempdir().unwrap();
     let model = dir.path().join("parakeet.gguf");
     fs::write(&model, b"dummy").unwrap();
@@ -126,6 +150,7 @@ fn slow_integrated_gpu_switches_to_cpu_caches_and_skips_vulkan_on_next_start() {
         "AMD Radeon 610M",
         10,
         80,
+        false,
     );
     let cache_path = dir.path().join(CACHE_FILE);
 
@@ -137,20 +162,23 @@ fn slow_integrated_gpu_switches_to_cpu_caches_and_skips_vulkan_on_next_start() {
     let engine = ParakeetEngine::new(sup.clone(), model.to_string_lossy().into_owned());
     engine.preload(PreloadSource::Startup).unwrap();
 
+    // Immediately parked on CPU before the background probe completes.
+    assert_eq!(
+        sup.status(&[PARAKEET_BINARY])[0].backend,
+        Some(Backend::Cpu)
+    );
+
+    assert!(wait_for(Duration::from_secs(5), || {
+        sup.status(&[PARAKEET_BINARY])[0]
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("CPU faster than integrated GPU AMD Radeon 610M"))
+    }));
     let status = sup.status(&[PARAKEET_BINARY])[0].clone();
     assert_eq!(status.backend, Some(Backend::Cpu));
     assert_eq!(status.device_kind, Some(DeviceKind::Cpu));
+    assert_eq!(status.preference, Some(BackendPreference::Auto));
     assert!(status.warm, "CPU winner needs no warm-up");
-    assert!(
-        status
-            .reason
-            .as_deref()
-            .unwrap_or("")
-            .contains("CPU faster than integrated GPU AMD Radeon 610M"),
-        "{:?}",
-        status.reason
-    );
-    assert_eq!(loads_of(dir.path()), ["auto", "cpu"]);
 
     let cache = ProbeCache::load(&cache_path);
     assert_eq!(cache.entries.len(), 1);
@@ -166,7 +194,7 @@ fn slow_integrated_gpu_switches_to_cpu_caches_and_skips_vulkan_on_next_start() {
     });
     let engine2 = ParakeetEngine::new(sup2.clone(), model.to_string_lossy().into_owned());
     engine2.preload(PreloadSource::Startup).unwrap();
-    assert_eq!(loads_of(dir.path()), ["cpu"]);
+    assert_eq!(loads_of(dir.path()), ["cpu:None"]);
     assert_eq!(
         sup2.status(&[PARAKEET_BINARY])[0].backend,
         Some(Backend::Cpu)
@@ -175,7 +203,7 @@ fn slow_integrated_gpu_switches_to_cpu_caches_and_skips_vulkan_on_next_start() {
 }
 
 #[test]
-fn fast_integrated_gpu_stays_on_vulkan_and_caches_verdict() {
+fn fast_integrated_gpu_switches_to_vulkan_and_caches_verdict() {
     let dir = tempfile::tempdir().unwrap();
     let model = dir.path().join("parakeet.gguf");
     fs::write(&model, b"dummy").unwrap();
@@ -186,6 +214,7 @@ fn fast_integrated_gpu_stays_on_vulkan_and_caches_verdict() {
         "AMD Radeon 8060S",
         80,
         10,
+        false,
     );
     let cache_path = dir.path().join(CACHE_FILE);
 
@@ -197,8 +226,10 @@ fn fast_integrated_gpu_stays_on_vulkan_and_caches_verdict() {
     let engine = ParakeetEngine::new(sup.clone(), model.to_string_lossy().into_owned());
     engine.preload(PreloadSource::Startup).unwrap();
 
+    assert!(wait_for(Duration::from_secs(5), || {
+        sup.status(&[PARAKEET_BINARY])[0].backend == Some(Backend::Vulkan)
+    }));
     let status = sup.status(&[PARAKEET_BINARY])[0].clone();
-    assert_eq!(status.backend, Some(Backend::Vulkan));
     assert_eq!(status.device_kind, Some(DeviceKind::Integrated));
     assert!(
         status
@@ -209,7 +240,6 @@ fn fast_integrated_gpu_stays_on_vulkan_and_caches_verdict() {
         "{:?}",
         status.reason
     );
-    assert_eq!(loads_of(dir.path()), ["auto", "cpu", "auto"]);
     assert_eq!(
         ProbeCache::load(&cache_path).entries[0].winner,
         Backend::Vulkan
@@ -229,6 +259,7 @@ fn discrete_gpu_and_explicit_vulkan_never_probe_or_write_cache() {
         "NVIDIA GeForce RTX 4090",
         5,
         80,
+        false,
     );
     let cache_path = dir.path().join(CACHE_FILE);
 
@@ -239,7 +270,7 @@ fn discrete_gpu_and_explicit_vulkan_never_probe_or_write_cache() {
     });
     let engine = ParakeetEngine::new(sup.clone(), model.to_string_lossy().into_owned());
     engine.preload(PreloadSource::Startup).unwrap();
-    assert_eq!(loads_of(dir.path()), ["auto"]);
+    assert_eq!(loads_of(dir.path()), ["auto:None"]);
     assert!(
         !cache_path.exists(),
         "discrete GPU must never write probe cache"
@@ -257,6 +288,7 @@ fn discrete_gpu_and_explicit_vulkan_never_probe_or_write_cache() {
         "AMD Radeon 610M",
         5,
         80,
+        false,
     );
     let cache2 = dir2.path().join(CACHE_FILE);
     let sup2 = Supervisor::new(Settings {
@@ -267,16 +299,27 @@ fn discrete_gpu_and_explicit_vulkan_never_probe_or_write_cache() {
     let engine2 = ParakeetEngine::new(sup2.clone(), model2.to_string_lossy().into_owned())
         .with_backend(BackendPreference::Vulkan);
     engine2.preload(PreloadSource::Startup).unwrap();
-    assert_eq!(loads_of(dir2.path()), ["vulkan"]);
+    assert_eq!(loads_of(dir2.path()), ["vulkan:None"]);
     assert!(!cache2.exists(), "explicit vulkan must never probe");
     sup2.shutdown();
 }
 
 #[test]
-fn llm_engine_probes_integrated_gpu_and_caches_cpu_winner() {
+fn llm_serves_uncached_on_cpu_probes_at_1024_context_and_preserves_concurrent_cache() {
     let dir = tempfile::tempdir().unwrap();
-    let model = dir.path().join("qwen3.gguf");
-    fs::write(&model, b"dummy").unwrap();
+    let parakeet_model = dir.path().join("parakeet.gguf");
+    let llm_model = dir.path().join("qwen3.gguf");
+    fs::write(&parakeet_model, b"dummy").unwrap();
+    fs::write(&llm_model, b"dummy-llm").unwrap();
+    write_scripted_engine(
+        dir.path(),
+        PARAKEET_BINARY,
+        "integrated",
+        "AMD Radeon 610M",
+        10,
+        80,
+        false,
+    );
     write_scripted_engine(
         dir.path(),
         LLM_BINARY,
@@ -284,6 +327,7 @@ fn llm_engine_probes_integrated_gpu_and_caches_cpu_winner() {
         "AMD Radeon 610M",
         10,
         80,
+        false,
     );
     let cache_path = dir.path().join(CACHE_FILE);
 
@@ -292,12 +336,14 @@ fn llm_engine_probes_integrated_gpu_and_caches_cpu_winner() {
         probe_cache_path: Some(cache_path.clone()),
         ..Settings::default()
     });
+    let speech = ParakeetEngine::new(sup.clone(), parakeet_model.to_string_lossy().into_owned());
     let llm = LlmEngine::new(
         sup.clone(),
-        model.to_string_lossy().into_owned(),
+        llm_model.to_string_lossy().into_owned(),
         BackendPreference::Auto,
-        Some(1024),
+        Some(4096),
     );
+    speech.preload(PreloadSource::Startup).unwrap();
     let res = llm
         .generate(
             &GenerateRequest {
@@ -311,19 +357,63 @@ fn llm_engine_probes_integrated_gpu_and_caches_cpu_winner() {
             Duration::from_secs(5),
         )
         .unwrap();
-    assert_eq!(res.text, "ok");
+    assert_eq!(
+        res.backend,
+        Backend::Cpu,
+        "first uncached generate serves on CPU"
+    );
 
-    // Background probe completes shortly after the first uncached generate.
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while std::time::Instant::now() < deadline {
-        if ProbeCache::load(&cache_path).entries.len() == 1 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let cache = ProbeCache::load(&cache_path);
-    assert_eq!(cache.entries.len(), 1);
-    assert_eq!(cache.entries[0].winner, Backend::Cpu);
-    assert_eq!(sup.status(&[LLM_BINARY])[0].backend, Some(Backend::Cpu));
+    assert!(
+        wait_for(Duration::from_secs(5), || {
+            ProbeCache::load(&cache_path).entries.len() == 2
+        }),
+        "both concurrent probes must persist without overwriting each other"
+    );
+    let loads = loads_of(dir.path());
+    assert!(
+        loads.iter().any(|l| l == "auto:1024") && loads.iter().any(|l| l == "cpu:1024"),
+        "LLM probe must use context_length = 1024: {loads:?}"
+    );
+    assert!(
+        loads.iter().any(|l| l == "cpu:4096"),
+        "serving LLM slot must preserve configured context_length = 4096: {loads:?}"
+    );
+    sup.shutdown();
+}
+
+#[test]
+fn vulkan_fallback_to_cpu_during_probe_is_never_cached_as_vulkan() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = dir.path().join("parakeet.gguf");
+    fs::write(&model, b"dummy").unwrap();
+    // Vulkan pass is fast ONLY because the engine internally fell back to CPU.
+    write_scripted_engine(
+        dir.path(),
+        PARAKEET_BINARY,
+        "integrated",
+        "AMD Radeon 610M",
+        80,
+        5,
+        true,
+    );
+    let cache_path = dir.path().join(CACHE_FILE);
+
+    let sup = Supervisor::new(Settings {
+        directory: Some(dir.path().to_path_buf()),
+        probe_cache_path: Some(cache_path.clone()),
+        ..Settings::default()
+    });
+    let engine = ParakeetEngine::new(sup.clone(), model.to_string_lossy().into_owned());
+    engine.preload(PreloadSource::Startup).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+
+    assert!(
+        !cache_path.exists(),
+        "a Vulkan pass that fell back to CPU must not be cached"
+    );
+    assert_eq!(
+        sup.status(&[PARAKEET_BINARY])[0].backend,
+        Some(Backend::Cpu)
+    );
     sup.shutdown();
 }

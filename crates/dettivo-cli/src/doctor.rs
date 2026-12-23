@@ -148,7 +148,7 @@ pub fn run(cli: &Cli, client: &Client) -> Result<(), Failure> {
         Err(f) => json!({ "ok": Value::Null, "note": f.message }),
     };
     report.insert("config".into(), config);
-    let engines = match probe("speech.engines") {
+    let (engines, daemon_probe_cache) = match probe("speech.engines") {
         Ok(v) => {
             let degraded = v["engines"]
                 .as_array()
@@ -156,9 +156,12 @@ pub fn run(cli: &Cli, client: &Client) -> Result<(), Failure> {
             if degraded {
                 healthy = false;
             }
-            v["engines"].clone()
+            (
+                v["engines"].clone(),
+                v["probe_cache_path"].as_str().map(str::to_string),
+            )
         }
-        Err(_) => Value::Null,
+        Err(_) => (Value::Null, None),
     };
     report.insert("engines".into(), engines);
     report.insert(
@@ -197,7 +200,10 @@ pub fn run(cli: &Cli, client: &Client) -> Result<(), Failure> {
     report.insert("app".into(), crate::app::doctor_facts(&client.socket));
     let home = crate::setup::config_home(|k| std::env::var_os(k));
     report.insert("omarchy".into(), crate::omarchy_check::check(&home));
-    report.insert("backend_probe".into(), backend_probe_facts());
+    report.insert(
+        "backend_probe".into(),
+        backend_probe_facts(daemon_probe_cache.as_deref()),
+    );
     report.insert(
         "environment".into(),
         json!({
@@ -421,13 +427,19 @@ pub fn llm_facts(providers: &Value, engine: Value, models: &Value) -> Value {
     })
 }
 
-/// Cached integrated-GPU vs CPU auto-backend probe verdicts from
-/// `$XDG_CACHE_HOME/dettivo/backend-probe.json`.
-fn backend_probe_facts() -> Value {
-    let path = crate::paths::cache_dir(|k| std::env::var_os(k)).join("backend-probe.json");
+/// Cached integrated-GPU vs CPU auto-backend probe verdicts from the
+/// daemon's resolved `backend-probe.json` (or this process's XDG cache dir
+/// when the daemon is unreachable). Only schema v1 entries are shown.
+fn backend_probe_facts(daemon_path: Option<&str>) -> Value {
+    let path = daemon_path
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            crate::paths::cache_dir(|k| std::env::var_os(k)).join("backend-probe.json")
+        });
     let entries = std::fs::read_to_string(&path)
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .filter(|v| v["schema_version"].as_u64() == Some(1))
         .and_then(|v| v["entries"].as_array().cloned())
         .unwrap_or_default();
     let summaries: Vec<Value> = entries
