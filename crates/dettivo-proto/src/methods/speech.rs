@@ -288,17 +288,17 @@ pub struct EngineStatus {
     pub reason: Option<String>,
     /// Hardware class of the active device (`discrete`, `integrated`, `cpu`),
     /// when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub device_kind: Option<String>,
     /// Backend device description, when loaded on a GPU.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub device_name: Option<String>,
     /// Requested backend preference (`auto`, `vulkan`, `cpu`), when loaded.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub backend_preference: Option<String>,
     /// Actionable hint when an unprobed engine runs under `auto` on an
     /// integrated GPU.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub backend_hint: Option<String>,
     /// Consecutive crashes.
     pub crashes: u32,
