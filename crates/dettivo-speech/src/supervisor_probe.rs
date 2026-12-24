@@ -46,14 +46,18 @@ impl Supervisor {
         {
             return AutoPlan::Default;
         }
-        let Some(cache_path) = settings.probe_cache_path.clone() else {
+        let (Some(cache_path), Some(binary_path)) = (
+            settings.probe_cache_path.clone(),
+            s.process.as_ref().map(|p| p.binary.clone()),
+        ) else {
             return AutoPlan::Default;
         };
-        let Some(binary_path) = s.process.as_ref().map(|p| p.binary.clone()) else {
-            return AutoPlan::Default;
-        };
+        let same_loaded = s.loaded.is_some()
+            && s.params.as_ref() == Some(orig_params)
+            && s.requested_preference == Some(requested_preference);
         let devices = match s.devices_inventory.as_ref() {
             Some(inv) => inv.clone(),
+            None if same_loaded => return AutoPlan::Default,
             None => match query_devices(s.process.as_mut().expect("spawned")) {
                 Some(inv) => {
                     s.devices_inventory = Some(inv.clone());
@@ -356,32 +360,11 @@ impl Supervisor {
             }
             probes.failed_cpu.insert(job.key.clone());
         }
-        let slot = self.slot(&job.binary);
-        let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
-        if s.generation == job.generation
-            && s.requested_preference == Some(BackendPreference::Auto)
-            && !cancel.load(Ordering::SeqCst)
-        {
-            let reason = format!(
-                "CPU fallback after integrated GPU probe failed ({})",
-                job.device_name
-            );
-            if let Some(loaded) = s.loaded.as_mut() {
-                loaded.reason = reason.clone();
-                let model = Some(loaded.model.clone());
-                let backend = Some(loaded.backend);
-                self.transition(
-                    &mut s,
-                    EngineTransition {
-                        binary: job.binary.clone(),
-                        state: "loaded",
-                        model,
-                        backend,
-                        reason: Some(reason),
-                    },
-                );
-            }
-        }
+        let reason = format!(
+            "CPU fallback after integrated GPU probe failed ({})",
+            job.device_name
+        );
+        self.apply_cpu_verdict(job, reason, cancel);
     }
 
     fn apply_cpu_verdict(&self, job: &ProbeJob, reason: String, cancel: &AtomicBool) {
@@ -399,13 +382,14 @@ impl Supervisor {
         if let Some(loaded) = s.loaded.as_mut() {
             loaded.reason = reason.clone();
             let model = Some(loaded.model.clone());
+            let backend = Some(loaded.backend);
             self.transition(
                 &mut s,
                 EngineTransition {
                     binary: job.binary.clone(),
                     state: "loaded",
                     model,
-                    backend: Some(Backend::Cpu),
+                    backend,
                     reason: Some(reason),
                 },
             );
