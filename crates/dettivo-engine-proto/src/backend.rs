@@ -198,7 +198,7 @@ pub fn rank_gpus<T>(devices: impl IntoIterator<Item = (T, DeviceKind, u64)>) -> 
         .filter(|(_, kind, _)| matches!(kind, DeviceKind::Discrete | DeviceKind::Integrated))
         .map(|(dev, kind, mem)| (dev, kind == DeviceKind::Discrete, mem))
         .collect();
-    ranked.sort_by(|a, b| (b.1, b.2).cmp(&(a.1, a.2)));
+    ranked.sort_by_key(|a| std::cmp::Reverse((a.1, a.2)));
     ranked.into_iter().map(|(dev, _, _)| dev).collect()
 }
 
