@@ -4,6 +4,16 @@ Every release of Dettivo for Linux is listed here in the [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-24
+
+Automatic backend selection (`backend = "auto"`) now ranks discrete GPUs ahead of integrated GPUs across every ggml engine and benchmarks integrated-only machines once so slow display iGPUs stay on the faster CPU while strong APUs stay on Vulkan.
+
+### Changed
+
+- All four ggml engines (`parakeet`, `whisper`, `llm`, `nemotron`) rank discrete Vulkan GPUs ahead of integrated GPUs (breaking ties by total memory) instead of relying on Vulkan driver enumeration order ([docs/engines.md](docs/engines.md), [ADR 0115](docs/adr/0115-auto-backend-ranks-discrete-gpus-and-probes-integrated-gpus.md)).
+- On integrated-GPU-only machines under `backend = "auto"`, `dettivod` loads the serving slot on CPU immediately, runs a one-time off-slot Vulkan-vs-CPU micro-probe per engine and model, promotes a staged warm Vulkan child when Vulkan beats CPU by at least 15%, and caches the verdict in `$XDG_CACHE_HOME/dettivo/backend-probe.json` keyed by engine binary, model, device, and Vulkan driver fingerprint ([docs/engines.md](docs/engines.md), [ADR 0115](docs/adr/0115-auto-backend-ranks-discrete-gpus-and-probes-integrated-gpus.md)).
+- `dettivo doctor` shows each engine's device name and class (`discrete`, `integrated`, `cpu`), cached auto-backend probe verdicts and cache path, and a hint when an unprobed engine runs under `auto` on an integrated GPU.
+
 ## [0.6.1] - 2026-12-21
 
 Fixes a zombie process leak in `dettivod` when feedback sounds are enabled.
