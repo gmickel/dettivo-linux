@@ -3,7 +3,7 @@
     "renderer": null,
     "renderer_reason": null,
     "running": false,
-    "socket": "/tmp/dtcGzjlJz/run/dettivo/app.sock"
+    "socket": "/tmp/dtcdJRpG1/run/dettivo/app.sock"
   },
   "audio": {
     "default_sink": null,
@@ -22,7 +22,7 @@
     "rest_token_required": true
   },
   "backend_probe": {
-    "cache_path": "/tmp/dtcGzjlJz/cache/dettivo/backend-probe.json",
+    "cache_path": "/tmp/dtcdJRpG1/cache/dettivo/backend-probe.json",
     "entries": []
   },
   "call_detection": {
@@ -44,7 +44,7 @@
   "config": {
     "errors": [],
     "ok": true,
-    "path": "/tmp/dtcGzjlJz/cfg/dettivo/config.toml"
+    "path": "/tmp/dtcdJRpG1/cfg/dettivo/config.toml"
   },
   "daemon": {
     "health": {
@@ -56,16 +56,20 @@
     "reachable": true,
     "version": {
       "api_version": "1.0.0",
-      "app_version": "0.5.1",
+      "app_version": "0.6.1",
       "build": "dev"
     }
   },
   "diarization": {
     "engine": {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-diarize",
       "crashes": 0,
       "degraded": false,
+      "device_kind": null,
+      "device_name": null,
       "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
@@ -80,9 +84,13 @@
   "engines": [
     {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-whisper",
       "crashes": 0,
       "degraded": false,
+      "device_kind": null,
+      "device_name": null,
       "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
@@ -93,9 +101,13 @@
     },
     {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-parakeet",
       "crashes": 0,
       "degraded": false,
+      "device_kind": null,
+      "device_name": null,
       "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
@@ -106,9 +118,13 @@
     },
     {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-llm",
       "crashes": 0,
       "degraded": false,
+      "device_kind": null,
+      "device_name": null,
       "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
@@ -119,9 +135,13 @@
     },
     {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-diarize",
       "crashes": 0,
       "degraded": false,
+      "device_kind": null,
+      "device_name": null,
       "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
@@ -132,9 +152,13 @@
     },
     {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-nemotron",
       "crashes": 0,
       "degraded": false,
+      "device_kind": null,
+      "device_name": null,
       "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
@@ -145,13 +169,17 @@
     },
     {
       "backend": null,
+      "backend_hint": null,
+      "backend_preference": null,
       "binary": "dettivo-engine-cleanup",
       "crashes": 0,
       "degraded": false,
-      "directory": null,
+      "device_kind": null,
+      "device_name": null,
+      "directory": "/usr/lib/dettivo/engines",
       "memory_bytes": null,
       "model": null,
-      "path": null,
+      "path": "/usr/lib/dettivo/engines/dettivo-engine-cleanup",
       "reason": null,
       "running": false,
       "warm": false
@@ -169,7 +197,7 @@
     "audio_items": 0,
     "item_count": 0,
     "last_migration": "0008-analysis-queued",
-    "path": "/tmp/dtcGzjlJz/data/dettivo/dettivo.db",
+    "path": "/tmp/dtcdJRpG1/data/dettivo/dettivo.db",
     "schema_version": 8,
     "size_bytes": 251328
   },
@@ -270,7 +298,7 @@
   },
   "models": {
     "catalogue_version": 1,
-    "dir": "/tmp/dtcGzjlJz/data/dettivo/models",
+    "dir": "/tmp/dtcdJRpG1/data/dettivo/models",
     "providers": [
       {
         "provider": "parakeet",
@@ -326,7 +354,7 @@
       "git": false,
       "id": "gmickel.dettivo",
       "installed": false,
-      "path": "/tmp/dtcGzjlJz/cfg/omarchy/plugins/gmickel.dettivo",
+      "path": "/tmp/dtcdJRpG1/cfg/omarchy/plugins/gmickel.dettivo",
       "state": "failed",
       "version": null
     },
@@ -339,11 +367,11 @@
       "include_line": "dofile(os.getenv(\"HOME\") .. \"/.config/hypr/dettivo.lua\")",
       "main_config": {
         "exists": false,
-        "path": "/tmp/dtcGzjlJz/cfg/hypr/hyprland.lua",
+        "path": "/tmp/dtcdJRpG1/cfg/hypr/hyprland.lua",
         "sourced": false
       },
       "snippet": {
-        "path": "/tmp/dtcGzjlJz/cfg/hypr/dettivo.lua",
+        "path": "/tmp/dtcdJRpG1/cfg/hypr/dettivo.lua",
         "written": false
       },
       "state": "failed"
@@ -356,7 +384,7 @@
   },
   "osd": {
     "host": "absent",
-    "socket": "/tmp/dtcGzjlJz/run/dettivo/osd.sock"
+    "socket": "/tmp/dtcdJRpG1/run/dettivo/osd.sock"
   },
   "platform": {
     "compositor": "Hyprland",
@@ -400,18 +428,18 @@
     "include_line": "source = ~/.config/hypr/dettivo.conf",
     "main_config": {
       "exists": false,
-      "path": "/tmp/dtcGzjlJz/cfg/hypr/hyprland.conf",
+      "path": "/tmp/dtcdJRpG1/cfg/hypr/hyprland.conf",
       "sourced": false
     },
     "snippet": {
-      "path": "/tmp/dtcGzjlJz/cfg/hypr/dettivo.conf",
+      "path": "/tmp/dtcdJRpG1/cfg/hypr/dettivo.conf",
       "written": false
     }
   },
   "socket": {
     "exists": true,
     "override": false,
-    "path": "/tmp/dtcGzjlJz/run/dettivo/dettivo.sock"
+    "path": "/tmp/dtcdJRpG1/run/dettivo/dettivo.sock"
   },
   "tier": {
     "reason": "a Vulkan device is installed; no engine has loaded yet",
