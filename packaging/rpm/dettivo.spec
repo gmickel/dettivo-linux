@@ -13,7 +13,7 @@
 %global __requires_exclude ^(libsherpa-onnx-c-api\\.so|libonnxruntime\\.so|libnemo_speech_asr.*\\.so|libDettivo.*\\.so|qt6qmlimport\\((Dettivo|DettivoStyle)(\\.[^)]+)?\\)).*$
 
 Name:           dettivo
-Version:        0.6.1
+Version:        0.6.2
 Release:        %{?_dettivo_release}%{!?_dettivo_release:1%{?dist}}
 Summary:        Speech workstation for Linux: dictation, meetings and history on local engines
 License:        GPL-3.0-or-later
@@ -109,6 +109,9 @@ MSG
 fi
 
 %changelog
+* Thu Dec 24 2026 Gordon Mickel <gordon@mickel.tech> - 0.6.2-1
+- Release 0.6.2.
+
 * Mon Dec 21 2026 Gordon Mickel <gordon@mickel.tech> - 0.6.1-1
 - Release 0.6.1.
 
