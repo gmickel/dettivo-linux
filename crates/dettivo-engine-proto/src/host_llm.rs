@@ -17,14 +17,19 @@ use serde_json::{Value, json};
 use crate::frame::{Frame, FrameError, read_frame, write_frame};
 use crate::host::EngineError;
 use crate::messages::{
-    CancelParams, Empty, ErrorEvent, GenerateParams, GenerateResult, LoadParams, LoadedResult,
-    StatusResult,
+    CancelParams, DeviceInfo, DevicesResult, Empty, ErrorEvent, GenerateParams, GenerateResult,
+    LoadParams, LoadedResult, StatusResult,
 };
 
 /// What a language model binary implements; the host loop does the rest.
 pub trait LanguageEngine: Sized {
     /// Loads the model named by `params` on the backend it asks for.
     fn load(params: &LoadParams, force_cpu: bool) -> Result<Self, EngineError>;
+    /// Lists available GPU devices in ranked discrete-first order without
+    /// loading model weights; CPU-only engines return an empty list.
+    fn devices() -> Vec<DeviceInfo> {
+        Vec::new()
+    }
     /// The `loaded` payload (model, backend, reason).
     fn loaded(&self) -> LoadedResult;
     /// Bytes in use on the backend device, when it reports them.
@@ -130,7 +135,7 @@ impl<E: LanguageEngine, W: Write> Host<E, W> {
                     drop(self.engine.take());
                     match E::load(&p, force_cpu) {
                         Ok(e) => {
-                            let loaded = e.loaded();
+                            let loaded = e.loaded().for_wire();
                             self.engine = Some(e);
                             let payload = serde_json::to_value(&loaded).unwrap_or(Value::Null);
                             if !self.send(&Frame::event(0, "loaded", payload.clone())) {
@@ -148,6 +153,14 @@ impl<E: LanguageEngine, W: Write> Host<E, W> {
                 tracing::info!("model unloaded");
                 Frame::response(id, "unload", json!({}))
             }
+            "devices" => Frame::response(
+                id,
+                "devices",
+                serde_json::to_value(DevicesResult {
+                    devices: if force_cpu { Vec::new() } else { E::devices() },
+                })
+                .unwrap_or(Value::Null),
+            ),
             "status" => {
                 let mut s = self.status(false);
                 s.id = id;

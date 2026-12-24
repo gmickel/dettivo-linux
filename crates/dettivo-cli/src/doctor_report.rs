@@ -176,6 +176,9 @@ pub fn human(report: &Value) -> String {
     } else {
         row("engine", "not reported".into());
     }
+    for line in probe_lines(report) {
+        row("probe", line);
+    }
     row(
         "models",
         format!(
@@ -344,8 +347,30 @@ fn engine_state(engine: &Value) -> String {
     } else if engine["degraded"] == true {
         format!("DEGRADED after {} crashes", show(&engine["crashes"]))
     } else if engine["running"] == true {
+        let device = match (
+            engine["device_name"].as_str(),
+            engine["device_kind"].as_str(),
+        ) {
+            (Some(name), Some(kind)) => format!(" ({name}, {kind})"),
+            (Some(name), None) => format!(" ({name})"),
+            (None, Some(kind)) if kind != "cpu" => format!(" ({kind})"),
+            _ => String::new(),
+        };
+        let reason = engine["reason"].as_str().unwrap_or_default();
+        let mut details = Vec::new();
+        if !reason.is_empty() {
+            details.push(reason.to_string());
+        }
+        if let Some(hint) = engine["backend_hint"].as_str() {
+            details.push(format!("hint: {hint}"));
+        }
+        let note = if details.is_empty() {
+            String::new()
+        } else {
+            format!("; {}", details.join("; "))
+        };
         format!(
-            "running on {}, {}",
+            "running on {}{device}, {}{note}",
             show(&engine["backend"]),
             crate::speech_lines::warmth(engine)
         )
@@ -354,6 +379,49 @@ fn engine_state(engine: &Value) -> String {
     } else {
         "not found".into()
     }
+}
+
+fn probe_lines(report: &Value) -> Vec<String> {
+    let probe = &report["backend_probe"];
+    if !probe.is_object() {
+        return Vec::new();
+    }
+    let cache_path = show(&probe["cache_path"]);
+    let entries = probe["entries"].as_array();
+    let has_entries = entries.is_some_and(|e| !e.is_empty());
+    let is_igpu_or_probing = |r: &Value| {
+        r["device_kind"] == "integrated"
+            || r["reason"]
+                .as_str()
+                .is_some_and(|s| s.contains("integrated GPU") || s.contains("auto probe"))
+    };
+    let any_integrated = report["engines"]
+        .as_array()
+        .is_some_and(|rows| rows.iter().any(is_igpu_or_probing))
+        || is_igpu_or_probing(&report["llm"]["engine"]);
+    if !has_entries && !any_integrated {
+        return Vec::new();
+    }
+    let mut lines = Vec::new();
+    if let Some(entries) = entries {
+        for e in entries {
+            let cpu_ms = e["cpu_ms"].as_f64().unwrap_or(0.0).round() as u64;
+            let vk_ms = e["vulkan_ms"].as_f64().unwrap_or(0.0).round() as u64;
+            let model = e["model"]
+                .as_str()
+                .filter(|m| !m.is_empty())
+                .map(|m| format!(" [{m}]"))
+                .unwrap_or_default();
+            lines.push(format!(
+                "{}{model} -> {} ({cpu_ms} ms CPU vs {vk_ms} ms Vulkan on {})",
+                show(&e["engine"]),
+                show(&e["winner"]),
+                show(&e["device_name"])
+            ));
+        }
+    }
+    lines.push(format!("cache {cache_path} (remove to re-probe)"));
+    lines
 }
 
 #[cfg(test)]

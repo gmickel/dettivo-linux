@@ -21,6 +21,10 @@
     "ipc_mode": "peer",
     "rest_token_required": true
   },
+  "backend_probe": {
+    "cache_path": "/tmp/dtcGzjlJz/cache/dettivo/backend-probe.json",
+    "entries": []
+  },
   "call_detection": {
     "active": false,
     "disclosure_acknowledged": false,

@@ -6,7 +6,6 @@
 //! Events: `progress`, `partial`, `loaded`, `error`.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// Which compute backend an engine may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -34,6 +33,8 @@ pub enum Backend {
     /// CPU.
     Cpu,
 }
+
+pub use crate::backend::DeviceKind;
 
 /// `load`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +75,49 @@ pub struct LoadedResult {
     /// Why an automatic diarization load fell back to the CPU.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback_reason: Option<String>,
+    /// The hardware class of the device the model loaded onto, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_kind: Option<DeviceKind>,
+    /// The device description reported by the backend, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+}
+
+impl LoadedResult {
+    /// Adapts this response for the spawning supervisor: strips the optional
+    /// `device_kind` and `device_name` fields when the parent did not opt in
+    /// via [`crate::backend::DEVICE_METADATA_ENV`], so an older daemon with a
+    /// strict decoder can still spawn a newly upgraded engine binary before
+    /// the daemon itself restarts.
+    pub fn for_wire(mut self) -> Self {
+        if !crate::backend::client_supports_device_metadata() {
+            self.device_kind = None;
+            self.device_name = None;
+        }
+        self
+    }
+}
+
+/// One GPU device reported by the lightweight `devices` query (before any
+/// model weights are loaded).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceInfo {
+    /// Discrete or integrated GPU.
+    pub kind: DeviceKind,
+    /// Backend description (e.g. `"NVIDIA GeForce RTX 4090"`).
+    pub name: String,
+    /// Total device memory reported by ggml, in bytes.
+    pub memory_total: u64,
+}
+
+/// Response to `devices`: available GPU devices in ranked discrete-first order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DevicesResult {
+    /// Available GPU devices in ranked order (empty when CPU-only).
+    #[serde(default)]
+    pub devices: Vec<DeviceInfo>,
 }
 
 /// `recognize` (with one `pcm16k` attachment).
@@ -421,6 +465,7 @@ pub struct Empty {}
 pub const REQUESTS: &[&str] = &[
     "load",
     "unload",
+    "devices",
     "recognize",
     "detect_speech",
     "feed_speech",
@@ -434,60 +479,7 @@ pub const REQUESTS: &[&str] = &[
 /// Every event name.
 pub const EVENTS: &[&str] = &["progress", "partial", "loaded", "error"];
 
-/// Round-trips a request payload through its type, naming the field on drift.
-pub fn check_request(name: &str, payload: &Value) -> Result<Value, String> {
-    fn rt<T: serde::de::DeserializeOwned + Serialize>(v: &Value) -> Result<Value, String> {
-        let typed: T = serde_path_to_error::deserialize(v.clone()).map_err(|e| e.to_string())?;
-        serde_json::to_value(typed).map_err(|e| e.to_string())
-    }
-    match name {
-        "load" => rt::<LoadParams>(payload),
-        "unload" | "status" => rt::<Empty>(payload),
-        "recognize" => rt::<RecognizeParams>(payload),
-        "detect_speech" => rt::<DetectSpeechParams>(payload),
-        "feed_speech" => rt::<FeedSpeechParams>(payload),
-        "generate" => rt::<GenerateParams>(payload),
-        "diarize" => rt::<DiarizeParams>(payload),
-        "embed" => rt::<EmbedParams>(payload),
-        "tag" => rt::<TagParams>(payload),
-        "cancel" => rt::<CancelParams>(payload),
-        other => Err(format!("unknown request {other:?}")),
-    }
-}
+#[path = "messages_check.rs"]
+mod check;
 
-/// Round-trips a response payload through its type.
-pub fn check_response(name: &str, payload: &Value) -> Result<Value, String> {
-    fn rt<T: serde::de::DeserializeOwned + Serialize>(v: &Value) -> Result<Value, String> {
-        let typed: T = serde_path_to_error::deserialize(v.clone()).map_err(|e| e.to_string())?;
-        serde_json::to_value(typed).map_err(|e| e.to_string())
-    }
-    match name {
-        "load" => rt::<LoadedResult>(payload),
-        "unload" | "cancel" => rt::<Empty>(payload),
-        "recognize" => rt::<RecognizeResult>(payload),
-        "detect_speech" => rt::<DetectSpeechResult>(payload),
-        "feed_speech" => rt::<FeedSpeechResult>(payload),
-        "generate" => rt::<GenerateResult>(payload),
-        "diarize" => rt::<DiarizeResult>(payload),
-        "embed" => rt::<EmbedResult>(payload),
-        "tag" => rt::<TagResult>(payload),
-        "status" => rt::<StatusResult>(payload),
-        "error" => rt::<ErrorEvent>(payload),
-        other => Err(format!("unknown response {other:?}")),
-    }
-}
-
-/// Round-trips an event payload through its type.
-pub fn check_event(name: &str, payload: &Value) -> Result<Value, String> {
-    fn rt<T: serde::de::DeserializeOwned + Serialize>(v: &Value) -> Result<Value, String> {
-        let typed: T = serde_path_to_error::deserialize(v.clone()).map_err(|e| e.to_string())?;
-        serde_json::to_value(typed).map_err(|e| e.to_string())
-    }
-    match name {
-        "progress" => rt::<ProgressEvent>(payload),
-        "partial" => rt::<PartialEvent>(payload),
-        "loaded" => rt::<LoadedResult>(payload),
-        "error" => rt::<ErrorEvent>(payload),
-        other => Err(format!("unknown event {other:?}")),
-    }
-}
+pub use check::{check_event, check_request, check_response};

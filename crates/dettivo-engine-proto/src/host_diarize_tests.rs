@@ -33,6 +33,8 @@ impl DiarizeEngine for Fake {
             backend: Backend::Cpu,
             reason: "fake".into(),
             fallback_reason: None,
+            device_kind: Some(crate::DeviceKind::Cpu),
+            device_name: None,
         }
     }
 

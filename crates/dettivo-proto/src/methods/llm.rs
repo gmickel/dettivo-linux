@@ -153,6 +153,20 @@ pub struct EngineStatusResult {
     pub backend: Option<EngineBackend>,
     /// Why that backend.
     pub reason: Option<String>,
+    /// Hardware class of the active device (`discrete`, `integrated`, `cpu`),
+    /// when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_kind: Option<String>,
+    /// Backend device description, when loaded on a GPU.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+    /// Requested backend preference (`auto`, `vulkan`, `cpu`), when loaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_preference: Option<String>,
+    /// Actionable hint when an unprobed engine runs under `auto` on an
+    /// integrated GPU.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_hint: Option<String>,
     /// The GGUF LoRA adapter applied over the loaded model, when one is
     /// (a `gguf-lora` sideload, ADR 0032).
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -108,6 +108,11 @@ impl Supervisor {
         p.terminate();
         s.loaded = None;
         s.params = None;
+        s.requested_preference = None;
+        s.devices_inventory = None;
+        s.gpu_identity = None;
+        s.generation += 1;
+        self.cancel_slot_probe(binary);
         self.transition(
             s,
             EngineTransition {
@@ -130,6 +135,11 @@ impl Supervisor {
         }
         s.loaded = None;
         s.params = None;
+        s.requested_preference = None;
+        s.devices_inventory = None;
+        s.gpu_identity = None;
+        s.generation += 1;
+        self.cancel_slot_probe(binary);
         self.transition(
             s,
             EngineTransition {
@@ -150,6 +160,10 @@ pub(super) fn record_crash(s: &mut Slot, binary: &str, tail: &str) -> EngineTran
     s.process = None;
     s.loaded = None;
     s.params = None;
+    s.requested_preference = None;
+    s.devices_inventory = None;
+    s.gpu_identity = None;
+    s.generation += 1;
     let backoff = Duration::from_secs(1 << (s.crashes.min(4) - 1));
     s.next_allowed = Instant::now() + backoff;
     if s.crashes >= 3 {

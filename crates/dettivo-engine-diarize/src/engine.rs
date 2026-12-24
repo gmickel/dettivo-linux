@@ -235,11 +235,17 @@ impl DiarizeEngine for Diarizer {
     }
 
     fn loaded(&self) -> LoadedResult {
+        let device_kind = match self.selection.backend {
+            Backend::Cpu => Some(dettivo_engine_proto::DeviceKind::Cpu),
+            Backend::Cuda | Backend::Vulkan => Some(dettivo_engine_proto::DeviceKind::Discrete),
+        };
         LoadedResult {
             model: self.dir.to_string_lossy().into_owned(),
             backend: self.selection.backend,
             reason: self.selection.reason.clone(),
             fallback_reason: self.selection.fallback_reason.clone(),
+            device_kind,
+            device_name: None,
         }
     }
 

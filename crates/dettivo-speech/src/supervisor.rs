@@ -6,10 +6,12 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use dettivo_engine_proto::{Backend, BackendPreference, LoadParams, LoadedResult};
-use serde_json::{Value, json};
+use dettivo_engine_proto::{
+    Backend, BackendPreference, DeviceInfo, DeviceKind, LoadParams, LoadedResult,
+};
+use serde_json::Value;
 
 use crate::EngineError;
 pub use crate::engines::{
@@ -24,6 +26,9 @@ mod status;
 #[path = "supervisor_recovery.rs"]
 mod recovery;
 
+#[path = "supervisor_probe.rs"]
+mod probe;
+
 #[path = "supervisor_warm.rs"]
 mod warm;
 pub use recovery::GPU_RETRY_CAP;
@@ -35,6 +40,19 @@ struct Slot {
     loaded: Option<LoadedResult>,
     /// The complete `load` the engine holds; any difference reloads.
     params: Option<LoadParams>,
+    /// The caller's requested backend preference before cache/fallback routing.
+    requested_preference: Option<BackendPreference>,
+    /// Monotonic counter bumped on every load, unload, discard, crash, or
+    /// preference change so an off-slot probe promotion never overwrites a
+    /// newer configuration.
+    generation: u64,
+    /// Cached `devices` inventory of the current child process (cleared on
+    /// respawn/unload/discard).
+    devices_inventory: Option<Vec<DeviceInfo>>,
+    /// Original GPU identity `(device_kind, device_name, reason)` from the
+    /// current load, preserved across transient in-process CPU fallback so a
+    /// subsequent GPU inference restores accurate metadata (R3-9).
+    gpu_identity: Option<(DeviceKind, Option<String>, String)>,
     /// An automatic load held on the CPU after the GPU failed it
     /// (Whisper's GPU load failed, an engine crashed on the GPU or ran out
     /// of its memory), until the hold passes, an unload or a new selection.
@@ -59,6 +77,9 @@ pub struct Supervisor {
     /// Real requests per engine that have asked and not finished; a
     /// warm-up yields to them.
     pending: Mutex<HashMap<String, usize>>,
+    /// Coordinated background integrated-GPU probe state (queued jobs,
+    /// running workers, shutdown abort flags, and terminal-failure CPU pins).
+    probes: Mutex<probe::ProbeState>,
 }
 
 impl Supervisor {
@@ -70,6 +91,7 @@ impl Supervisor {
             snapshots: Mutex::new(HashMap::new()),
             hook: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
+            probes: Mutex::new(probe::ProbeState::default()),
         })
     }
 
@@ -112,6 +134,10 @@ impl Supervisor {
                     process: None,
                     loaded: None,
                     params: None,
+                    requested_preference: None,
+                    generation: 0,
+                    devices_inventory: None,
+                    gpu_identity: None,
                     fallback: Fallback::default(),
                     crashes: 0,
                     next_allowed: Instant::now(),
@@ -208,12 +234,22 @@ impl Supervisor {
         let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
         let mut params = params;
         // Only here, before a request, does an engine change backend.
+        let requested_preference = params.backend_preference;
+        let orig_params = params.clone();
         match s.fallback.route(&params) {
             Route::Cpu => params.backend_preference = BackendPreference::Cpu,
             Route::RetryGpu => self.retry_gpu(&mut s, name),
             Route::Asked => {}
         }
-        let result = self.with_locked((name, binary), params, &settings, &mut s, f);
+        let result = self.with_locked(
+            (name, binary),
+            params,
+            &orig_params,
+            requested_preference,
+            &settings,
+            &mut s,
+            f,
+        );
         if let Ok(value) = &result {
             then(self, &mut s, value);
         }
@@ -221,10 +257,13 @@ impl Supervisor {
         result
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn with_locked<T>(
         &self,
         (binary, program): (&str, &str),
-        params: LoadParams,
+        mut params: LoadParams,
+        orig_params: &LoadParams,
+        requested_preference: BackendPreference,
         settings: &Settings,
         s: &mut Slot,
         f: impl FnOnce(&mut EngineProcess, &LoadedResult) -> Result<T, EngineError>,
@@ -238,6 +277,10 @@ impl Supervisor {
                 s.process = None;
                 s.loaded = None;
                 s.params = None;
+                s.requested_preference = None;
+                s.devices_inventory = None;
+                s.gpu_identity = None;
+                s.generation += 1;
             }
         }
         if s.process.is_none() {
@@ -249,7 +292,11 @@ impl Supervisor {
             s.process = Some(EngineProcess::spawn(&path, settings.force_cpu)?);
             s.loaded = None;
             s.params = None;
+            s.requested_preference = None;
+            s.devices_inventory = None;
+            s.gpu_identity = None;
             s.last_recognized = None;
+            s.generation += 1;
             self.transition(
                 s,
                 EngineTransition {
@@ -261,8 +308,24 @@ impl Supervisor {
                 },
             );
         }
+        // Decide integrated-GPU probe / cache routing via a lightweight
+        // `devices` query BEFORE loading any model weights so uncached iGPU
+        // hosts load directly on CPU with zero Vulkan work on the serving path.
+        let auto_plan = self.plan_auto_igpu(
+            binary,
+            program,
+            &mut params,
+            orig_params,
+            requested_preference,
+            settings,
+            s,
+        );
         let needs_load = s.loaded.is_none() || s.params.as_ref() != Some(&params);
-        if needs_load {
+        if !needs_load
+            && (s.requested_preference != Some(requested_preference) || auto_plan.requires_cpu())
+        {
+            self.refresh_reused_policy(binary, requested_preference, auto_plan, s);
+        } else if needs_load {
             let process = s.process.as_mut().expect("spawned above");
             let result = process.call(
                 "load",
@@ -285,20 +348,57 @@ impl Supervisor {
                     let mut cpu = params;
                     cpu.backend_preference = BackendPreference::Cpu;
                     tracing::warn!(engine = binary, error = %e, "automatic load failed; retrying on CPU");
-                    return self.with_locked((binary, program), cpu, settings, s, f);
+                    return self.with_locked(
+                        (binary, program),
+                        cpu,
+                        orig_params,
+                        requested_preference,
+                        settings,
+                        s,
+                        f,
+                    );
                 }
                 Ok(v) => {
-                    let mut loaded: LoadedResult = serde_json::from_value(v)
-                        .map_err(|e| EngineError::Transport(format!("load response: {e}")))?;
+                    let mut loaded: LoadedResult = match serde_json::from_value(v) {
+                        Ok(l) => l,
+                        Err(e) => {
+                            // Child already processed `load`; discard so a
+                            // malformed reply never leaves stale model metadata.
+                            let err = EngineError::Transport(format!("load response: {e}"));
+                            self.discard_uncertain(s, binary, &err);
+                            return Err(err);
+                        }
+                    };
+                    if auto_plan.requires_cpu() && loaded.backend != Backend::Cpu {
+                        let err = EngineError::Transport(format!(
+                            "expected CPU park while probing integrated GPU, got {:?}",
+                            loaded.backend
+                        ));
+                        self.discard_uncertain(s, binary, &err);
+                        return Err(err);
+                    }
+                    s.crashes = 0;
+                    s.warm = auto_plan.starts_warm() && loaded.backend == Backend::Cpu;
+                    s.generation += 1;
                     if s.fallback.active() && loaded.backend == dettivo_engine_proto::Backend::Cpu {
                         loaded.reason = format!(
                             "CPU fallback after the automatic backend failed; {}",
                             loaded.reason
                         );
+                    } else if let Some(reason) = auto_plan.matching_reason(&loaded) {
+                        loaded.reason = reason.to_string();
                     }
+                    if requested_preference != BackendPreference::Auto {
+                        self.cancel_slot_probe(binary);
+                    }
+                    s.gpu_identity = (loaded.backend != Backend::Cpu).then(|| {
+                        (
+                            loaded.device_kind.unwrap_or(DeviceKind::Discrete),
+                            loaded.device_name.clone(),
+                            loaded.reason.clone(),
+                        )
+                    });
                     tracing::info!(engine = binary, backend = ?loaded.backend, "engine loaded");
-                    s.crashes = 0;
-                    s.warm = false;
                     let transition = EngineTransition {
                         binary: binary.to_string(),
                         state: "loaded",
@@ -306,9 +406,14 @@ impl Supervisor {
                         backend: Some(loaded.backend),
                         reason: Some(loaded.reason.clone()),
                     };
+                    let generation = s.generation;
                     s.loaded = Some(loaded);
                     s.params = Some(params);
+                    s.requested_preference = Some(requested_preference);
                     self.transition(s, transition);
+                    if let Some(job) = auto_plan.into_probe_job(generation) {
+                        self.enqueue_probe(job);
+                    }
                 }
                 Err(EngineError::Crashed(tail)) => {
                     let transition = record_crash(s, binary, &tail);
@@ -374,125 +479,8 @@ impl Supervisor {
         }
     }
 
-    /// Runs `f` against `binary`'s process when one is alive and not
-    /// serving a request right now; `None` when it is not running, `Busy`
-    /// when a request holds it.
-    pub fn with_running<T>(
-        &self,
-        binary: &str,
-        f: impl FnOnce(&mut EngineProcess) -> T,
-    ) -> Option<Result<T, EngineError>> {
-        let slot = self
-            .slots
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .get(binary)
-            .cloned()?;
-        let Ok(mut s) = slot.try_lock() else {
-            return Some(Err(EngineError::Busy));
-        };
-        let process = s.process.as_mut()?;
-        if !process.alive() {
-            return None;
-        }
-        Some(Ok(f(process)))
-    }
-
-    /// Unloads and terminates engines idle longer than their timeout
-    /// (`llm_idle` for the language model engine, `stt_idle` for the
-    /// rest); call it periodically. Returns how many were stopped. An
-    /// engine that does not answer `unload` is terminated all the same,
-    /// and the log says so.
-    pub fn reap_idle(&self) -> usize {
-        let settings = self.settings();
-        let slots: Vec<(String, Arc<Mutex<Slot>>)> = self
-            .slots
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        let mut stopped = 0;
-        for (binary, slot) in slots {
-            let Ok(mut s) = slot.try_lock() else {
-                continue;
-            };
-            let idle = s
-                .process
-                .as_ref()
-                .map(|p| p.last_used.elapsed())
-                .unwrap_or(Duration::ZERO);
-            let limit = if binary == LLM_BINARY {
-                settings.llm_idle
-            } else {
-                settings.stt_idle
-            };
-            if s.process.is_some() && idle >= limit {
-                tracing::info!(
-                    engine = binary,
-                    idle_seconds = idle.as_secs(),
-                    "unloading idle engine"
-                );
-                if let Some(mut p) = s.process.take() {
-                    if let Err(e) = p.call("unload", json!({}), &[], Duration::from_secs(5), |_| {})
-                    {
-                        tracing::warn!(engine = binary, error = %e, "engine ignored unload; terminating it");
-                    }
-                    p.terminate();
-                }
-                s.loaded = None;
-                s.params = None;
-                s.fallback.clear();
-                stopped += 1;
-                self.transition(
-                    &mut s,
-                    EngineTransition {
-                        binary: binary.clone(),
-                        state: "unloaded",
-                        model: None,
-                        backend: None,
-                        reason: Some(format!("idle for {} s", idle.as_secs())),
-                    },
-                );
-            }
-        }
-        stopped
-    }
-
-    /// Stops every engine (daemon shutdown).
-    pub fn shutdown(&self) {
-        for (_, slot) in self.slots.lock().unwrap_or_else(|p| p.into_inner()).drain() {
-            let mut s = slot.lock().unwrap_or_else(|p| p.into_inner());
-            if let Some(mut p) = s.process.take() {
-                p.terminate();
-            }
-        }
-        self.snapshots
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clear();
-    }
-
     /// Whether the engines are spawned with `DETTIVO_FORCE_CPU=1`.
     pub fn force_cpu(&self) -> bool {
         self.settings().force_cpu
-    }
-
-    /// The hardware tier (S-16) from the override and the engines that
-    /// have loaded.
-    pub fn tier(&self, binaries: &[&str]) -> crate::tier::TierReport {
-        let loaded: Vec<crate::tier::LoadedEngine> = self
-            .status(binaries)
-            .into_iter()
-            .filter(|s| s.running)
-            .filter_map(|s| {
-                Some(crate::tier::LoadedEngine {
-                    binary: s.binary,
-                    backend: s.backend?,
-                    reason: s.reason.unwrap_or_default(),
-                })
-            })
-            .collect();
-        crate::tier::detect(self.force_cpu(), &loaded)
     }
 }

@@ -13,8 +13,8 @@ use crate::backend::{self, Selection};
 use crate::model::{self, Model};
 use crate::turns;
 use dettivo_engine_proto::{
-    Backend, DiarizeEngine, DiarizeParams, DiarizeResult, EmbedParams, EmbedResult, EngineError,
-    FrameProbabilities, LoadParams, LoadedResult,
+    Backend, DeviceKind, DiarizeEngine, DiarizeParams, DiarizeResult, EmbedParams, EmbedResult,
+    EngineError, FrameProbabilities, LoadParams, LoadedResult,
 };
 
 /// The model file inside its catalogue directory.
@@ -25,6 +25,8 @@ pub struct Nemotron {
     model: Model,
     path: PathBuf,
     selection: Selection,
+    device_kind: DeviceKind,
+    device_name: Option<String>,
 }
 
 /// The GGUF a load names: the file itself, or [`MODEL_FILE`] inside a
@@ -87,17 +89,53 @@ impl Nemotron {
 impl DiarizeEngine for Nemotron {
     fn load(params: &LoadParams, force_cpu: bool) -> Result<Self, EngineError> {
         let path = model_file(Path::new(&params.model))?;
+        let mut chosen_gpu: Option<model::GpuDevice> = None;
         let (model, mut selection) = backend::load(
             params.backend_preference,
             force_cpu,
             backend::BUILT,
-            |gpu| Model::open(&path, gpu),
+            |gpu| {
+                if gpu < 0 {
+                    return Model::open(&path, -1);
+                }
+                // Enumerate GPUs only inside the GPU path so `cpu` and
+                // `DETTIVO_FORCE_CPU=1` never touch the Vulkan registry.
+                let ranked = model::ranked_gpus();
+                if ranked.is_empty() {
+                    return Model::open(&path, 0);
+                }
+                let mut last_err = String::new();
+                for candidate in ranked {
+                    match Model::open(&path, candidate.index) {
+                        Ok(m) => {
+                            chosen_gpu = Some(candidate);
+                            return Ok(m);
+                        }
+                        Err(e) => last_err = e,
+                    }
+                }
+                Err(last_err)
+            },
         )?;
-        if selection.backend != Backend::Cpu
-            && let Some(name) = model::gpu_name(0)
-        {
-            selection.reason = format!("{} ({name})", selection.reason);
-        }
+        let (device_kind, device_name) = if selection.backend != Backend::Cpu {
+            match chosen_gpu {
+                Some(g) => {
+                    let backend_name = match selection.backend {
+                        Backend::Vulkan => "Vulkan",
+                        Backend::Cuda => "CUDA",
+                        Backend::Cpu => "CPU",
+                    };
+                    selection.reason = format!(
+                        "ggml {backend_name} device {} loaded the model ({})",
+                        g.index, g.name
+                    );
+                    (g.kind, Some(g.name))
+                }
+                None => (DeviceKind::Discrete, None),
+            }
+        } else {
+            (DeviceKind::Cpu, None)
+        };
         tracing::info!(
             model = %path.display(),
             speakers = model.speakers(),
@@ -107,6 +145,8 @@ impl DiarizeEngine for Nemotron {
             model,
             path,
             selection,
+            device_kind,
+            device_name,
         })
     }
 
@@ -116,6 +156,8 @@ impl DiarizeEngine for Nemotron {
             backend: self.selection.backend,
             reason: self.selection.reason.clone(),
             fallback_reason: self.selection.fallback_reason.clone(),
+            device_kind: Some(self.device_kind),
+            device_name: self.device_name.clone(),
         }
     }
 

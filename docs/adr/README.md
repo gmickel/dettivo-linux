@@ -9,7 +9,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0001](0001-rust-daemon-qt-quick-ui.md) | Rust behind the socket, Qt Quick for everything you see, a C++20 host for the Qt binaries | Accepted 2026-09-03 |
 | [0002](0002-daemon-owns-the-contract.md) | The daemon owns the contract; every interface is a client; systemd activates the socket | Accepted 2026-09-03 |
 | [0003](0003-engine-processes.md) | Inference runs in supervised engine processes | Accepted 2026-09-03 |
-| [0004](0004-ggml-family-vulkan.md) | One ggml family with Vulkan by default; Sherpa-ONNX only for diarization | Accepted 2026-09-03; Parakeet for meetings settled by 0018 (dictation-only); amended by 0073 (a ggml diarization engine, opt-in) |
+| [0004](0004-ggml-family-vulkan.md) | One ggml family with Vulkan by default; Sherpa-ONNX only for diarization | Accepted 2026-09-03; Parakeet for meetings settled by 0018 (dictation-only); amended by 0073 (a ggml diarization engine, opt-in) and 0115 (discrete-first GPU selection and cached iGPU probe) |
 | [0005](0005-local-llm-and-shared-models.md) | A local language model in v1, with the same models and fine-tunes as macOS | Accepted 2026-09-03 |
 | [0006](0006-pipewire-capture.md) | PipeWire captures microphone and system audio and resamples on the way in | Accepted 2026-09-03 |
 | [0007](0007-in-process-text-insertion.md) | Text insertion through an in-process Wayland virtual keyboard with portal, uinput and clipboard fallbacks | Accepted 2026-09-03 |
@@ -53,7 +53,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0047](0047-delivery-guards-the-window-itself-and-a-take-is-never-typed-twice.md) | Delivery guards the window itself, checks it again before typing, and never types a take twice | Accepted 2026-09-06 |
 | [0046](0046-every-session-job-download-and-connection-has-one-owner-and-one-deadline.md) | Every session, job, download and connection has one owner and one deadline | Accepted 2026-09-06; amended by 0106 |
 | [0048](0048-speech-and-text-hold-under-test-silence-seams-stop-strings-tokens-numbers-and-notes.md) | Speech and text are never dropped by a shortcut: silence, seams, stop strings, protected tokens, numbers and notes hold under test | Accepted 2026-09-06 |
-| [0049](0049-the-daemon-reports-what-runs-configuration-in-force-verified-models-and-the-backend-it-initialised.md) | The daemon reports what runs: the configuration in force, the models it verified and the backend it initialised | Accepted 2026-09-06 |
+| [0049](0049-the-daemon-reports-what-runs-configuration-in-force-verified-models-and-the-backend-it-initialised.md) | The daemon reports what runs: the configuration in force, the models it verified and the backend it initialised | Accepted 2026-09-06; amended by 0115 (auto backend probes integrated GPUs) |
 | [0050](0050-private-transfers-authenticated-adapters-and-isolated-qa-processes.md) | Private transfer modes, content-free logs, authenticated REST forwarding, safe Unicode parsing, truthful status and isolated QA processes | Accepted 2026-09-10, amends 0011, 0019, 0022, 0028 and 0043 |
 | [0052](0052-qa-isolation-and-honest-assertions-every-check-proves-what-it-claims.md) | QA isolation and honest assertions: approved renders are held to colour and size, every host renders through the shared style check, Home and every settings section sit in the matrix, `mcp check` performs its handshake, and each scenario asserts the fact it names (amends 0020 and 0021) | Accepted 2026-09-06 |
 | [0051](0051-the-release-gate-passes-on-validated-evidence-bound-to-the-tested-binaries.md) | The release gate passes on validated evidence bound to the tested binaries, and an unexplained failure stays a failure | Accepted 2026-09-06, amends 0030, 0034, 0039, 0040 and 0041 |
@@ -120,6 +120,7 @@ Records from the v1 build cite "the masterplan" and requirement IDs such as FR-U
 | [0112](0112-the-onnx-runtime-headers-and-speaker-embeddings-come-from-fixed-sources.md) | The ONNX Runtime headers come from a pinned zip checked header by header, and the speaker embeddings from a fixed Hugging Face revision, with every pin unchanged | Accepted 2026-12-07, amends 0105 |
 | [0113](0113-releases-publish-a-signed-pacman-repository-at-pkg-dettivo-dev.md) | Releases publish signed pacman, APT and RPM repositories at pkg.dettivo.dev, with a fingerprint-checking installer, the custody of the signing key and the supported distribution matrix | Accepted 2026-12-07, amends 0069 |
 | [0114](0114-a-nix-flake-builds-dettivo-from-the-pinned-sources.md) | A Nix flake builds Dettivo from the pinned sources, with every download fetched ahead of the build, the release's file manifest and Vulkan on NixOS | Accepted 2026-12-07 |
+| [0115](0115-auto-backend-ranks-discrete-gpus-and-probes-integrated-gpus.md) | Auto backend ranks discrete GPUs first in every ggml engine and probes integrated GPUs once against the CPU, caching the winner in `$XDG_CACHE_HOME/dettivo/backend-probe.json` | Accepted 2026-12-23, amends 0004 and 0049 |
 
 ## Writing a record
 

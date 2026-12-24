@@ -8,40 +8,22 @@
 use std::path::Path;
 
 use dettivo_engine_proto::{
-    Backend, BackendPreference, DetectSpeechParams, DetectSpeechResult, EngineError,
+    Backend, BackendPreference, DetectSpeechParams, DetectSpeechResult, DeviceKind, EngineError,
     FeedSpeechParams, FeedSpeechResult, LoadParams, LoadedResult, RecognizeParams, RecognizeResult,
     Segment, SpeechEngine, backend,
 };
 use whisper_rs::{
     DtwMode, DtwParameters, FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters,
-    WhisperSegment, WhisperState,
+    WhisperState,
 };
 
 use crate::check;
+use crate::device;
 use crate::vad::Vad;
-use crate::words::{self, Spoken, Timing, Token};
+use crate::words::{self, Spoken, Timing, dtw_safe_timestamps, tokens_of};
 
 /// True when the binary was built with ggml's Vulkan backend.
 pub const VULKAN_BUILT_IN: bool = cfg!(feature = "vulkan");
-
-/// How many Vulkan devices ggml's Vulkan backend enumerates: the count
-/// whisper.cpp itself consults when it picks a GPU backend, so a load
-/// with `use_gpu` runs there only when this is above zero.
-#[cfg(feature = "vulkan")]
-fn vulkan_devices() -> i32 {
-    unsafe extern "C" {
-        fn ggml_backend_vk_get_device_count() -> std::os::raw::c_int;
-    }
-    // SAFETY: the ggml Vulkan backend is linked into this binary under
-    // the `vulkan` feature and the function takes no arguments.
-    unsafe { ggml_backend_vk_get_device_count() }
-}
-
-/// Without the backend nothing enumerates.
-#[cfg(not(feature = "vulkan"))]
-fn vulkan_devices() -> i32 {
-    0
-}
 
 /// A loaded model.
 pub struct Engine {
@@ -55,6 +37,12 @@ pub struct Engine {
     pub backend: Backend,
     /// Why that backend.
     pub reason: String,
+    /// Hardware class of the chosen device.
+    device_kind: DeviceKind,
+    /// Device description reported by ggml, when on a GPU.
+    device_name: Option<String>,
+    /// Backend preference that loaded this model.
+    preference: BackendPreference,
     vad_model: Option<String>,
     timing: Timing,
     /// The load's `threads`; `backend::speech_threads` decides when absent.
@@ -77,6 +65,9 @@ impl Engine {
                 model: String::new(),
                 backend: Backend::Cpu,
                 reason: "voice activity model only, on the CPU".into(),
+                device_kind: DeviceKind::Cpu,
+                device_name: None,
+                preference: BackendPreference::Cpu,
                 vad_model: Some(vad.to_string()),
                 timing: Timing::Plain,
                 threads: None,
@@ -88,33 +79,32 @@ impl Engine {
                 format!("model file not found: {model}"),
             ));
         }
-        if let Some(vad) = vad_model {
-            if !Path::new(vad).is_file() {
-                return Err(EngineError::new(
-                    "model_missing",
-                    format!("VAD model file not found: {vad}"),
-                ));
-            }
+        if let Some(vad) = vad_model
+            && !Path::new(vad).is_file()
+        {
+            return Err(EngineError::new(
+                "model_missing",
+                format!("VAD model file not found: {vad}"),
+            ));
         }
-        let (mut first, mut why) = backend::choose(preference, force_cpu, VULKAN_BUILT_IN)
-            .map_err(|why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)))?;
-        // An installed ICD is not a usable device: ggml has to enumerate
-        // one, else whisper.cpp would open the model on the CPU while the
-        // load was asked for and reported as Vulkan.
+        let (mut first, mut why) =
+            backend::choose_with_vulkan(preference, force_cpu, VULKAN_BUILT_IN, true).map_err(
+                |why| EngineError::new("load_failed", backend::strict_vulkan_refused(&why)),
+            )?;
+        // Enumerate devices through ggml (discrete first) and validate GPU state.
+        let mut ranked_gpus = Vec::new();
         if first == Backend::Vulkan {
-            match vulkan_devices() {
-                0 => {
-                    let none = "no Vulkan device enumerates in ggml".to_string();
-                    if preference == BackendPreference::Vulkan {
-                        return Err(EngineError::new(
-                            "load_failed",
-                            backend::strict_vulkan_refused(&none),
-                        ));
-                    }
-                    first = Backend::Cpu;
-                    why = none;
+            ranked_gpus = device::ranked_gpus();
+            if ranked_gpus.is_empty() {
+                let none = "no Vulkan device enumerates in ggml".to_string();
+                if preference == BackendPreference::Vulkan {
+                    return Err(EngineError::new(
+                        "load_failed",
+                        backend::strict_vulkan_refused(&none),
+                    ));
                 }
-                n => why = format!("{why}; ggml enumerates {n} Vulkan device(s)"),
+                first = Backend::Cpu;
+                why = none;
             }
         }
         let preset = words::dtw_preset(Path::new(model));
@@ -123,9 +113,17 @@ impl Engine {
         } else {
             Timing::Plain
         };
-        let attempt = |use_gpu: bool| {
+        let attempt = |gpu_index: Option<i32>| {
             let mut params = WhisperContextParameters::default();
-            params.use_gpu(use_gpu);
+            match gpu_index {
+                Some(idx) => {
+                    params.use_gpu(true);
+                    params.gpu_device(idx);
+                }
+                None => {
+                    params.use_gpu(false);
+                }
+            }
             if let Some(model_preset) = preset.clone() {
                 params.dtw_parameters(DtwParameters {
                     mode: DtwMode::ModelPreset { model_preset },
@@ -134,34 +132,89 @@ impl Engine {
             }
             WhisperContext::new_with_params(model, params)
         };
-        let (context, backend_used, reason) = match first {
-            Backend::Vulkan => match attempt(true) {
-                Ok(ctx) => (ctx, Backend::Vulkan, why),
-                Err(e) => {
-                    if preference == BackendPreference::Vulkan {
+        let (context, backend_used, reason, device_kind, device_name) = match first {
+            Backend::Vulkan => {
+                let n = ranked_gpus.len();
+                let mut loaded = None;
+                let mut last_err = String::new();
+                for gpu in &ranked_gpus {
+                    match attempt(Some(gpu.index)) {
+                        Ok(ctx) => match ctx.create_state() {
+                            Ok(_state) if device::last_state_used_gpu() => {
+                                let msg = format!(
+                                    "{why}; ggml enumerates {n} Vulkan device(s), selected {}",
+                                    gpu.name
+                                );
+                                loaded = Some((
+                                    ctx,
+                                    Backend::Vulkan,
+                                    msg,
+                                    gpu.kind,
+                                    Some(gpu.name.clone()),
+                                ));
+                                break;
+                            }
+                            Ok(_) => {
+                                tracing::warn!(
+                                    device = %gpu.name,
+                                    "whisper.cpp silently fell back to CPU during state init"
+                                );
+                                last_err = format!(
+                                    "Vulkan state initialization on {} fell back to CPU",
+                                    gpu.name
+                                );
+                            }
+                            Err(e) => {
+                                tracing::warn!(
+                                    device = %gpu.name,
+                                    error = %e,
+                                    "Vulkan state init failed on device"
+                                );
+                                last_err = e.to_string();
+                            }
+                        },
+                        Err(e) => {
+                            tracing::warn!(
+                                device = %gpu.name,
+                                error = %e,
+                                "Vulkan load failed on device"
+                            );
+                            last_err = e.to_string();
+                        }
+                    }
+                }
+                match loaded {
+                    Some(done) => done,
+                    None if preference == BackendPreference::Vulkan => {
                         return Err(EngineError::new(
                             "load_failed",
-                            backend::strict_vulkan_refused(&format!("Vulkan load failed: {e}")),
+                            backend::strict_vulkan_refused(&format!(
+                                "Vulkan load failed: {last_err}"
+                            )),
                         ));
                     }
-                    tracing::warn!(error = %e, "Vulkan load failed, falling back to CPU");
-                    let ctx = attempt(false).map_err(|e| {
-                        EngineError::new(
-                            "load_failed",
-                            format!("CPU load failed after Vulkan failed: {e}"),
+                    None => {
+                        tracing::warn!(error = %last_err, "all Vulkan devices failed, falling back to CPU");
+                        let ctx = attempt(None).map_err(|e| {
+                            EngineError::new(
+                                "load_failed",
+                                format!("CPU load failed after Vulkan failed: {e}"),
+                            )
+                        })?;
+                        (
+                            ctx,
+                            Backend::Cpu,
+                            format!("Vulkan load failed ({last_err}); CPU fallback"),
+                            DeviceKind::Cpu,
+                            None,
                         )
-                    })?;
-                    (
-                        ctx,
-                        Backend::Cpu,
-                        format!("Vulkan load failed ({e}); CPU fallback"),
-                    )
+                    }
                 }
-            },
+            }
             Backend::Cpu => {
-                let ctx = attempt(false)
+                let ctx = attempt(None)
                     .map_err(|e| EngineError::new("load_failed", format!("load failed: {e}")))?;
-                (ctx, Backend::Cpu, why)
+                (ctx, Backend::Cpu, why, DeviceKind::Cpu, None)
             }
             Backend::Cuda => {
                 return Err(EngineError::new(
@@ -177,6 +230,9 @@ impl Engine {
             model: model.to_string(),
             backend: backend_used,
             reason,
+            device_kind,
+            device_name,
+            preference,
             vad_model: vad_model.map(str::to_string),
             timing,
             threads: None,
@@ -186,10 +242,12 @@ impl Engine {
     /// One whisper.cpp pass over `audio` on `state`, primed with `prompt`:
     /// each segment with text, as whisper.cpp returned it, with its span
     /// and its text tokens.
+    #[allow(clippy::too_many_arguments)]
     fn decode(
         &self,
         context: &WhisperContext,
         state: &mut WhisperState,
+        backend: Backend,
         audio: &[f32],
         language: &str,
         prompt: Option<&str>,
@@ -201,7 +259,7 @@ impl Engine {
         full.set_print_realtime(false);
         full.set_print_timestamps(false);
         full.set_suppress_blank(true);
-        full.set_n_threads(backend::speech_threads(self.threads, self.backend));
+        full.set_n_threads(backend::speech_threads(self.threads, backend));
         full.set_language((language != "auto").then_some(language));
         if let Some(p) = prompt {
             full.set_initial_prompt(p);
@@ -263,12 +321,18 @@ impl SpeechEngine for Engine {
         Ok(engine)
     }
 
+    fn devices() -> Vec<dettivo_engine_proto::DeviceInfo> {
+        device::device_infos()
+    }
+
     fn loaded(&self) -> LoadedResult {
         LoadedResult {
             model: self.model.clone(),
             backend: self.backend,
             reason: self.reason.clone(),
             fallback_reason: None,
+            device_kind: Some(self.device_kind),
+            device_name: self.device_name.clone(),
         }
     }
 
@@ -304,8 +368,28 @@ impl SpeechEngine for Engine {
         let mut state = context
             .create_state()
             .map_err(|e| EngineError::new("internal", format!("state: {e}")))?;
+        let actual_backend = if self.backend == Backend::Vulkan && !device::last_state_used_gpu() {
+            if self.preference == BackendPreference::Vulkan {
+                return Err(EngineError::new(
+                    "internal",
+                    backend::strict_vulkan_refused("Vulkan state initialization fell back to CPU"),
+                ));
+            }
+            tracing::warn!("whisper state initialized on CPU instead of Vulkan");
+            Backend::Cpu
+        } else {
+            self.backend
+        };
         let prompt = params.prompt.as_deref().filter(|p| !p.is_empty());
-        let (texts, spoken) = self.decode(context, &mut state, &audio, language, prompt, timed)?;
+        let (texts, spoken) = self.decode(
+            context,
+            &mut state,
+            actual_backend,
+            &audio,
+            language,
+            prompt,
+            timed,
+        )?;
         // An English-only model (`*.en`) has no language detector worth
         // reading; everything else reports what whisper detected.
         let english_only = self.model.contains(".en.") || self.model.ends_with(".en");
@@ -321,8 +405,16 @@ impl SpeechEngine for Engine {
         // A prompted take's listed terms are checked (ADR 0095).
         let revised = match (&params.vocabulary, prompt) {
             (Some(vocabulary), Some(_)) => check::run(&texts, &spoken, &vocabulary.terms, || {
-                self.decode(context, &mut state, &audio, &detected, None, false)
-                    .map(|(texts, _)| texts)
+                self.decode(
+                    context,
+                    &mut state,
+                    actual_backend,
+                    &audio,
+                    &detected,
+                    None,
+                    false,
+                )
+                .map(|(texts, _)| texts)
             })?,
             _ => None,
         };
@@ -360,7 +452,7 @@ impl SpeechEngine for Engine {
             language: detected,
             segments,
             duration_ms,
-            backend: self.backend,
+            backend: actual_backend,
         })
     }
 
@@ -395,64 +487,6 @@ impl SpeechEngine for Engine {
             })?
             .feed(pcm, params)
     }
-}
-
-/// The earliest timestamp, in 20 ms steps, a decode may close a segment at
-/// under DTW. whisper.cpp 1.8.3 median-filters the DTW alignment over a
-/// 7-step window and aborts the process when a decode advanced 7 steps or
-/// fewer, which a segment closed before 160 ms produces (`median_filter`).
-const DTW_MIN_CLOSE_STEPS: i32 = 8;
-
-/// Masks the timestamps before `DTW_MIN_CLOSE_STEPS` once the decode holds
-/// a timestamp, so no segment closes early enough to abort the DTW pass;
-/// the opening timestamp stays free.
-#[allow(unsafe_code)]
-unsafe extern "C" fn dtw_safe_timestamps(
-    _ctx: *mut whisper_rs::WhisperSysContext,
-    _state: *mut whisper_rs::WhisperSysState,
-    tokens: *const whisper_rs::WhisperTokenData,
-    n_tokens: std::os::raw::c_int,
-    logits: *mut f32,
-    token_beg: *mut std::os::raw::c_void,
-) {
-    let Ok(n) = usize::try_from(n_tokens) else {
-        return;
-    };
-    if n == 0 || tokens.is_null() || logits.is_null() || token_beg.is_null() {
-        return;
-    }
-    // SAFETY: whisper.cpp passes `n_tokens` initialised tokens and one logit
-    // per vocabulary entry, which covers every timestamp token, and
-    // `token_beg` points at the id `recognize` keeps alive for the call.
-    unsafe {
-        let beg = *token_beg.cast::<i32>();
-        let tokens = std::slice::from_raw_parts(tokens, n);
-        if tokens.iter().any(|t| t.id >= beg) {
-            for step in 0..DTW_MIN_CLOSE_STEPS {
-                *logits.add((beg + step) as usize) = f32::NEG_INFINITY;
-            }
-        }
-    }
-}
-
-/// The segment's text tokens (ids below end-of-text; the rest are
-/// timestamps and control tokens): their bytes spell the segment's text.
-fn tokens_of(segment: &WhisperSegment<'_>, eot: i32) -> Vec<Token> {
-    (0..segment.n_tokens())
-        .filter_map(|i| segment.get_token(i))
-        .filter(|t| t.token_id() < eot)
-        .map(|t| {
-            let data = t.token_data();
-            Token {
-                bytes: t.to_bytes().map(<[u8]>::to_vec).unwrap_or_default(),
-                t0: data.t0,
-                t1: data.t1,
-                dtw: data.t_dtw,
-                p: data.p,
-                plog: data.plog,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

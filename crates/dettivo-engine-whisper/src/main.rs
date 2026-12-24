@@ -5,6 +5,7 @@
 //! inference path. Logs go to stderr and never carry transcript text.
 
 mod check;
+mod device;
 mod engine;
 mod vad;
 mod words;

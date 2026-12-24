@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dettivo_engine_proto::host_llm::LanguageEngine;
 use dettivo_engine_proto::{
-    Backend, BackendPreference, EngineError, FinishReason, GenerateParams, GenerateResult,
-    LoadParams, LoadedResult, PromptProfile, backend,
+    Backend, BackendPreference, DeviceKind, EngineError, FinishReason, GenerateParams,
+    GenerateResult, LoadParams, LoadedResult, PromptProfile, backend,
 };
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend;
@@ -46,20 +46,24 @@ fn backend_init() -> &'static LlamaBackend {
     })
 }
 
-/// The ggml Vulkan device to load on, when the build carries the backend
-/// and one enumerates: a discrete GPU before an integrated one, then the
-/// most memory.
-fn vulkan_device() -> Option<llama_cpp_2::LlamaBackendDevice> {
-    list_llama_ggml_backend_devices()
+/// Every ggml Vulkan device ranked discrete-first, then by largest total
+/// memory.
+fn ranked_vulkan_devices() -> Vec<llama_cpp_2::LlamaBackendDevice> {
+    let items = list_llama_ggml_backend_devices()
         .into_iter()
-        .filter(|d| {
-            d.backend.eq_ignore_ascii_case("vulkan")
-                && matches!(
-                    d.device_type,
-                    LlamaBackendDeviceType::Gpu | LlamaBackendDeviceType::IntegratedGpu
-                )
-        })
-        .max_by_key(|d| (d.device_type == LlamaBackendDeviceType::Gpu, d.memory_total))
+        .filter_map(|d| {
+            if !d.backend.eq_ignore_ascii_case("vulkan") {
+                return None;
+            }
+            let kind = match d.device_type {
+                LlamaBackendDeviceType::Gpu => DeviceKind::Discrete,
+                LlamaBackendDeviceType::IntegratedGpu => DeviceKind::Integrated,
+                _ => return None,
+            };
+            let mem = d.memory_total as u64;
+            Some((d, kind, mem))
+        });
+    backend::rank_gpus(items)
 }
 
 /// Bytes in use on `device` (the CPU device for `None`), as ggml reports
@@ -84,7 +88,7 @@ pub fn device_usage(device: Option<usize>) -> Option<u64> {
 /// (the idle-unload evidence reads the drop).
 pub fn last_device_usage() -> Option<u64> {
     match LAST_DEVICE.load(Ordering::Relaxed) {
-        usize::MAX => match vulkan_device() {
+        usize::MAX => match ranked_vulkan_devices().into_iter().next() {
             Some(d) if cfg!(feature = "vulkan") => device_usage(Some(d.index)),
             _ => device_usage(None),
         },
@@ -134,7 +138,13 @@ impl Engine {
                 .with_n_gpu_layers(1000)
                 .with_devices(&[i])
                 .map_err(|e| load_failed(path, e))?,
-            None => params.with_n_gpu_layers(0),
+            // Pass an explicit empty GPU device list so llama.cpp does not
+            // populate default GPUs and initialize Vulkan backends when
+            // creating a CPU context during generation (R3-2).
+            None => params
+                .with_n_gpu_layers(0)
+                .with_devices(&[])
+                .map_err(|e| load_failed(path, e))?,
         };
         LlamaModel::load_from_file(backend_init(), path, &params)
             .map_err(|e| load_failed(path, format!("llama.cpp could not load the model ({e})")))
@@ -142,6 +152,25 @@ impl Engine {
 }
 
 impl LanguageEngine for Engine {
+    fn devices() -> Vec<dettivo_engine_proto::DeviceInfo> {
+        if !cfg!(feature = "vulkan") {
+            return Vec::new();
+        }
+        backend_init();
+        ranked_vulkan_devices()
+            .into_iter()
+            .map(|d| dettivo_engine_proto::DeviceInfo {
+                kind: if d.device_type == LlamaBackendDeviceType::Gpu {
+                    DeviceKind::Discrete
+                } else {
+                    DeviceKind::Integrated
+                },
+                name: d.description,
+                memory_total: d.memory_total as u64,
+            })
+            .collect()
+    }
+
     fn load(params: &LoadParams, force_cpu: bool) -> Result<Self, EngineError> {
         let path = params.model.as_str();
         let meta = std::fs::metadata(path).map_err(|e| {
@@ -156,55 +185,64 @@ impl LanguageEngine for Engine {
                 format!("model file not found: {path} (not a file)"),
             ));
         }
-        backend_init();
-        let (mut chosen, mut reason) = backend::choose(
+        let (mut chosen, mut reason) = backend::choose_with_vulkan(
             params.backend_preference,
             force_cpu,
             cfg!(feature = "vulkan"),
+            true,
         )
         .map_err(|why| load_failed(path, backend::strict_vulkan_refused(&why)))?;
-        let mut device = None;
-        if chosen == Backend::Vulkan {
-            match vulkan_device() {
-                None => {
-                    if params.backend_preference == BackendPreference::Vulkan {
-                        return Err(load_failed(
-                            path,
-                            backend::strict_vulkan_refused("no Vulkan device enumerates in ggml"),
-                        ));
-                    }
-                    chosen = Backend::Cpu;
-                    reason = "no Vulkan device enumerates in ggml".into();
-                }
-                Some(d) if (meta.len() as usize) > d.memory_free => {
-                    let why = format!(
+        backend_init();
+        let (mut device, mut device_kind, mut device_name) = (None, DeviceKind::Cpu, None);
+        let model = if chosen == Backend::Vulkan {
+            let candidates = ranked_vulkan_devices();
+            let mut loaded_model = None;
+            let mut last_err = "no Vulkan device enumerates in ggml".to_string();
+            for d in candidates {
+                if (meta.len() as usize) > d.memory_free {
+                    last_err = format!(
                         "the model ({} bytes) exceeds the free memory of {} ({} bytes)",
                         meta.len(),
                         d.description,
                         d.memory_free
                     );
-                    if params.backend_preference == BackendPreference::Vulkan {
-                        return Err(load_failed(path, why));
+                    tracing::warn!(device = %d.description, why = %last_err, "skipping Vulkan device");
+                    continue;
+                }
+                match Self::try_load(path, Some(d.index)) {
+                    Ok(m) => {
+                        reason = format!("Vulkan device {} ({})", d.name, d.description);
+                        device = Some(d.index);
+                        device_kind = if d.device_type == LlamaBackendDeviceType::Gpu {
+                            DeviceKind::Discrete
+                        } else {
+                            DeviceKind::Integrated
+                        };
+                        device_name = Some(d.description);
+                        loaded_model = Some(m);
+                        break;
                     }
+                    Err(e) => {
+                        tracing::warn!(device = %d.description, error = %e, "Vulkan load failed on device");
+                        last_err = format!("Vulkan load failed ({})", e.message);
+                    }
+                }
+            }
+            match loaded_model {
+                Some(m) => m,
+                None if params.backend_preference == BackendPreference::Vulkan => {
+                    return Err(load_failed(path, backend::strict_vulkan_refused(&last_err)));
+                }
+                None => {
+                    tracing::warn!(why = %last_err, "all Vulkan devices failed; loading on the CPU");
+                    reason = format!("{last_err}; CPU fallback");
                     chosen = Backend::Cpu;
-                    reason = format!("{why}; CPU fallback");
-                }
-                Some(d) => {
-                    reason = format!("Vulkan device {} ({})", d.name, d.description);
-                    device = Some(d.index);
+                    (device, device_kind, device_name) = (None, DeviceKind::Cpu, None);
+                    Self::try_load(path, None)?
                 }
             }
-        }
-        let model = match Self::try_load(path, device) {
-            Ok(m) => m,
-            Err(e) if device.is_some() && params.backend_preference == BackendPreference::Auto => {
-                tracing::warn!(error = %e, "Vulkan load failed; loading on the CPU");
-                reason = format!("Vulkan load failed ({}); CPU fallback", e.message);
-                chosen = Backend::Cpu;
-                device = None;
-                Self::try_load(path, None)?
-            }
-            Err(e) => return Err(e),
+        } else {
+            Self::try_load(path, None)?
         };
         LAST_DEVICE.store(device.unwrap_or(usize::MAX), Ordering::Relaxed);
         let lora = match params.lora.as_deref() {
@@ -239,6 +277,8 @@ impl LanguageEngine for Engine {
                 backend: chosen,
                 reason,
                 fallback_reason: None,
+                device_kind: Some(device_kind),
+                device_name,
             },
             gpu_fallback: device.is_some() && params.backend_preference == BackendPreference::Auto,
             device,
@@ -451,47 +491,5 @@ fn sampler(temperature: f64) -> LlamaSampler {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_missing_model_names_the_path() {
-        let err = Engine::load(
-            &LoadParams {
-                model: "/nonexistent/model.gguf".into(),
-                backend_preference: BackendPreference::Cpu,
-                vad_model: None,
-                context_length: None,
-                lora: None,
-                threads: None,
-            },
-            true,
-        )
-        .err()
-        .expect("missing model");
-        assert_eq!(err.code, "model_missing");
-        assert!(err.message.contains("/nonexistent/model.gguf"), "{err}");
-    }
-
-    #[test]
-    fn a_missing_adapter_names_its_path_before_the_model_is_touched() {
-        // The model is checked first, so the adapter check needs a real
-        // file there; a missing adapter over a missing model names the
-        // model, which is the first thing the user has to fix.
-        let err = Engine::load(
-            &LoadParams {
-                model: "/nonexistent/model.gguf".into(),
-                backend_preference: BackendPreference::Cpu,
-                vad_model: None,
-                context_length: None,
-                lora: Some("/nonexistent/adapter.gguf".into()),
-                threads: None,
-            },
-            true,
-        )
-        .err()
-        .expect("missing model");
-        assert_eq!(err.code, "model_missing");
-        assert!(err.message.contains("/nonexistent/model.gguf"), "{err}");
-    }
-}
+#[path = "engine_tests.rs"]
+mod tests;

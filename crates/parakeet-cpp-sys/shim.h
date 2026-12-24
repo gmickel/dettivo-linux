@@ -6,6 +6,7 @@
 #ifndef PARAKEET_SYS_SHIM_H
 #define PARAKEET_SYS_SHIM_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "parakeet_capi.h"
@@ -27,6 +28,16 @@ void parakeet_sys_shutdown_backend(void);
 
 /* The pinned parakeet.cpp version this crate was built from. */
 const char* parakeet_sys_source_version(void);
+
+/* Enumerates GPU/IGPU devices in ggml's device registry. */
+size_t parakeet_sys_gpu_count(void);
+
+/* Reads the `index`-th GPU/IGPU device's registry name (e.g. "Vulkan0"),
+ * human description, discrete flag (1 for GPU, 0 for IGPU), and total memory
+ * in bytes. Returns 1 on success, 0 if `index` is out of range. */
+int parakeet_sys_gpu_at(size_t index, char* name_buf, size_t name_cap,
+                        char* desc_buf, size_t desc_cap, int* is_discrete,
+                        uint64_t* total_mem);
 
 /* Vocabulary rescoring (bias.cpp). A take is one clip recognized exactly as
  * parakeet_capi_transcribe_pcm_batch_json_lang recognizes a batch of one,

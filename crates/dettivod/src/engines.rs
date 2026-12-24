@@ -87,7 +87,7 @@ impl Engines {
     /// (`DETTIVO_FORCE_CPU=1`) makes every engine skip Vulkan and the
     /// tier report `cpu`.
     pub fn new(paths: &Paths, loaded: &Loaded, force_cpu: bool, verifier: Verifier) -> Self {
-        let supervisor = Supervisor::new(settings(loaded, force_cpu));
+        let supervisor = Supervisor::new(settings(paths, loaded, force_cpu));
         let provider = loaded.config.speech.provider.clone();
         let model = selected_model_path(paths, loaded);
         let backend = backend_of(loaded, &provider);
@@ -148,7 +148,7 @@ impl Engines {
     /// (FR-E6 `model_selection`) when its file exists.
     pub fn apply(&self, paths: &Paths, loaded: &Loaded) {
         self.supervisor
-            .update(settings(loaded, self.supervisor.force_cpu()));
+            .update(settings(paths, loaded, self.supervisor.force_cpu()));
         {
             let mut local = self.local_llm.lock().unwrap_or_else(|p| p.into_inner());
             let next = LocalLlm::new(
@@ -376,7 +376,7 @@ impl Engines {
     }
 }
 
-fn settings(loaded: &Loaded, force_cpu: bool) -> Settings {
+fn settings(paths: &Paths, loaded: &Loaded, force_cpu: bool) -> Settings {
     let engines = &loaded.config.engines;
     let directory = if engines.directory.is_empty() {
         None
@@ -388,6 +388,11 @@ fn settings(loaded: &Loaded, force_cpu: bool) -> Settings {
         stt_idle: Duration::from_secs(engines.stt_idle_seconds),
         llm_idle: Duration::from_secs(engines.llm_idle_seconds),
         force_cpu,
+        probe_cache_path: Some(
+            paths
+                .cache_dir
+                .join(dettivo_speech::probe_cache::CACHE_FILE),
+        ),
         ..Settings::default()
     }
 }

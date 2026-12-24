@@ -90,12 +90,14 @@ impl Shared {
         }
     }
 
-    /// Loads the model, then warms it with one silent `recognize` whose
+    /// Loads the model, kicks off an off-slot integrated-GPU probe when
+    /// uncached, then warms GPU kernels with one silent `recognize` whose
     /// result is discarded (ADR 0084); only the timing is logged.
     fn preload(&self, source: PreloadSource) -> Result<(), EngineError> {
         tracing::info!(source = ?source, engine = self.binary, "preload");
         self.supervisor
             .with_engine_load(self.binary, self.load_params(), |_, _| Ok(()))?;
+        self.supervisor.spawn_pending_probe(self.binary);
         let params = RecognizeParams {
             language: "en".into(),
             prompt: None,
@@ -141,7 +143,8 @@ impl Shared {
         let _request = self.supervisor.begin_request(self.binary);
         // The supervisor records the take's warmth and backend (an engine
         // moves itself to the CPU when the GPU has no room, ADR 0080).
-        self.supervisor
+        let result = self
+            .supervisor
             .recognize_on(self.binary, self.load_params(), |process| {
                 let value = process.call(
                     "recognize",
@@ -152,7 +155,10 @@ impl Shared {
                 )?;
                 serde_json::from_value(value)
                     .map_err(|e| EngineError::Transport(format!("recognize response: {e}")))
-            })
+            })?;
+        drop(_request);
+        self.supervisor.spawn_pending_probe(self.binary);
+        Ok(result)
     }
 
     fn backend(&self) -> Option<Backend> {

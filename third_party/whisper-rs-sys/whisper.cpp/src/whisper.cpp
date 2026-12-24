@@ -3371,6 +3371,15 @@ static std::string whisper_openvino_get_path_cache(std::string path_bin) {
 }
 #endif
 
+// Dettivo patch (ADR 0115): records whether the last whisper_init_state() on
+// this thread initialized a GPU or iGPU ggml backend so the engine never
+// reports a silent CPU fallback as Vulkan.
+static thread_local int g_dettivo_last_state_uses_gpu = 0;
+
+extern "C" int dettivo_whisper_last_state_uses_gpu(void) {
+    return g_dettivo_last_state_uses_gpu;
+}
+
 struct whisper_state * whisper_init_state(whisper_context * ctx) {
     whisper_state * state = new whisper_state;
 
@@ -3379,6 +3388,14 @@ struct whisper_state * whisper_init_state(whisper_context * ctx) {
         WHISPER_LOG_ERROR("%s: whisper_backend_init() failed\n", __func__);
         whisper_free_state(state);
         return nullptr;
+    }
+
+    g_dettivo_last_state_uses_gpu = 0;
+    if (ggml_backend_dev_t dev = ggml_backend_get_device(state->backends[0])) {
+        enum ggml_backend_dev_type t = ggml_backend_dev_type(dev);
+        if (t == GGML_BACKEND_DEVICE_TYPE_GPU || t == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+            g_dettivo_last_state_uses_gpu = 1;
+        }
     }
 
     // at this point, we don't know yet how many decoders will be used

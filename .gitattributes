@@ -2,3 +2,5 @@
 crates/dettivo-mcp/fixtures/framing/* -text
 # The cleanup tagger's reference rows: little-endian f32, compared bit for bit.
 crates/dettivo-language/tests/fixtures/cleanup/rows.f32 binary
+# Bundled mu-law audio clip for the integrated-GPU auto-backend probe.
+*.ulaw binary

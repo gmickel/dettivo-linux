@@ -3,18 +3,19 @@
 //! delete`, and `speech.engines`.
 
 use dettivo_core::config::edit;
-use dettivo_engine_proto::Backend;
 use dettivo_proto::error::{AppCode, ErrorDetails, JsonRpcError};
 use dettivo_proto::methods::speech::{
-    EngineBackend, EngineStatus, EnginesResult, LanguageRanking, ModelDeleteParams,
-    ModelDeleteResult, ModelParams, ModelReadiness, ModelStatus, ModelsStatusParams,
-    ModelsStatusResult, ProviderDescriptor, ProviderKind, ProviderModel, ProvidersListResult,
-    RankedModel, ResolvedSelection, SelectionResult, SelectionSetParams,
+    LanguageRanking, ModelDeleteParams, ModelDeleteResult, ModelParams, ModelReadiness,
+    ModelStatus, ModelsStatusParams, ModelsStatusResult, ProviderDescriptor, ProviderKind,
+    ProviderModel, ProvidersListResult, RankedModel, ResolvedSelection, SelectionResult,
+    SelectionSetParams,
 };
 use dettivo_speech::catalogue::Catalogue;
 use dettivo_speech::ranking::language_of;
 use serde_json::Value;
 
+pub use super::speech_engines::engines;
+pub(super) use super::speech_engines::{device_kind_str, integrated_hint, preference_str};
 use super::{json, params};
 
 use crate::daemon::Daemon;
@@ -60,37 +61,6 @@ fn provider_display(id: &str) -> String {
 pub(super) fn selected(daemon: &Daemon) -> (String, String) {
     let speech = daemon.config().config.speech;
     (speech.provider, speech.model)
-}
-
-/// `speech.engines`.
-pub fn engines(daemon: &Daemon) -> Result<Value, JsonRpcError> {
-    let engines = daemon
-        .engines()
-        .status()
-        .into_iter()
-        .map(|s| EngineStatus {
-            binary: s.binary,
-            directory: s
-                .path
-                .as_deref()
-                .and_then(std::path::Path::parent)
-                .map(|d| d.to_string_lossy().into_owned()),
-            path: s.path.map(|p| p.to_string_lossy().into_owned()),
-            running: s.running,
-            model: s.model,
-            backend: s.backend.map(|b| match b {
-                Backend::Vulkan => EngineBackend::Vulkan,
-                Backend::Cuda => EngineBackend::Cuda,
-                Backend::Cpu => EngineBackend::Cpu,
-            }),
-            reason: s.reason,
-            crashes: s.crashes,
-            degraded: s.degraded,
-            warm: s.warm,
-            memory_bytes: s.memory_bytes,
-        })
-        .collect();
-    json(EnginesResult { engines })
 }
 
 /// `speech.providers.list`: every provider with its models and their

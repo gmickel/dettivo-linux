@@ -268,16 +268,85 @@ pub fn shutdown_backend() {
     unsafe { sys::parakeet_sys_shutdown_backend() };
 }
 
+/// One GPU in ggml's registry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuDevice {
+    /// Registry name (`Vulkan0`, `Vulkan1`, ...), passed to `PARAKEET_DEVICE`.
+    pub name: String,
+    /// Human description (`NVIDIA GeForce RTX 4090`, ...).
+    pub description: String,
+    /// Discrete vs integrated.
+    pub kind: dettivo_engine_proto::DeviceKind,
+    /// Total memory reported by ggml, in bytes.
+    pub memory_total: u64,
+}
+
+/// Lists every GPU in ggml's registry ranked discrete-first, then by largest
+/// total memory.
+pub fn ranked_gpus() -> Vec<GpuDevice> {
+    // SAFETY: reads ggml's static device registry.
+    let count = unsafe { sys::parakeet_sys_gpu_count() };
+    let mut gpus = Vec::with_capacity(count);
+    for i in 0..count {
+        let mut name_buf = [0 as std::os::raw::c_char; 128];
+        let mut desc_buf = [0 as std::os::raw::c_char; 256];
+        let mut is_discrete: std::os::raw::c_int = 0;
+        let mut total_mem: u64 = 0;
+        // SAFETY: buffers are valid writable storage for their passed lengths.
+        let ok = unsafe {
+            sys::parakeet_sys_gpu_at(
+                i,
+                name_buf.as_mut_ptr(),
+                name_buf.len(),
+                desc_buf.as_mut_ptr(),
+                desc_buf.len(),
+                &mut is_discrete,
+                &mut total_mem,
+            )
+        };
+        if ok == 0 {
+            continue;
+        }
+        // SAFETY: `parakeet_sys_gpu_at` NUL-terminates both buffers via snprintf.
+        let (name, description) = unsafe {
+            (
+                CStr::from_ptr(name_buf.as_ptr())
+                    .to_string_lossy()
+                    .into_owned(),
+                CStr::from_ptr(desc_buf.as_ptr())
+                    .to_string_lossy()
+                    .into_owned(),
+            )
+        };
+        let kind = if is_discrete != 0 {
+            dettivo_engine_proto::DeviceKind::Discrete
+        } else {
+            dettivo_engine_proto::DeviceKind::Integrated
+        };
+        gpus.push((
+            GpuDevice {
+                name,
+                description,
+                kind,
+                memory_total: total_mem,
+            },
+            kind,
+            total_mem,
+        ));
+    }
+    dettivo_engine_proto::backend::rank_gpus(gpus)
+}
+
 /// Pins the ggml device parakeet.cpp picks when the backend is created:
-/// `cpu`, or unset for the first GPU the registry reports.
-pub fn set_device(force_cpu: bool) {
+/// `Some("cpu")` for CPU, `Some("Vulkan0")` for a specific registry device,
+/// or `None` for parakeet.cpp's default.
+pub fn set_device(device: Option<&str>) {
     // SAFETY: the engine is single-threaded when this runs (before any
     // inference thread exists), which is the condition set_var asks for.
     unsafe {
-        if force_cpu {
-            std::env::set_var("PARAKEET_DEVICE", "cpu");
-        } else {
-            std::env::remove_var("PARAKEET_DEVICE");
+        match device {
+            Some(name) => std::env::set_var("PARAKEET_DEVICE", name),
+            None => std::env::remove_var("PARAKEET_DEVICE"),
         }
     }
 }

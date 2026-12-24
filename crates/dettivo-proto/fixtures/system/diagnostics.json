@@ -258,9 +258,13 @@
             "engines": [
               {
                 "backend": "vulkan",
+                "backend_hint": null,
+                "backend_preference": "auto",
                 "binary": "dettivo-engine-whisper",
                 "crashes": 0,
                 "degraded": false,
+                "device_kind": "discrete",
+                "device_name": "NVIDIA GeForce RTX 4090",
                 "directory": "/usr/bin",
                 "memory_bytes": 1946157056,
                 "model": "/home/user/.local/share/dettivo/models/whisper/large-v3-turbo/ggml-large-v3-turbo.bin",
@@ -270,9 +274,13 @@
               },
               {
                 "backend": null,
+                "backend_hint": null,
+                "backend_preference": null,
                 "binary": "dettivo-engine-parakeet",
                 "crashes": 0,
                 "degraded": false,
+                "device_kind": null,
+                "device_name": null,
                 "directory": null,
                 "memory_bytes": null,
                 "model": null,
@@ -282,9 +290,13 @@
               },
               {
                 "backend": null,
+                "backend_hint": null,
+                "backend_preference": null,
                 "binary": "dettivo-engine-llm",
                 "crashes": 0,
                 "degraded": false,
+                "device_kind": null,
+                "device_name": null,
                 "directory": "/usr/bin",
                 "memory_bytes": null,
                 "model": null,
@@ -292,7 +304,8 @@
                 "reason": null,
                 "running": false
               }
-            ]
+            ],
+            "probe_cache_path": "/home/user/.cache/dettivo/backend-probe.json"
           },
           "state": "success"
         },

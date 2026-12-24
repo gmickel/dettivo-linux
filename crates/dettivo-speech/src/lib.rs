@@ -24,6 +24,8 @@ pub mod hf_cache;
 pub mod llm;
 pub mod models;
 pub mod preload;
+pub mod probe_cache;
+mod probe_clip;
 pub mod process;
 pub mod ranking;
 pub mod suggest;

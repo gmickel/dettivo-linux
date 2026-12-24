@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "id": 1,
+  "kind": "request",
+  "name": "devices",
+  "payload": {}
+}
